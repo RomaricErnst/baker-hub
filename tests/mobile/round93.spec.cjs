@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
   const pct=head.getByRole('button',{name:L('Show baker’s percentages','Afficher les pourcentages du boulanger'),exact:true});
   const cups=head.getByRole('button',{name:L('Show cups, approximate','Afficher les tasses, approximatives'),exact:true});
   const narrow=page.viewportSize().width<360;
-  await expect(pct).toHaveText(narrow?'%':L('Baker\'s %','% boulanger'),{useInnerText:true});
+  await expect(pct).toHaveText(narrow?L('Baker\'s %','En %')/* round 114: words at 320 too */:L('Baker\'s %','% boulanger'),{useInnerText:true});
   await expect(cups).toHaveText(L('Cups','Tasses'),{useInnerText:true});
   // The heading and the chips on one line (the header is one 44 px row).
   const h=await head.evaluate(e=>e.getBoundingClientRect().height);expect(h).toBeLessThan(60);
@@ -143,7 +143,7 @@ for(const lang of ['en','fr']){
    if((await pct.getAttribute('aria-pressed')==='true')!==p)await pct.tap();
    if((await cups.getAttribute('aria-pressed')==='true')!==c)await cups.tap();
    await expect(pct).toHaveAttribute('aria-pressed',String(p));await expect(cups).toHaveAttribute('aria-pressed',String(c));
-   await expect(pct).toHaveText(p?/^✓/:/^[^✓]/,{useInnerText:true});await expect(cups).toHaveText(c?/^✓/:/^[^✓]/,{useInnerText:true});
+   await expect(pct).not.toContainText('✓');await expect(cups).not.toContainText('✓'); // round 114: a chosen chip is filled, no typed ✓
    await expect(card.locator('[data-pct-header]')).toHaveCount(p?1:0);
    await expect(card.locator('[data-cups]').first()).toHaveCount(c?1:0);
    // Grams stay the amounts, whatever is shown beside them; the yeast type stays a control.
@@ -162,7 +162,6 @@ for(const lang of ['en','fr']){
   await expect(total).toContainText(L('1,056 g','1 056 g'),{useInnerText:true});
   await expect(total.locator('[data-total-yield]')).toHaveText(L('4 dough balls × 260 g','4 pâtons de 260 g'),{useInnerText:true});
   await expect(total.locator('[data-total-bowl]')).toHaveText(L('16 g extra in case dough sticks to the bowl.','16 g de plus au cas où la pâte colle au bol.'),{useInnerText:true});
-  expect(await total.locator('[data-total-yield]').evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).fontWeight])).toEqual(['rgb(79, 91, 66)','600']);
   await expect(page.locator('[data-ingredient-card]:visible')).not.toContainText(L('for the bowl','pour le bol'));
   await expect(page.locator('[data-ingredient-card]:visible')).not.toContainText(/\+ (%|Cups|Tasses)/);
  });

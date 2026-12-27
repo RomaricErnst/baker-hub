@@ -12,6 +12,7 @@ const fs=require('node:fs'),path=require('node:path');
 // records a start, not a finished mix; moving the bake after the mix keeps the steps already done and says what
 // changes; a forgotten fold gets one line; Home asks "Did you mix the dough?" until the next action is due.
 // EN/FR, 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
 const fixture=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',n),'utf8'));
@@ -40,6 +41,7 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 const SHOTS=process.env.BB_SHOTS;
 const shot=async(page,name,full=false)=>{if(SHOTS)await page.screenshot({path:path.join(SHOTS,`${name}-${page.viewportSize().width}.png`),fullPage:full});};
+// Round 114: a step's line starts with the bake's name; its main button has the page's width.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  const rescue=page=>page.locator('[data-rescue]').filter({visible:true});
@@ -68,8 +70,9 @@ for(const lang of ['en','fr']){
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
-  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width*1.1).toBeLessThanOrEqual(room);
-  expect(await start.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgb(107, 68, 35)');
+  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeLessThanOrEqual(room);expect(await start.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await start.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(107, 68, 35)'); // round 114: starting now is the thing to do now; no "Step done" beside it
+  await expect(page.locator('[data-step-done]:visible')).toHaveCount(0);
   await expect(rescue(page)).toBeInViewport();
   await noOverflow(page);
   await shot(page,`104-rescue-${lang}`);
@@ -82,7 +85,7 @@ for(const lang of ['en','fr']){
   await expect(status).toHaveText(L('Started','Commencé'),{timeout:20000});
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toContainText(L('Start Dough','Pétrir la pâte'));
   await expect(page.locator('section[data-direct-step]:visible').getByText(L(/^Done ·/,/^Terminé ·/))).toHaveCount(0);
-  const done=page.locator('section[data-direct-step]:visible [data-step-done] input').first();
+  const done=page.locator('[data-step-done]:visible input').first();
   await expect(done).not.toBeChecked();
   const st=await stored(page);
   expect(st.execution.started).toBe(true);expect(st.execution.method).toBe('none');
@@ -165,7 +168,7 @@ for(const lang of ['en','fr']){
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L(/^Start now · bake at \d+:\d\dpm$/,/^Commencer · cuisson à \d+h\d\d$/));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
-  expect(box.width*1.1).toBeLessThanOrEqual(room);
+  expect(box.width).toBeLessThanOrEqual(room);expect(await start.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await noOverflow(page);
   await shot(page,`104-rescue-moved-${lang}`);
   expect((await stored(page)).eatTime).toBe(before.eatTime);expect((await stored(page)).execution).toBeFalsy();
@@ -219,14 +222,14 @@ for(const lang of ['en','fr']){
   await home(page,lang);await resume(page);
   const step=page.locator('section[data-direct-step]:visible');
   await expect(step.locator('[data-direct-title]').first()).toContainText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
-  await step.locator('[data-step-done] input').first().tap();
+  await page.locator('[data-step-done]:visible input').first().tap();
   await expect.poll(async()=>!!(await stored(page)).execution).toBe(true);
   await page.waitForTimeout(1500);
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T17:16')));await page.goto(lang==='fr'?'/fr':'/');
   await page.locator('[data-home-primary]').first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
-  await step.locator('[data-step-done] input').first().tap();
-  await expect(step.locator('[data-step-done] input').first()).toBeChecked();
+  await page.locator('[data-step-done]:visible input').first().tap();
+  await expect(page.locator('[data-step-done]:visible input').first()).toBeChecked();
   const outAt=await step.locator('[data-direct-when]').first().innerText();
   await page.waitForTimeout(800);
   const before=await stored(page);
@@ -259,9 +262,9 @@ for(const lang of ['en','fr']){
   await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/dough out of the fridge/,/Sortir les pâtons/)}).first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
   // The same time; its length is now the truth (3 h out of the fridge, it read 2 h 15).
-  expect(outAt).toMatch(L(/^Fri 5:15pm · 2 h 15/,/^ven\. 17h15 · 2 h 15/));
-  expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/^Fri 5:15pm · 3 h/,/^ven\. 17h15 · 3 h/));
-  await expect(step.locator('[data-step-done] input').first()).toBeChecked();
+  expect(outAt).toMatch(L(/Fri 5:15pm · 2 h 15/,/ven\. 17h15 · 2 h 15/));
+  expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/Fri 5:15pm · 3 h/,/ven\. 17h15 · 3 h/));
+  await expect(page.locator('[data-step-done]:visible input').first()).toBeChecked();
   await shot(page,`104-move-after-${lang}`);
   // Round 113: nor does "All steps" (the staggered take-out's own row: round111.test.cjs, and round 110's Home row).
   await page.keyboard.press('Escape');

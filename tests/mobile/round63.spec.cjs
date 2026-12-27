@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
    await page.addInitScript(([id,note])=>{const all=JSON.parse(localStorage.getItem('bh_journal_v1')||'[]');for(const e of all)if(e.id===id){e.eatTime=Date.now()-20*3600000;e.rating=3;e.note=note;}localStorage.setItem('bh_journal_v1',JSON.stringify(all));},[first.id,L('Dough too sticky to shape','Pâte trop collante au façonnage')]);
    await page.reload();await expect(page.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
-   await page.getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();
+   await page.locator('#bakerhub-menu').getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();
    await page.locator(`#bakerhub-menu [data-journal-entry="${first.id}"]`).tap();
    await page.getByRole('dialog').getByRole('button',{name:fr?/^Refaire/:/^Bake again/}).tap();
    const intro=page.locator('[data-rebake-intro]');

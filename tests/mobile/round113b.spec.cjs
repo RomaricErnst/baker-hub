@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 // 26 Dec 2026, round 113 part 2 (CLAUDE.md): "Create my recipe" always answers; one flour everywhere; Home keeps a cooling
 // loaf, every planned bake and an unfinished plan beside the rating; the second half of the balls is a step of its own; the
 // app opens on the bake whose step is due. EN/FR; the suite's widths. R113B_SHOTS=<dir> writes screenshots.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Europe/London'});
 const T=s=>Date.parse(s+'Z');
 const SHOTS=process.env.R113B_SHOTS;
@@ -36,6 +37,7 @@ async function install(page,st,at){
 const openAt=async(page,at,url)=>{await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(url);};
 const title=page=>page.locator('section[data-direct-step]:visible [data-direct-title]').first();
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en,url=fr?'/fr':'/';
  const card=page=>page.locator('[data-home-primary]').first();
@@ -72,7 +74,7 @@ for(const lang of ['en','fr']){
   // In the oven Wed 8:15pm, out 9:15pm, warm slices from 10:15pm.
   await install(page,fixture('r113-loaf.json'),T('2027-01-13T21:20'));
   await page.goto(url);
-  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread · warm slices from 10:15pm','Laisser refroidir le pain · tranches tièdes dès 22h15'),{timeout:20000});
+  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread','Laisser refroidir le pain'),{timeout:20000});await expect(card(page).locator('[data-home-time]')).toHaveText(L(/^warm slices from 10:15pm$/i,/^tranches tièdes dès 22h15$/i));
   await expect(page.locator('[data-live-again]')).toHaveCount(0);
   await noOverflow(page);await shot(page,`A3-cooling-${lang}`);
   await card(page).tap();
@@ -104,9 +106,8 @@ for(const lang of ['en','fr']){
   await install(page,store([loaf,a,b],null,draft),now);
   await page.goto(url);
   await expect(card(page)).toHaveAttribute('data-live-bake','pizza-a',{timeout:20000});
-  await expect(row(page,'more')).toContainText(L('1 more scheduled','1 autre prévue'));
+  await expect(row(page,'more')).toContainText(L('1 planned, 1 draft','1 prévue, 1 brouillon')); // round 114: the later plan and the draft are counted on My bakes' link
   await expect(row(page,'rate')).toContainText(L('Rate your last bake','Notez la dernière'));
-  await expect(row(page,'draft')).toContainText('ocaccia');
   await noOverflow(page);await shot(page,`A3-home-${lang}`);
   // The pizza opened, then Home again: the focaccia is still there, and continues where it was left.
   await card(page).tap();
@@ -114,8 +115,9 @@ for(const lang of ['en','fr']){
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('bh_journal_current_v1'))).toBe('pizza-a');
   await openAt(page,now+3600000,url);
   if(!await card(page).isVisible().catch(()=>false)){const logo=page.locator('[data-logo-home]').first();await logo.or(card(page)).first().waitFor({timeout:20000});if(!await card(page).isVisible())await logo.tap();}
-  await expect(row(page,'draft')).toContainText('ocaccia',{timeout:20000});
-  await row(page,'draft').tap();
+  await row(page,'more').tap({timeout:20000});
+  await expect(page.locator('[data-draft-home]')).toContainText('ocaccia');
+  await page.locator('[data-draft-home]').tap();
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.styleKey),{timeout:20000}).toBe('focaccia');
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible();
   // It is the draft again: nothing kept twice.
@@ -144,13 +146,13 @@ for(const lang of ['en','fr']){
   await openAt(page,out.at+60000,url);
   if(await card(page).isVisible().catch(()=>false)||!await title(page).isVisible().catch(()=>false)){await card(page).waitFor({timeout:20000});await card(page).tap();}
   await expect(title(page)).toHaveText(L(/out of the fridge/,/^Sortir les pâtons$/),{timeout:20000});
-  await page.locator('section[data-direct-step]:visible [data-step-done] input').first().tap();
+  await page.locator('[data-step-done]:visible input').first().tap();
   await openAt(page,rest.at+60000,url);
-  await expect(card(page).locator('[data-home-step]')).toHaveText(`${L('Now','Maintenant')} · ${REST}`,{timeout:20000});
+  await expect(card(page).locator('[data-home-step]')).toHaveText(`${L('Now: ','Maintenant\u00a0: ')}${REST}`,{timeout:20000});
   await noOverflow(page);await shot(page,`A4-home-${lang}`);
   await card(page).tap();
   await expect(title(page)).toHaveText(REST,{timeout:20000});
-  const tick=page.locator('section[data-direct-step]:visible [data-step-done] input').first();
+  const tick=page.locator('[data-step-done]:visible input').first();
   await expect(tick).not.toBeChecked();
   await noOverflow(page);await shot(page,`A4-page-${lang}`);
   await tick.tap();await expect(tick).toBeChecked();
@@ -173,7 +175,7 @@ for(const lang of ['en','fr']){
   await page.goto(url);
   const own=page.locator('[data-live-bake="pizza"]').first();
   if(await own.waitFor({timeout:4000}).then(()=>true,()=>false))await own.tap();
-  else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();await page.locator('#bakerhub-menu [data-journal-entry="pizza"]').tap();await page.getByRole('dialog').getByRole('button',{name:L('Open my bake','Ouvrir ma fournée'),exact:true}).tap();}
+  else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();await page.locator('#bakerhub-menu [data-journal-entry="pizza"]').tap();await page.getByRole('dialog').getByRole('button',{name:L('Open my bake','Ouvrir ma fournée'),exact:true}).tap();}
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('bh_journal_current_v1'))).toBe('pizza');
   await page.waitForTimeout(800);
@@ -198,7 +200,7 @@ for(const lang of ['en','fr']){
   const plan=async()=>(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),planKey('p')+':plan'))?.steps.filter(x=>x.phase==='preparation').map(x=>[x.title,x.at]);
   const flour=async()=>(await page.locator('body').innerText()).split('\n').map(t=>t.trim()).filter(t=>/^(Bread flour|Pizza flour|00 pizza flour|Farine (de blé|à pain|à pizza|type|forte|T\d))/i.test(t))[0];
   const before=await flour(),steps=await plan();expect(before).toBeTruthy();
-  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await page.locator('[data-edit-choices]:visible').tap();
   await page.getByRole('button',{name:L(/^Customize/,/^Personnaliser/)}).filter({visible:true}).first().tap();
   await page.getByText(L('Home oven + stone or steel',/Four .*pierre ou acier/)).filter({visible:true}).first().tap();
   const update=page.getByRole('button',{name:L(/^Update recipe/,/^Mettre à jour la recette/)}).filter({visible:true}).last();
@@ -208,7 +210,7 @@ for(const lang of ['en','fr']){
   expect(await flour()).toBe(before);
   expect(await plan()).toEqual(steps);
   await noOverflow(page);await shot(page,`A2-recipe-${lang}`);
-  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await page.locator('[data-edit-choices]:visible').tap();
   await expect(page.getByText(before,{exact:false}).filter({visible:true}).first()).toBeVisible({timeout:20000});
   await shot(page,`A2-choices-${lang}`);
  });
@@ -229,7 +231,7 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await shot(page,`B10-list-${lang}`);
   const n=await rows.count();expect(n).toBeGreaterThan(4);
   // A tap on the row's words, away from its box, ticks it; 44 px at least. The yeast's own link keeps its tap.
-  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:70,y:14}});}
+  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:b.width-24,y:14}});}
   await expect(page.locator('[data-shop-bought]:visible').first()).toHaveText(L('Everything is bought','Tout est acheté'));
   await page.locator('[data-shop-bought]:visible').first().scrollIntoViewIfNeeded();
   await noOverflow(page);await shot(page,`B10-bought-${lang}`);
@@ -245,8 +247,7 @@ for(const lang of ['en','fr']){
   const b=await rows.first().boundingBox();await rows.first().tap({position:{x:b.width-12,y:b.height/2}});
   await expect(page.locator('[data-shop-bought]:visible')).toHaveCount(0);
   // The toppings to prepare.
-  await go(L(/^Preparation/,/^Préparation/));
-  await page.getByRole('button',{name:L(/^(Prepare toppings|Fillings$)/,/^(Préparer les garnitures|Garnitures$)/)}).filter({visible:true}).first().tap();
+  await go(L(/^Toppings/,/^Garnitures/)); // round 114: their own page, under Preparation in "Your bake"
   const main=page.locator('body');
   await expect(main).toContainText(L('Drain','À égoutter'),{timeout:20000});
   await expect(main).toContainText(L('Open & take out','À ouvrir et sortir'));

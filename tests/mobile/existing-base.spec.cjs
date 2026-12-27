@@ -12,6 +12,7 @@ async function intact(page){
  expect(await page.evaluate(()=>localStorage.getItem('bh_session_v1'))).toBe('{"test":"homemade draft preserved"}');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
+// Round 114: a line to buy is a row with its own tick (`ShopRow`), no longer a label.
 test('existing bread keeps optional garnishes and shopping through reload without touching homemade draft',async({page})=>{
  await open(page);
  await page.getByRole('button',{name:'Pain de campagne · tartines',exact:true}).tap();
@@ -22,7 +23,7 @@ test('existing bread keeps optional garnishes and shopping through reload withou
  await dialog.getByRole('spinbutton',{name:'Quantité Avocat, œuf poché et feta',exact:true}).fill('2');
  await dialog.getByRole('button',{name:'Terminé',exact:true}).tap();
  await navigate(page,'Liste de courses');
- const row=page.locator('label').filter({hasText:'Graines de grenade'});
+ const row=page.locator('[data-shop-row],label').filter({hasText:'Graines de grenade'});
  await expect(row).toContainText('30 g');await row.getByRole('checkbox').check();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_existing_base_v1')).section)).toBe('shopping');
  await page.reload();await expect(row.getByRole('checkbox')).toBeChecked();
@@ -83,7 +84,7 @@ test('pain de mie clubs and croques use slices and cook after assembly',async({p
  await page.getByRole('spinbutton',{name:'Quantité Croque-monsieur à la béchamel',exact:true}).fill('1');
  await expect(page.getByText(/8 tranches/)).toBeVisible();
  await navigate(page,'Liste de courses');
- await expect(page.locator('label').filter({hasText:'Lait demi-écrémé'})).toBeVisible();
+ await expect(page.locator('[data-shop-row],label').filter({hasText:'Lait demi-écrémé'})).toBeVisible();
  await page.getByRole('button',{name:'Préparer les garnitures →',exact:true}).tap();
  await expect(page.getByText(/béchamel/i).first()).toBeVisible();
  await page.getByRole('button',{name:'Passer à l’assemblage →',exact:true}).tap();

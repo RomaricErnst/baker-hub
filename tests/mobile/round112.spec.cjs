@@ -30,6 +30,7 @@ async function breadAt(page,fr,name,bake){
  for(let i=0;i<4;i++){await page.waitForTimeout(300);await field.fill(bake);await field.blur();await page.waitForTimeout(300);if((await field.inputValue())===bake)break;}
 }
 
+// Round 114: Home's card and the bar name the step due, and the step asks: the Recipe has no question of its own.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test(`${lang}: A: a loaf's bake time says in the oven, out and warm slices; the Recipe says the same`,async({page})=>{
@@ -117,19 +118,19 @@ for(const lang of ['en','fr']){
   await page.locator(HOME_RESUME).first().tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
   await toSection(page,L(/^Recipe/,/^Recette/));
-  await expect(card).toContainText(L('Have you mixed the dough?',/Avez-vous pétri la pâte/),{timeout:20000});
+  await expect(page.locator('[data-recipe-next]:visible')).toHaveAccessibleName(L(/^Start Dough · Now/,/^Pétrir.* · Maintenant/),{timeout:20000}); // round 114: the Recipe's button opens the step, which asks; no second card
   // The baker sees one question on every section (the guide's own copy is in the hidden, still mounted Preparation).
   const seen=page.getByText(L(/^Have you mixed the dough\?$/,/^Avez-vous pétri la pâte.\?$/)).filter({visible:true});
-  await expect(seen).toHaveCount(1);
+  await expect(seen).toHaveCount(0);
   await noOverflow(page);await shot(page,`C2-after-recipe-asks-${lang}`);
-  for(const re of [L(/^Baking & serving/,/^Cuisson & service/),L(/^Preparation/,/^Préparation/)]){await toSection(page,re);await expect(seen).toHaveCount(1,{timeout:20000});}
+  for(const re of [L(/^Preparation/,/^Préparation/)]){await toSection(page,re);await expect(seen).toHaveCount(1,{timeout:20000});}
   // Sat 10:03am: out of the fridge. The question has closed on its own; nothing is recorded; every way in opens the take-out.
   await at(page,'2026-12-26T10:03',fr);
-  await expect(step).toHaveText(L(/^(Now · )?Take the (shaped )?dough out/,/^(Maintenant · )?Sorti/),{timeout:20000});
+  await expect(step).toHaveText(L(/^((Now|Next): )?Take the (shaped )?dough out/,/^((Maintenant|Ensuite)\s:\s)?Sorti/),{timeout:20000});
   await shot(page,`C1-after-home-take-out-${lang}`);
   await page.locator(HOME_RESUME).first().tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Take the shaped dough out/,/^Sortir les pâtons/),{timeout:20000});
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: Dough out',/Maintenant : Sortir/));
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: Dough out',/Maintenant\s: Sortir/));
   await expect(page.locator('[data-mix-unanswered]')).toHaveCount(0);
   await toSection(page,L(/^Recipe/,/^Recette/));
   await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible();await expect(card).toHaveCount(0);
@@ -149,7 +150,7 @@ for(const lang of ['en','fr']){
   await expect(late).toHaveCount(1,{timeout:20000});
   await expect(late).toContainText(L('Have you made the poolish?',/Avez-vous préparé le poolish/));
   await expect(page.locator('[data-pref-ask]').filter({visible:true})).toHaveCount(0);
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L(/Now: .*[Pp]oolish/,/Maintenant : .*poolish/));
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L(/Now: .*[Pp]oolish/,/Maintenant\s: .*poolish/));
   await noOverflow(page);await shot(page,`C3-after-tap-${lang}`);
   await late.locator('[data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page))?.execution?.method,{timeout:20000}).toBe('poolish');

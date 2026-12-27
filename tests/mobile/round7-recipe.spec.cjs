@@ -4,6 +4,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 // Round 7 (owner, 20 Nov 2026): the "Your bake" sheet sums My bake up in one headline line (option A),
 // and the Recipe reads whole dough first, then a smaller breakdown by stage. Custom's % column is one
 // aligned column; Simple has none. Checked at 320 px in EN and FR.
+// Round 114: the day and time, then what it makes, are two lines of one control.
 test.use({timezoneId:'Asia/Singapore',viewport:{width:320,height:568}});
 const NOW=Date.parse('2026-11-20T15:25:00+08:00');
 const BAKE=Date.parse('2026-11-22T19:00:00+08:00');
@@ -62,7 +63,7 @@ for(const fr of [false,true]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await open(page,seed('custom','poolish',GENERATED),fr);
   await toRecipe(page,fr);
-  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm · 4 × \d+ g$/,/^dim\. 22 nov\. · 19h00 · 4 × \d+\s?g$/)); // round 68 (owner, item 08): the title names the style
+  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm4 × \d+ g$/,/^dim\. 22 nov\. · 19h004 × \d+\s?g$/)); // round 68 (owner, item 08): the title names the style
   await expect(page.locator('[data-recipe-when]')).toHaveCount(0);
   const whole=page.locator('[data-whole-dough]:visible'),stages=page.locator('[data-recipe-stages]:visible');
   await expect(whole).toBeVisible();await expect(stages).toBeVisible();
@@ -75,13 +76,15 @@ for(const fr of [false,true]){
   const boxes=await cells.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {right:r.right,height:r.height,text:el.textContent};}));
   expect(boxes.filter(b=>b.text).length).toBeGreaterThan(8);
   const right=boxes[0].right;
-  for(const b of boxes){expect(Math.abs(b.right-right),JSON.stringify(b)).toBeLessThanOrEqual(1);expect(b.height,JSON.stringify(b)).toBeLessThan(24);}
-  // The header sits over the two columns, on one line.
-  const header=await page.locator('.bh-recipe-output:visible [data-pct-header]').evaluate(el=>{const [,pct,weight]=el.children;return {pct:pct.getBoundingClientRect().right,height:el.getBoundingClientRect().height,weight:weight.getBoundingClientRect().right};});
-  expect(Math.abs(header.pct-right)).toBeLessThanOrEqual(1);
+  for(const b of boxes){expect(Math.abs(b.right-right),JSON.stringify(b)).toBeLessThanOrEqual(1);expect(b.height,JSON.stringify(b)).toBeLessThan(28);}
+  // The header sits over the two columns, on one line. Round 114: weight · name · %; on a phone of 360 px or less the %
+  // stands under its weight (the name keeps the row) and the header is one line of the two words.
+  const narrow=page.viewportSize().width<=360;
+  const header=await page.locator('.bh-recipe-output:visible [data-pct-header]').evaluate(el=>{const [weight,,pct]=el.children;return {pct:pct.getBoundingClientRect().right,height:el.getBoundingClientRect().height,weight:weight.getBoundingClientRect().right};});
+  if(!narrow)expect(Math.abs(header.pct-right)).toBeLessThanOrEqual(1);
   expect(header.height).toBeLessThan(24);
   const grams=await page.locator('.bh-recipe-output:visible [data-grams]').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().right));
-  for(const g of grams)expect(Math.abs(g-header.weight)).toBeLessThanOrEqual(1);
+  for(const g of grams)expect(Math.abs(g-(narrow?right:header.weight))).toBeLessThanOrEqual(1);
   await noOverflow(page);
   expect(errors).toEqual([]);
  });

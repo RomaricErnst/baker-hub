@@ -140,7 +140,7 @@ for(const lang of ['en','fr']){
    const coverage=page.locator('[data-testid="selection-coverage"]:visible');
    await expect(coverage).toContainText(L('Toppings for 6 pizzas: more than your 4 dough balls.','Garnitures pour 6 pizzas : plus que les 4 pâtons prévus.'));
    await coverage.locator('[data-remove-extra]').tap();
-   await expect(coverage).toContainText(L('Toppings for your 4 pizzas','Garnitures pour vos 4 pizzas'));
+   await expect(coverage).toContainText(L('4 of 4 pizzas','4 pizzas sur 4'));
    await noOverflow(page);
    expect(errors).toEqual([]);
   });

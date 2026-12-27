@@ -5,6 +5,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 
 // 6 Dec 2026 round 48 (CLAUDE.md, round 48): the fresh retest after round 47. Display and guidance only. EN/FR, en-US and
 // en-GB where an item is about them. Run at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -109,7 +110,7 @@ for(const lang of ['en','fr']){
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
    // Round 78: due, the step says Now; its own Step done ticks it (the bar only moves between steps).
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-   await expect(openStep(page).locator('[data-step-done]')).toBeVisible();
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r48-prep-${lang}.png`)});
    expect(errors).toEqual([]);

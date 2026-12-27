@@ -168,7 +168,7 @@ test('6: Ask answers sit in a live region and take focus; pizza cards hold no ne
   const card = sel.slice(sel.indexOf('function PizzaCard'), sel.indexOf('// ─── ', sel.indexOf('function PizzaCard') + 10));
   assert.doesNotMatch(card, /role="button"/);
   assert.match(card, /role="group"/);
-  assert.match(card, /<button type="button" data-pizza-open onClick/);
+  assert.match(card, /<button type="button" data-pizza-open className="bh-pizza-card-name" onClick/);
   assert.match(sel, /role="dialog" aria-modal="true" data-filter-sheet/);
   assert.match(sel, /if \(e\.key === 'Escape'\) \{ setFilterSheetKey\(null\);/);
   assert.doesNotMatch(sel, /<span key=\{o\} onClick=\{\(\) => toggleOccasion\(o\)\}/);
@@ -219,7 +219,7 @@ test('10: no "shaping and baking are in Preparation" line, no cooling for pitas,
   const page = read('app/[locale]/page.tsx');
   assert.match(page, /!\['focaccia','fougasse','panuozzo',\.\.\.SERVED_WARM_BREADS\]\.includes\(styleKey\)/); // round 112 (A2): the panuozzo is served warm too
   const guide = read('app/components/BakeGuide.tsx');
-  assert.match(guide, /\{isBread && !servedWarm && <StepCard final number=\{n\(\)\}/);
+  assert.match(guide, /\{isBread && !servedWarm && <StepCard photo=\{stepPhoto\('cool', photoFacts\)\} final number=\{n\(\)\}/);
   const picker = read('app/components/StylePicker.tsx');
   assert.doesNotMatch(picker, /Idée tartine|Tartine idea|bh-bread-photos-pair/);
   const { BREAD_STYLES } = require('../app/data.ts');

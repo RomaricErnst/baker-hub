@@ -5,6 +5,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 
 // 7 Dec 2026 round 52 (CLAUDE.md, round 52): the fourth fresh retest (Edinburgh, Nantes, Singapore). The bake-day button
 // and bar follow the clock at every step, folds included (a direct pizza, a biga, a levain), EN/FR, at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 async function start(page,at,lang,prof,last){
@@ -44,11 +45,12 @@ async function reopenAt(page,at,fr){
 // Round 60 (a): within the hour of a step the button reads "Go to: …" / « Aller à : … » (was "Next step").
 // Round 76 (A): the footer is one line; where the lead does not fit (FR) it reads the step and time and its name gives the whole label in brackets.
 // Round 78: the due fold is named by the step's green line (the bar's brown button only moves between steps).
-const nextBtn=page=>page.locator('section[data-direct-step]:visible [data-direct-next]');
+const nextBtn=page=>page.locator('.bh-direct-bar [data-step-next]');
 const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 const at=(s,ms)=>new Date(new Date(s).getTime()+ms);
 
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 52 (${lang})`,()=>{
@@ -74,12 +76,12 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): the button still names it ("Go to: Start Dough", the tap scrolls to the open card).
    await reopenAt(page,mix-30*60000,fr);
    // Round 70 (A): 30 min before the first step Preparation is a preview: the button pages through the steps.
-   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(L('Next step ›','Suivante ›'));
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/));
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
-   await expect(page.locator('section[data-direct-step]:visible [data-step-done]')).toBeVisible();
-   await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
+   await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrir /));
    // Each fold at its time: the bar and the button name it; ticking it moves both on.
    const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
    void folds;
@@ -87,7 +89,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,fold1+60000,fr);
    // Round 78 (owner, review-2 p. 3): the bar names the fold at hand; the green line names what follows it.
    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
-   await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
+   await expect(bar(page)).toContainText(L(/Now: Fold 1/,/Maintenant\s: Rabat 1/));
    await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
    const tick1=page.locator('[data-fold-tick="fold-1"]');
    await expect(tick1).toBeVisible();
@@ -97,7 +99,7 @@ for(const lang of ['en','fr']){
    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
-   await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
+   await expect(bar(page)).toContainText(L(/Now: Fold 2/,/Maintenant\s: Rabat 2/));
    await expect(nextBtn(page)).not.toContainText(L('Fold','Rabat'));
    // Round 82: each fold is a page of its own: fold 2's page is on screen, fold 1's tick is kept with the bake.
    await expect(page.locator('[data-fold-tick="fold-2"]')).toBeVisible();
@@ -111,11 +113,11 @@ for(const lang of ['en','fr']){
    const step=page.locator('section[data-direct-step]:visible');
    // Round 78: the take-out is the page, else it is opened from "All steps".
    if(!/out of the fridge|Sortir/i.test(await step.getAttribute('data-guide-title')??'')){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/out of the fridge/i,/Sortir/)}).first().tap();}
-   await step.locator('[data-step-done] input').tap();
+   await page.locator('[data-step-done]:visible input').tap();
    if(await step.locator('[data-early-tick-yes]').count())await step.locator('[data-early-tick-yes]').tap();
    await expect(step).toHaveAttribute('data-guide-done','true');
    await expect(step.locator('[data-out-early]')).toHaveText(L(/^Out 1 h early: start checking from 4:30pm\.$/,/^Sortie 1 h plus tôt : vérifiez dès 16h30\.$/));
-   await expect(bar(page)).toContainText(L(/Out of the fridge/,/Hors du frigo/));
+   await expect(bar(page)).toContainText(L(/out of the fridge/i,/hors du frigo/i));
    expect(errors).toEqual([]);
   });
  });
@@ -150,17 +152,17 @@ for(const lang of ['en','fr']){
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     // Round 78 (owner, review-2 p. 3): the bar names the fold at hand; the green line names what follows it.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
-    await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
+    await expect(bar(page)).toContainText(L(/Now: Fold 1/,/Maintenant\s: Rabat 1/));
     await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
     // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
     // switches under the baker); the way back reaches fold 2, the due page, whose green line names what follows it.
     const backToDue=page.locator('[data-direct-back-to-due]:visible');
-    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to Fold 2 · 7:45pm','Revenir\u00a0: Rabat 2 · 19h45')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
+    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Fold 2','Rabat 2')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
     if(await backToDue.count())await backToDue.tap();
     await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));
-    await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
+    await expect(bar(page)).toContainText(L(/Now: Fold 2/,/Maintenant\s: Rabat 2/));
     await noOverflow(page);
     expect(errors).toEqual([]);
    });
@@ -172,7 +174,7 @@ for(const lang of ['en','fr']){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openFixture(page,'r52-singapore-levain.json',Date.parse('2026-12-11T14:20:00+08:00'),lang);
     await reopenAt(page,Date.parse('2026-12-11T14:20:00+08:00'),fr);
-    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrir /));
     await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
     await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
     // Round 82: the fold five minutes late is its own page, Now; its green line names what follows it (fold 2).

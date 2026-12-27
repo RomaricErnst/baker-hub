@@ -265,7 +265,7 @@ style={{ display: 'none' }}
                 background: 'rgba(107,122,90,0.1)', border: '1px solid rgba(107,122,90,0.25)',
                 borderRadius: '16px', fontSize: '12px', color: '#4A7A3A', lineHeight: 1.4,
               }}>
-                {isFr ? '✓ Produit retrouvé dans le catalogue' : '✓ Product found in the catalogue'}
+                {isFr ? 'Produit retrouvé dans le catalogue' : 'Product found in the catalogue'}
               </div>
             ) : (
               <div style={{

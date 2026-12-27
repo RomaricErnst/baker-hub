@@ -56,7 +56,7 @@ test('1: the page builds the panel from the recipe on screen and keeps the quiet
   a.match(page,/\{fr\?'Comment Baker Hub calcule →':'How Baker Hub calculates →'\}/);
   a.match(page,/data-why-how href=\{fr\?'\/fr\/how-it-works':'\/how-it-works'\} onClick=\{\(\)=>markPageBack\(\)\}/); // round 74: the science page
   // Collapsed, it takes the quiet line's height (44 px target, 21 px in the flow).
-  a.match(page,/lineHeight:'44px',margin:'-12px 0 -11px'/);
+  a.match(page,/lineHeight:'44px',cursor:'pointer'/); // round 114: below the total, in the flow
 });
 
 test('2: Customize says what it opens, by product, one line at 320 px', () => {

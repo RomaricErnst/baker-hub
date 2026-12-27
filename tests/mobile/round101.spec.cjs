@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const fs=require('node:fs'),path=require('node:path');
 const {HOME_RESUME}=require('./home-entry.cjs');
 const {pinClock,SGT}=require('./clock.cjs');
@@ -11,6 +12,7 @@ const {pinClock,SGT}=require('./clock.cjs');
 // no plan to the journal, and Home asks nothing about it; (5) Asleep stays applied when a too-close bake time moves;
 // (6) Bake again bakes in the usual oven saved since; (7) the pizza path ends with "Rate this bake →"; (8) one notes
 // field, in the rating sheet. EN/FR at 320 and 390. Shots: SHOTS=<dir>.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 const journal=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_journal_v1')||'[]'));
@@ -84,7 +86,7 @@ async function enter(page){
 async function cards(page){
   if(!(await page.locator('[data-cards-grid]:visible').count())){
     await section(page,/Cuisson|Baking/);
-    for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count())&&!(await page.locator('[data-cards-grid]:visible').count());i++){const n=page.locator('[data-step-next]:visible');if(!await n.count())break;await n.first().tap();await page.waitForTimeout(250);}
+    for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count())&&!(await page.locator('[data-cards-grid]:visible').count());i++){if(!await page.locator('.bh-direct-bar [data-step-next]').count())break;await nextStep(page);await page.waitForTimeout(250);}
     if(!(await page.locator('[data-cards-grid]:visible').count()))await page.locator('[data-cook-pizzas]:visible').tap();
   }
   await page.locator('[data-cards-grid]:visible').waitFor();
@@ -144,9 +146,9 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const intent=()=>page.evaluate(()=>sessionStorage.getItem('bh_auth_intent'));
     // Round 108: Save is the header's alone on the Mes pizzas end screen (the end block's own Save is gone).
     await expect(page.getByRole('region',{name:fr?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas',exact:true}).getByRole('button',{name:fr?'Enregistrer':'Save',exact:true})).toHaveCount(0);
-    const save=page.locator('.bh-header-save:visible').first();
+    // Round 114: "Keep in my account" is Menu's first row (it was the header's Save).
     const menu=page.locator('#bakerhub-menu');
-    const ask=async()=>{await save.scrollIntoViewIfNeeded();await save.tap();await expect(menu).toBeVisible();expect(await intent()).toBe('save');};
+    const ask=async()=>{await page.locator('.bh-header-menu').tap();await menu.locator('[data-keep-account]').getByRole('button').tap();await expect(menu).toBeVisible();await expect.poll(intent).toBe('save');expect(await intent()).toBe('save');};
     // Close.
     await ask();
     await menu.getByRole('button',{name:fr?'Fermer':'Close',exact:true}).first().tap();
@@ -235,7 +237,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('bh_profile_v1'));localStorage.setItem('bh_profile_v1',JSON.stringify({...p,ovenTypePizza:'pizza_oven'}));});
     const later=await reopen(page,SGT('2026-12-26T10:00'),lang);
     await later.getByRole('button',{name:'Menu',exact:true}).tap();
-    await later.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+    await later.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
     await later.locator('#bakerhub-menu [data-journal-entry]').first().tap();
     await later.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'}).getByRole('button',{name:fr?/^Refaire la semaine suivante/:/^Bake again next week/}).tap();
     await expect(later.getByLabel(fr?'Nombre de pizzas':'Number of pizzas',{exact:true})).toBeVisible();
@@ -285,7 +287,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const notes=sheet.getByRole('textbox',{name:fr?'Mes notes pour la prochaine fois':'Notes for next time',exact:true});
     const text=fr?'Moins de sel.':'Less salt.';
     await notes.fill(text);
-    await sheet.getByRole('button',{name:fr?'Enregistrer la note':'Save note',exact:true}).tap();
+    await notes.blur(); // round 114: the note is kept as it is written; no Save button
     await expect.poll(async()=>(await journal(bake))[0].note).toBe(text);
     await expect.poll(async()=>(await stored(bake)).resultNotes,{timeout:10000}).toBe(text);
     await notes.scrollIntoViewIfNeeded();
@@ -304,7 +306,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await old.addInitScript(([st])=>{if(sessionStorage.getItem('seeded2'))return;sessionStorage.setItem('seeded2','1');localStorage.clear();for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
     await old.goto(fr?'/fr':'/');
     await old.getByRole('button',{name:'Menu',exact:true}).tap();
-    await old.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+    await old.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
     await old.locator('#bakerhub-menu [data-journal-entry]').first().tap();
     const oldSheet=old.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'});
     await expect(oldSheet.getByRole('textbox',{name:fr?'Mes notes pour la prochaine fois':'Notes for next time',exact:true})).toHaveValue(two.join('\n'));
@@ -335,7 +337,7 @@ for(const [lang,locale] of LANGS) test.describe(`${lang} starter`,()=>{
     // (Which step the guide opens on is round 102's; the take-out is the page before the feed.)
     if(!takeOut.test(await open1.getAttribute('data-guide-title')??''))await page.locator('[data-step-prev]:visible').tap();
     await expect(open1).toHaveAttribute('data-guide-title',takeOut,{timeout:20000});
-    await open1.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).check();
+    await page.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).click(); // round 114: once done it reads "Done · Undo"
     await expect(open1).toHaveAttribute('data-guide-done','true');
     await page.waitForTimeout(800);
     // Five minutes after the feed's time the take-out has left the list. Its tick goes with it.

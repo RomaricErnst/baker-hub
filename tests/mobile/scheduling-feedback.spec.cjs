@@ -3,6 +3,7 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // Screenshot reproduction fixes the user's local clock. Recipe/temperature
 // details were not visible: these explicit fixture assumptions are not a claim
 // to reproduce the user's unknown recipe or a physical fermentation outcome.
+// Round 114: one bar: the section's button in the header.
 test.use({timezoneId:'Asia/Singapore'});
 const NOW=Date.parse('2026-09-25T08:49:00+08:00');
 const BAKE=Date.parse('2026-09-26T19:30:00+08:00');
@@ -452,10 +453,10 @@ test('previous/continue and browser back/forward reopen scheduling with confirme
 test('compact Organisation progress and one-tap timing editor stay usable on narrow screens',async({page},info)=>{
  const {plan}=await seed(page,{mode:'simple',preferment:'none'});
  // One bar, one target: it names the step and opens "Your bake" (16 Nov 2026).
- const navigator=page.locator('.bh-bake-navigator');
+ const navigator=page.locator('.bh-bake-navigator-trigger');
  await expect(navigator).toContainText('Mes choix'); // round 76
  await expect(navigator).toContainText('Heure de cuisson');
- const bar=navigator.locator('.bh-bake-navigator-trigger');
+ const bar=navigator; // round 114: the bar is one button
  const navBox=await navigator.boundingBox(),r=await bar.boundingBox();
  expect(navBox.height).toBeLessThanOrEqual(96);
  expect(r.height).toBeGreaterThanOrEqual(44);expect(r.x+r.width).toBeLessThanOrEqual(page.viewportSize().width);

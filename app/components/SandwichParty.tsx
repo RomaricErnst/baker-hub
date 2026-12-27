@@ -8,7 +8,9 @@ import { drainedWeightShoppingNote } from '../lib/ingredientWeights';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
 import { boughtWords } from '../utils/shoppingBought';
-import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, breadListBought, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
+import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, breadListBought, shopTicked, setShopTick, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
+import { Arrow } from './Chevron';
+import ShopRow from './ShopRow';
 import styles from './sandwichParty/SandwichParty.module.css';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import CompanionSteps from './CompanionSteps';
@@ -49,6 +51,7 @@ export interface SandwichPartyProps extends CompletionActions {
   onBackToRecipe?:()=>void;
   /** The shopping bar's back label when back leads to the fillings choice. */
   backLabel?:string;
+  bakeLine?:string; calmForward?:boolean;
   onSelectionDone?:()=>void;
   selectionDoneLabel?:string;
   selectionBackLabel?:string;
@@ -57,7 +60,7 @@ export interface SandwichPartyProps extends CompletionActions {
   /** In the journey with nothing chosen yet: the top-of-page way on to the shopping list. */
   skipLabel?:string;
   directSelectionReturn?:boolean;
-  prepContinueLabel?:string;
+  forward?: React.ReactNode; prepBar?: React.ReactNode; prepContinueLabel?:string;
   onPrepProgress?:(progress:{done:number;total:number})=>void;
   active?:boolean;
   baseReady?:boolean;
@@ -75,7 +78,7 @@ function imperialAmount(grams:number, fr:boolean):string {
   const lb = Math.floor(oz / 16), rest = Math.ceil(oz - lb * 16 - 0.05);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
-export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
+export default function SandwichParty({calmForward, bakeLine, forward, prepBar, units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
   // Batch D (E3): a step's instruction for the baker reading it: °F, inches and American words for an imperial English
   // reader ("refrigerate at 4°C", "bake at 180°C" stood in an ounces list); French and metric as written.
@@ -112,7 +115,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   const portionHeading=portionPlural.charAt(0).toUpperCase()+portionPlural.slice(1);
   const readyLabel=isFr ? `${tartine||familyId==='pita'||familyId==='greek_pita'||familyId==='piadina'?'Une':'Un'} ${portionName(1)} ${tartine||familyId==='pita'||familyId==='greek_pita'||familyId==='piadina'?'prête':'prêt'}` : `One ${portionName(1)} ready`;
   const heading = tabHeading();
-  function tabHeading(){if((phase??snapshot.tab)==='shop')return t('Courses','Shopping');if(family&&(phase??snapshot.tab)==='pick'){const feminine=tartine||familyId==='pita'||familyId==='greek_pita'||familyId==='piadina';return isFr?`Quel${feminine?'les':'s'} ${portionPlural} ?`:`Which ${portionPlural}?`;}return family ? `${isFr?'Vos':'Your'} ${destinationName.toLocaleLowerCase(isFr?'fr':'en')}` : t('Garnitures','Fillings');}
+  function tabHeading(){if((phase??snapshot.tab)==='shop')return t('Liste de courses','Shopping list');if(family&&(phase??snapshot.tab)==='pick'){const feminine=tartine||familyId==='pita'||familyId==='greek_pita'||familyId==='piadina';return isFr?`Quel${feminine?'les':'s'} ${portionPlural} ?`:`Which ${portionPlural}?`;}return family ? `${isFr?'Vos':'Your'} ${destinationName.toLocaleLowerCase(isFr?'fr':'en')}` : t('Garnitures','Fillings');}
   const familyRecipes = SANDWICH_RECIPES.filter(recipe => recipe.familyId === family?.id);
   const selected = familyRecipes.filter(recipe => count(snapshot.qtys[recipe.id]) > 0);
   const total = selected.reduce((sum,recipe) => sum+count(snapshot.qtys[recipe.id]),0);
@@ -134,7 +137,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   const [helpId,setHelpId]=useState<string|null>(null);
   const setShopCountry=(place:string)=>{setShopPlace(place);try{localStorage.setItem('bh_shopping_location',place);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:place}));};
   const doughHelpLink=(item:{name:string;helpId?:string})=>{if(!item.helpId||!doughHelp)return null;const label=doughHelp.label(item.helpId,shopPlace);
-    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} style={{display:'block',background:'none',border:0,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:13,minHeight:44,padding:'2px 0',cursor:'pointer'}}>{label}</button>:null;};
+    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} className="bh-shop-where">{label}</button>:null;};
   const shopIngredientName = (id:string) => localIngredientName(`meal:${id}`,shopPlace,isFr?'fr':'en') ?? ingredientName(id);
   const kcal = (recipe:Recipe) => estimatedSandwichKcal(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const lighter = (recipe:Recipe) => isLighterSandwich(recipe,snapshot.ingredientOverrides?.[recipe.id]);
@@ -197,11 +200,15 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   useEffect(()=>{onPrepProgress?.({done:readySteps,total:prepTotal});},[readySteps,prepTotal,onPrepProgress]);
   // Round 65: salt in imperial reads as the recipe does (table-salt teaspoons · grams); with Cups on its spoon is the line under it.
   const amountText = (grams:number, id?:string) => id==='salt' && weightUnits(units)==='imperial' ? displaySaltWeight(Math.round(grams),units,isFr?'fr':'en') : weightUnits(units)==='imperial' && id!=='salt-vol' ? imperialAmount(grams,isFr) : grams>=1000 ? `${(Math.round(grams/10)/100).toLocaleString(isFr?'fr-FR':'en-GB')} kg` : `${(grams<10?Math.round(grams*10)/10:Math.round(grams)).toLocaleString(isFr?'fr-FR':'en-GB')} g`;
+  const tickLine = (line:string,grams:number,on:boolean) => update({shopTicks:setShopTick(snapshot.shopTicks,line,grams,on)});
+  const doughRow = (item:typeof breadIngredients[number]) => <ShopRow key={item.id} name={item.name} title={item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:undefined}
+    on={shopTicked(snapshot.shopTicks,`dough:${item.id}`,item.grams)} onToggle={on=>tickLine(`dough:${item.id}`,item.grams,on)} noteHook="data-shop-note" detail={item.note} more={doughHelpLink(item)}
+    amount={amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)} amountNote={item.vol&&<span data-shop-vol>{item.vol}</span>}/>;
   const button = `${styles.button} ${styles.primary}`;
   // Bottom-bar labels stay on one line; the full label is the accessible name (16 Nov 2026 design review).
   const barButton = (label:string|undefined, onClick:()=>void, style?:CSSProperties) => {
     const one = label && / →$/.test(label) ? oneLineCta(label) : null;
-    return <button type="button" className={`${button} ${styles.wide}${one?` ${one.className}`:''}`} aria-label={one?.['aria-label']} style={style} onClick={onClick}>{one?one.children:label}</button>;
+    return <button type="button" className={`${button} ${styles.wide}${one?` ${one.className}`:''}`} aria-label={one?.['aria-label']} style={calmForward&&one?{background:'var(--cream)',color:'var(--char)',borderColor:'transparent',...style}:style} onClick={onClick}>{one?one.children:label}</button>;
   };
   const lateForward = !!selectionForward && directSelectionReturn && !selectionBackLabel ? selectionForward : null;
 
@@ -212,12 +219,12 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
         section there (16 Nov 2026 design pass). */}
     <div className={`${styles.hero}${tab==='prep'||tab==='serve'?` ${styles.heroSection}`:''}`} style={tab==='shop'?{display:'flex',flexWrap:'wrap',justifyContent:'space-between',gap:8}:undefined}>
       {/* With no fillings the shopping list is the bread batch alone: one heading with the item count. */}
-      <div><h2 className={tab==='prep'||tab==='serve'?'bh-section-title':styles.pageTitle} ref={headingRef} tabIndex={-1}>{tab==='shop'&&total===0&&breadIngredients.length>0?(()=>{const n=breadIngredients.filter(item=>item.id!=='water').length;return `${t('Liste de courses','Shopping list')} · ${n} ${n===1?t('article','item'):t('articles','items')}`;})():heading}</h2>
-        {/* The bread is named in the section bar and the portion line; no subtitle (14 Nov 2026 audit). */}
+      <div><h2 className={tab==='prep'||tab==='serve'?'bh-section-title':styles.pageTitle} ref={headingRef} tabIndex={-1}>{heading}</h2>
+        {tab==='shop'&&bakeLine&&<p data-shop-bake style={{margin:'-14px 0 0',fontSize:16,color:'var(--ash)'}}>{bakeLine}</p>}
       </div>
       {/* Round 50 (11): a plain loaf (tartine family) offers no fillings on its shopping list (the Recipe has no such row);
           round 56: nor does a bread without fillings (no family). */}
-      {tab==='shop' ? (!backLabel&&!!familyId&&(familyId!=='tartine'||total>0)&&<button type="button" className={styles.button} onClick={()=>go('pick')}>{total>0?t('Modifier les garnitures','Edit fillings'):t('Ajouter des garnitures — facultatif','Add fillings — optional')}</button>) : family && <img src={breadImage} alt={breadName}/>}
+      {tab==='shop' ? (!backLabel&&!!familyId&&(familyId!=='tartine'||total>0)&&<button type="button" className="bh-act bh-coverage" onClick={()=>go('pick')}><span>{total>0?t('Modifier les garnitures','Edit fillings'):t('Ajouter des garnitures (facultatif)','Add fillings (optional)')}</span><Arrow/></button>) : family && <img src={breadImage} alt={breadName}/>}
     </div>
     {/* Under the title row, full width, as on Pizzas. */}
     {tab==='pick'&&skipLabel&&total===0&&onSelectionDone&&<button type="button" data-skip-fillings onClick={onSelectionDone} className="bh-skip-row">{skipLabel}<span aria-hidden="true">{'\u00a0→'}</span></button>}
@@ -270,16 +277,18 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
         {breadListBought(snapshot,breadIngredients)&&<p data-shop-bought role="status" style={{margin:'0 0 12px',fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{boughtWords(isFr)}</p>}
         {!doughConfigured && <div className={styles.card}><p>{t('Cette liste contient les garnitures. Complétez votre pâte pour ajouter les ingrédients du pain.','This list contains fillings. Finish your dough plan to include the bread ingredients.')}</p>{onAdjustBread&&<button className={styles.button} type="button" onClick={onAdjustBread}>{t('Compléter ma pâte','Finish my dough')}</button>}</div>}
         {breadIngredients.length>0&&total===0&&<div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}{doughHelpLink(item)}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+          {breadIngredients.filter(item=>item.id!=='water').map(doughRow)}
         </div>}
-        {breadIngredients.length>0&&total>0&&<div><div className={styles.panelHeading}><h3>{t('Pour la pâte','For the dough')}</h3></div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}{doughHelpLink(item)}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+        {breadIngredients.length>0&&total>0&&<div><h3 className="bh-shop-heading">{t('Pour la pâte','For the dough')}</h3>
+          {breadIngredients.filter(item=>item.id!=='water').map(doughRow)}
         </div>}
-        {total>0&&<div className={styles.panelHeading}><h3>{t('Pour les garnitures','For the fillings')}</h3></div>}
-        {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?shopIngredientName('chicken_raw'):shopIngredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}
+        {total>0&&<h3 className="bh-shop-heading">{t('Pour les garnitures','For the fillings')}</h3>}
+        {shopping.map(({ingredientId:id,grams})=><ShopRow key={id} name={id==='chicken'?shopIngredientName('chicken_raw'):shopIngredientName(id)} on={shopTicked(snapshot.shopTicks,id,grams)} onToggle={on=>tickLine(id,grams,on)}
+          detail={id==='mozzarella'?drainedWeightShoppingNote[isFr?'fr':'en']:id==='chicken'?t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`):undefined}
+          amount={`${id==='chicken'?'≈ ':''}${amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}`}/>)}
         {onBackToRecipe ? active&&<BottomActions>
           <button type="button" className="bh-back-action" onClick={onBackToRecipe}><BackLabel text={backLabel??t('Retour à la recette','Back to Recipe')}/></button>
-          <button type="button" className={`${button} ${styles.wide}`} style={{margin:0,width:'auto',flex:1}} onClick={()=>go('prep')}>{doughConfigured?t('Préparation','Preparation'):t('Terminer mes choix','Finish my choices')} →</button>
+          {forward??<button type="button" className={`${button} ${styles.wide}`} style={{margin:0,width:'auto',flex:1}} onClick={()=>go('prep')}>{doughConfigured?t('Préparation','Preparation'):t('Terminer mes choix','Finish my choices')} →</button>}
         </BottomActions> : <button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('prep')}>{baseReady?t('Préparer les garnitures','Prepare the fillings'):doughConfigured?t('Commencer la préparation','Start the dough preparation'):t('Terminer mes choix','Finish my choices')} →</button>}
       </>}
       {tab==='prep'&&total>0&&<>
@@ -295,7 +304,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
           {partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).prep.map(step=>{const key=sandwichPrepKey(recipe,step.id,count(snapshot.qtys[recipe.id]),snapshot.ingredientOverrides?.[recipe.id]);return <label key={key} className={styles.check}><input type="checkbox" checked={!!snapshot.prepTicks[key]} onChange={event=>update({prepTicks:{...snapshot.prepTicks,[key]:event.target.checked}})}/><span className={snapshot.prepTicks[key]?styles.checked:''}><strong>{tr(step.title)}</strong>{stepTiming(step)}<br/>{instruction(step.instruction)}</span></label>;})}
           <button className={`${styles.button} ${styles.wide}`} type="button" onClick={()=>setDetailId(recipe.id)}>{t('Voir la recette','View recipe')}</button>
         </section>)}
-        <button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('serve')}>{prepContinueLabel??(hideNavigation&&!baseReady?t('Cuisson & service','Baking & serving'):t('Passer à l’assemblage','Start assembly'))} →</button>
+        {prepBar&&active?<BottomActions>{prepBar}</BottomActions>:<button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('serve')}>{prepContinueLabel??(hideNavigation&&!baseReady?t('Cuisson & service','Baking & serving'):t('Passer à l’assemblage','Start assembly'))} →</button>}
       </>}
       {tab==='serve'&&total>0&&<>
         <div className={styles.panelHeading}><h3>{t('Assembler et servir','Assemble and serve')}</h3><span aria-live="polite">{completed}/{total}</span></div>
@@ -349,5 +358,5 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
 /** Round 71 (owner): the yeast's name opens the yeast sheet ("Instant dry yeast ▾ · 1 sachet"), as on the Recipe. */
 function DoughYeastName({name,isFr}:{name:string;isFr:boolean}){
   const [head,...rest]=name.split(' · ');
-  return <><YeastTypeButton name={head} fr={isFr}/>{rest.length?` · ${rest.join(' · ')}`:''}</>;
+  return <><YeastTypeButton name={head} fr={isFr}/>{rest.length?<span className="bh-shop-detail">{rest.join(' · ').replace(/^./,c=>c.toUpperCase())}</span>:null}</>;
 }

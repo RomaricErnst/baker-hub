@@ -10,6 +10,7 @@ const H=3600000;
 const NOW=Date.parse('2026-11-24T02:00:00Z'); // Tue 10:00am in Singapore
 const SHOTS=process.env.R18_SHOTS;
 const shot=async(page,name)=>{if(SHOTS&&test.info().project.name.endsWith('390'))await page.screenshot({path:`${SHOTS}/${name}.png`});};
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
 function session(extra={}){
@@ -42,14 +43,15 @@ for(const fr of [false,true]){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await open(page,restarted(),path);
    const rows=page.locator('[data-live-bake]');
-   await expect(rows).toHaveCount(1);
-   await expect(rows.first()).toHaveAttribute('data-live-bake','c');
+   // Round 114: the card is the soonest; the others that start by the end of tomorrow are rows under it.
+   await expect(rows).toHaveCount(3);
+   await expect(page.locator('[data-home-primary]')).toHaveAttribute('data-live-bake','c');
    const more=page.locator('[data-home-more]');
-   await expect(more).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
+   await expect(more).toHaveAccessibleName(L('My bakes','Mes fournées'));
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await expect(page.getByRole('heading',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toBeVisible();
    // Round 94: the card's two lines, the step at 16/700 and the bake at 14/400 (it was one 14/500 row).
-   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual(['16px','700']);
+   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual([page.viewportSize().width<=360?'17px':'18px','600']); // round 114: the time leads (serif), the step under it
    await shot(page,`home-3-bakes-${lang}`);
    await more.tap();
    await expect(page.getByRole('heading',{name:L('On this device','Sur cet appareil')}).or(page.getByText(L('My bakes','Mes fournées'),{exact:true})).first()).toBeVisible();
@@ -59,9 +61,9 @@ for(const fr of [false,true]){
   test('a started bake stays on home beside the newest plan',async({page})=>{
    await open(page,restarted(true),path);
    // Round 94: the started bake is the card; the plans due beyond 12 h are "My bakes · 2 more scheduled".
-   await expect(page.locator('[data-live-bake]')).toHaveCount(1);
+   await expect(page.locator('[data-live-bake]')).toHaveCount(3);
    await expect(page.locator('[data-live-bake="a"]')).toBeVisible();
-   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(L('My bakes','Mes fournées'));
   });
 
   test('"⋯" → Delete → "Removed · Undo" → Undo restores it',async({page})=>{
@@ -76,7 +78,7 @@ for(const fr of [false,true]){
    await sheet.getByRole('button',{name:L('Delete from this device','Supprimer de cet appareil'),exact:true}).tap();
    await expect(sheet).toHaveCount(0);
    const removed=page.locator('[data-journal-removed="a"]');
-   await expect(removed).toContainText(L('Lunch loaf removed ·','Lunch loaf supprimée ·'));
+   await expect(removed).toContainText(L('Lunch loaf · deleted','Lunch loaf · supprimée'));
    await expect(page.locator('[data-live-bake="a"]')).toHaveCount(0);
    expect(await journalIds(page)).toEqual(['b','c']);
    await removed.getByRole('button',{name:L('Undo: put back Lunch loaf','Annuler : remettre Lunch loaf'),exact:true}).tap();
@@ -97,7 +99,7 @@ for(const fr of [false,true]){
   test('one bake: the card alone, the family cards under "Start a new bake"',async({page})=>{
    await open(page,oneBake(),path);
    await expect(page.locator('[data-home-primary]')).toBeVisible();
-   await expect(page.locator('[data-home-row]')).toHaveCount(0);
+   await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await shot(page,`home-1-bake-${lang}`);
   });

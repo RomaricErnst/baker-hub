@@ -1,5 +1,6 @@
 // Round 26 (owner B1.2): a prompt more than 15 minutes late offers "Done at … (as planned)" and "Done just now".
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 test.use({timezoneId:'UTC'});
 const NOW=Date.parse('2026-11-04T22:00Z'),H=3600000;
@@ -10,7 +11,9 @@ async function seed(page,{locale='en',method='biga',lead=36,bread=false,mode='cu
  const data={version:1,savedAt:NOW-48*H,tab:mode,bakeType:bread?'bread':'pizza',bakeName:'Friday bake',styleKey:bread?'baguette':'neapolitan',numItems:4,itemWeight:260,ovenType:bread?'standard_bread':'pizza_oven',mixerType:'hand',yeastType:'instant',kitchenTemp:22,humidity:'medium',fridgeTemp:5,flourBlend:{flour1:'bread',flour2:null,ratio1:100},prefermentType:method,prefermentFlourPct:20,prefOffsetH:method==='biga'?48:method==='poolish'?18:0,prefGoesInFridge:true,flourInFridge:false,startTime:method==='none'?NOW-H:NOW+10*H,eatTime:NOW+lead*H,blocks:[],recipeGenerated:true,modeChosen:true,qtyChosen:true,flourChosen:true,prefermentChosen:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan',...extra};
  await page.addInitScript(data=>{if(sessionStorage.getItem('execution-seeded'))return;sessionStorage.setItem('execution-seeded','1');localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:99,advancedStep:99,setupOverview:false,activeTab:'plan',reviewMode:true}));},data);
  await page.goto(locale==='fr'?'/fr':'/');
- if(expectStatus)await expect(page.getByRole('region',{name:extra.yeastType==='sourdough'?(locale==='fr'?'Rafraîchi du levain':'Starter feeding'):(locale==='fr'?'Préparation de la fournée':'Bake preparation')})).toBeVisible();
+ // Round 114: the Recipe's "Bake preparation" card is gone; the step itself asks, in Preparation (the feed's card stays).
+ if(expectStatus&&extra.yeastType==='sourdough')await expect(page.getByRole('region',{name:locale==='fr'?'Rafraîchi du levain':'Starter feeding'})).toBeVisible();
+ else if(expectStatus){await openPreparation(page,locale==='fr');await expect(page.locator('[data-late-question]:visible')).toBeVisible();}
  return data;
 }
 // Round 104 (batch B): "Not yet" (it read "Not yet · Update plan") no longer opens the bake-time page with an updated-plan
@@ -18,19 +21,19 @@ async function seed(page,{locale='en',method='biga',lead=36,bread=false,mode='cu
 // button records the start with the baker's own method. The assertions on a method switch went with that card.
 for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} ${bread?'bread':'pizza'}: missed start, Not yet is one card in place; Back keeps the plan; Start now records the start and survives a reload`,async({page})=>{
  const fr=locale==='fr',original=await seed(page,{locale,bread});
- const status=page.getByRole('region',{name:fr?'Préparation de la fournée':'Bake preparation'});
+ const status=page.locator('section[data-direct-step]:visible');
  await expect(status.getByRole('button',{name:fr?/^Fait (à|le) .* \(comme prévu\)$/:/^Done at .* \(as planned\)$/})).toBeVisible();
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
  const notYet=status.getByRole('button',{name:fr?'Pas encore':'Not yet',exact:true});
  await notYet.tap();
  const card=page.locator('[data-rescue]').filter({visible:true});
  await expect(card).toHaveCount(1);
- await expect(status).toHaveCount(0);
+ await expect(page.locator('[data-late-question]:visible')).toHaveCount(0);
  await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
  await expect(card.locator('p')).toHaveCount(1);
  await expect.poll(async()=>(await stored(page)).prefermentType).toBe(original.prefermentType);
  await card.getByRole('button',{name:fr?'Retour':'Back',exact:true}).tap();
- await expect(status).toBeVisible();
+ await expect(page.locator('[data-late-question]:visible')).toBeVisible();
  expect((await stored(page)).execution).toBeUndefined();
  expect((await stored(page)).eatTime).toBe(original.eatTime);
  await notYet.tap();
@@ -49,20 +52,21 @@ for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} 
 });
 test('made record persists actual time, recipe and dose; correction preserves ingredients',async({page})=>{
  const original=await seed(page,{method:'poolish'});
- const status=page.getByRole('region',{name:'Bake preparation'});
+ const status=page.locator('section[data-direct-step]:visible');
  await status.getByRole('button',{name:/^Done at .* \(as planned\)$/}).tap();
  await expect.poll(async()=>!!(await stored(page)).execution).toBe(true);
  const first=(await stored(page)).execution;
  expect(first.actualAt).toBe(original.startTime-original.prefOffsetH*H);
  // A tap states no time (18 Nov 2026 retention round 4): "Made", and "Different time?" to give one.
- await expect(status.getByText('Made',{exact:true})).toBeVisible();
+ await expect(page.locator('[data-done-place="undo"]:visible')).toContainText('Done');
  await status.getByRole('button',{name:'Different time?',exact:true}).tap();
  await status.getByLabel('Actual time',{exact:true}).fill('2026-11-04T13:30');
  await status.getByRole('button',{name:'Set time',exact:true}).tap();
  await expect.poll(async()=>(await stored(page)).execution.actualAt).toBe(Date.parse('2026-11-04T13:30Z'));
  expect((await stored(page)).execution.recipe).toEqual(first.recipe);
  await expect(status.getByText('Have you made the poolish?',{exact:true})).toHaveCount(0);
- await status.getByRole('button',{name:'Undo completion',exact:true}).tap();
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
+ await page.locator('[data-done-place="undo"]:visible').tap(); // "Done · Undo" above the bar
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
 });
 
@@ -92,10 +96,10 @@ test('short lead: Not yet keeps the biga and names the new bake time; nothing ch
 
 for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action; reload preserves it; an unanswered question stays until it is answered`,async({page})=>{
  const fr=locale==='fr',original=await seed(page,{locale,method:'none',extra:{startTime:NOW-30*60000}});
- const status=page.getByRole('region',{name:fr?'Préparation de la fournée':'Bake preparation'});
- const question=fr?'C’est l’heure de pétrir':'Time to mix the dough';
+ const status=page.locator('section[data-direct-step]:visible');
+ const question=fr?'Avez-vous pétri la pâte\u00a0?':'Have you mixed the dough?';
  await expect(status.getByText(question,{exact:true})).toBeVisible();
- await status.getByRole('button',{name:fr?'Déjà fait':'Already done',exact:true}).tap();
+ await status.locator('[data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
  const mixed=(await stored(page)).execution;
  expect(mixed.method).toBe('none');
@@ -103,9 +107,10 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
  const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
  await expect(status.getByRole('button',{name:fr?'À une autre heure ?':'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).execution).toEqual(mixed);
- await status.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).tap();
+ await page.locator('[data-done-place="undo"]:visible').tap();
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
  // Nothing recorded and the clock on a later step (the rise). Owner's rule of 24 Dec 2026 (rounds 110 and 111), replacing
  // 18 Nov 2026's "the question goes with the clock": the mix is asked about until the baker answers; the clock never
@@ -122,7 +127,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
 
 test('post-preferment overdue mixing is confirmed once without changing the made preferment',async({page})=>{
  await seed(page,{method:'poolish'});
- const status=page.getByRole('region',{name:'Bake preparation'});
+ const status=page.locator('section[data-direct-step]:visible');
  await status.getByRole('button',{name:/^Done at .* \(as planned\)$/}).tap();
  await expect.poll(async()=>!!(await stored(page)).execution).toBe(true);
  const prepared=(await stored(page)).execution;
@@ -132,16 +137,17 @@ test('post-preferment overdue mixing is confirmed once without changing the made
  await page.reload();
  const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  // While the mix is still the clock's step (18 Nov 2026 retention round 3: once a later step is, the question goes).
- await expect(status.getByText('Time to mix the dough',{exact:true})).toBeVisible();
- await status.getByRole('button',{name:'Already done',exact:true}).tap();
+ await expect(status.getByText('Have you mixed the dough?',{exact:true})).toBeVisible();
+ await status.locator('[data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).mixExecution?.actualAt).toBe(before.startTime);
  const mixed=(await stored(page)).mixExecution;
  expect((await stored(page)).execution).toEqual(prepared);
  expect((await stored(page)).eatTime).toBe(before.eatTime);
- await expect(status.getByText('Time to mix the dough',{exact:true})).toHaveCount(0);
+ await expect(status.getByText('Have you mixed the dough?',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
  const resumed=page.locator(HOME_RESUME).first();if(await resumed.isVisible())await resumed.tap();
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
  await expect(status.getByRole('button',{name:'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).mixExecution).toEqual(mixed);
  expect((await stored(page)).execution).toEqual(prepared);
@@ -232,11 +238,11 @@ test('Guide Done records planned mixing immediately with optional time correctio
  await step.locator('[data-late-question] [data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
  await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
- await expect(step.getByRole('checkbox',{name:'Step done',exact:true})).toBeChecked();
+ await expect(page.locator('[data-done-place="undo"]:visible input')).toBeChecked(); // round 114: "Done · Undo" above the bar
  // Said once, on the step: no strip above Preparation; Change time is in the step.
  await expect(page.getByRole('region',{name:'Bake preparation'})).toHaveCount(0);
  // A tick states no time it was not given (18 Nov 2026 retention round 4): "Done", and "Different time?" to give one.
- await expect(step.getByText('Done',{exact:true})).toBeVisible();
+ await expect(page.locator('[data-done-place="undo"]:visible')).toContainText('Done');
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await step.getByRole('button',{name:'Different time?',exact:true}).tap();
  await expect(step.getByLabel('Actual time',{exact:true})).toBeVisible();

@@ -16,7 +16,8 @@ test('0: a home row always names its quantity; at 320 px the weekday goes first,
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
   // Round 77 (C): same name, time and quantity add their order.
   // Round 94 (owner design): the card's second line is the name and the quantity; the name shortens, the quantity stays whole.
-  a.match(page,/<ShrinkMiddle middle=\{pp\.name\} tail=\{` · \$\{pp\.tail\}`\}\/>/);
+  // Round 114: the name line may wrap instead of shortening; the quantity is always in it.
+  a.match(page,/data-home-name className="bh-home-name">\{\[pp\.name, pp\.tail\.replace\(/); // its count and its word stay together ("4 pizzas")
   // The last form shortens the name inline in a measured room (not flex: its text stays one phrase), the count whole after it.
   // Round 94: the time moved to the card's first line; the second keeps the count and order whole (\`parts\`).
   a.match(page,/tail: \[count, twin\]\.filter\(Boolean\)\.join\(' · '\)/);
@@ -29,14 +30,14 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
   // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
-  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label, \.\.\.\(row\.cooling \? \{cool: true\} : \{\}\)\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
+  a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,2); // home row; round 104: the "Not yet" card's Start now (round 114: the two status cards are gone)
   // Round 102: the row's request is the one arrival (it replaced `guideOpenAt`, round 96's section and the guide's
   // 5-second test for a request made before it mounted): it carries its section, leaving that section voids it, and
   // the guide drops an arrival for another section where it would consume it.
   a.match(page,/openDestination\(section,\{way:named\?'home':'resume',\.\.\.\(cool\?\{cool\}:named\?\{at:namedRow\.at,label:namedRow\.label\}:\{\}\)\}\);/);
   a.match(page,/if\(guideArrival&&destination!==\(guideArrival\.section==='cooking'\?'service':'protocol'\)\)setGuideArrival\(null\);/);
   a.match(page,/arrival=\{guideArrival\} onArrived=\{arrived\}/);
-  a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,4); // home row, Start now (two status cards); round 104: the "Not yet" card's Start now
+  a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,2); // home row; round 104: the "Not yet" card's Start now (round 114: the two status cards are gone)
   const guide=read('app/components/BakeGuide.tsx');
   a.match(guide,/if \(pageArrival && directOn && pageArrival\.section !== phase\) \{ seenArrival\.current = pageArrival\.n;/);
 });
@@ -97,6 +98,6 @@ test('05 (coordinator): the description stays; the prep badge carries the one de
   for(const x of PIZZAS)for(const l of ['en','fr']){const r=pizzaAdvanceLead(x,'neapolitan',l);if(r&&/\d/.test(r.full))a.ok(r.lead>=20,x.id);}
   const sel=read('app/components/ToppingSelector.tsx');
   a.match(sel,/`\$\{pizza\.prepMinutes\} min active`/);a.match(sel,/`\$\{pizza\.prepMinutes\} min de travail`/);
-  a.match(sel,/variants=\{advance \? \[`\$\{active\} · \$\{advance\.full\}`, `\$\{active\} · \$\{advance\.short\}`, `\$\{pizza\.prepMinutes\} min · \$\{advance\.short\}`\] : \[active\]\}/);
+  a.match(sel,/variants=\{advance \? \[`\$\{active\} · \$\{advance\.full\}`, `\$\{active\} · \$\{advance\.short\}`, `\$\{pizza\.prepMinutes\} min · \$\{advance\.short\}`, advance\.short\] : \[active\]\}/);
   a.doesNotMatch(sel,/data-pizza-advance/); // the two description lines are the story again
 });

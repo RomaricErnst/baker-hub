@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 
 // 3 Dec 2026 round 38 (CLAUDE.md, round 38). EN/FR, run at 320 and 390.
 test.use({serviceWorkers:'block'});
@@ -43,9 +44,9 @@ for(const lang of ['en','fr']){
    // Preparation's water line, on the mixing step.
    await expect(line).toHaveText(L(/^At \d+°C$/,/^À \d+\s°C$/));
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
-   await page.locator('[data-recipe-next]').first().tap();
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    const prep=page.locator('[data-guide-water] [data-water-temp]:visible').first();
-   await expect(prep).toHaveText(L(/^(cool to the touch|barely cool|lukewarm|warm), about \d+°C$/i,/^(fraîche au toucher|à peine fraîche|tiède|chaude), environ \d+\s°C$/i));
+   await expect(prep).toHaveText(L(/^\d+°C, (cool to the touch|barely cool|lukewarm|barely warm|warm)$/i,/^\d+\s°C, (fraîche au toucher|à peine fraîche|à peine tiède|tiède|chaude)$/i));
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r38-water-${lang}.png`)});

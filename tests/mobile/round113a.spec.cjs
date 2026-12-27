@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 // Round 113, part 1 (CLAUDE.md, "Late steps and moved bakes"): one rule, whatever the button. The same facts give the same
 // plan; the past is fixed; a bake moved and moved back gives the plan back; dinner first; the advice never contradicts the
 // change just made; a mix ticked before its planned end is on time. The bakes are the personas' own, made in the app.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const fixture=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',n),'utf8'));
 const H=3600000,MIN=60000;
@@ -48,7 +49,7 @@ async function moveBake(page,L,iso){
  return line;
 }
 const steps=s=>s.computedRecipe.handsOn.map(a=>[a.id,a.at]);
-const tick=page=>step(page).locator('[data-step-done] input').first();
+const tick=page=>page.locator('[data-step-done]:visible input').first();
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
 const settled=page=>page.waitForTimeout(1800); // the session is saved after 1.2 s
 const SHOTS=process.env.R113_SHOTS,shot=async(page,name)=>{if(SHOTS)await page.screenshot({path:path.join(SHOTS,`${name}-${page.viewportSize().width}.png`)});};
@@ -154,7 +155,7 @@ for(const lang of ['en','fr']){
    const plan=await stored(page),at=id=>plan.computedRecipe.handsOn.find(a=>a.id===id).at;
    await openAt(page,lang,plan.startTime+10*MIN);await enter(page);await tick(page).tap();await settled(page);
    await openAt(page,lang,at('divide')+2*MIN);await enter(page);
-   for(const box of await step(page).page().locator('section[data-guide-step]:visible [data-step-done] input').all())if(!await box.isChecked())await box.tap();
+   for(const box of await page.locator('[data-step-done]:visible input').all())if(!await box.isChecked())await box.tap();
    await settled(page);
    const before=steps(await stored(page)),fridge=before.find(([id])=>id.startsWith('cold-in'))[1];
    await openAt(page,lang,SGT('2027-01-15T20:00'));await enter(page);

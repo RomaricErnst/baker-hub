@@ -119,8 +119,8 @@ test.describe('round 29 (en-US)',()=>{
   const recipe=await page.locator('body').innerText();
   // Salt as US bakers measure it: table-salt teaspoons first, grams beside them, never ounces; one kosher-salt note.
   // The kosher-salt note sits under the label, before the amount.
-  expect(recipe).toMatch(/Salt\s*\n(?:[^\n]*\n)?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
-  expect(recipe).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
+  expect(recipe).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp\s+table salt\s+\d+ g\s+Salt/);
+  expect(recipe).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await expect(page.locator('[data-salt-note]:visible')).toHaveCount(1);
   await expect(page.locator('[data-salt-note]:visible')).toHaveText('Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
   // On to Preparation: the Start Dough step's "Use now" list.
@@ -129,7 +129,8 @@ test.describe('round 29 (en-US)',()=>{
   await expect(page.locator('.bh-navigator-current')).toContainText('Shopping list');
   const shop=await page.locator('body').innerText();
   // Batch D (E2): on the list "table salt" is the row's name and the amount is "3 ⅛ tsp · 19 g" (it broke between 19 and g).
-  expect(shop).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\u00a0tsp · \d+\u00a0g\s*\n\s*Table salt/);
+  // Round 114: the row reads name first, its amount on the right.
+  expect(shop).toMatch(/Table salt\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\u00a0tsp · \d+\u00a0g/);
   await page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last().getByRole('button').last().tap();
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
   // Open the Start Dough step from the Preparation overview (not the bar's "Next: Start Dough").
@@ -139,8 +140,9 @@ test.describe('round 29 (en-US)',()=>{
   const list=page.locator('[data-batch-amounts]:visible').first();
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
-  expect(text).toMatch(/Salt\s*(?:·\s*)?\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
-  expect(text).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
+  // Round 114: the amount stands over the name.
+  expect(text).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\s+tsp table salt · \d+\s+g\s*\n\s*Salt/);
+  expect(text).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await page.screenshot({path:test.info().outputPath('r29-h1-preparation.png'),fullPage:true});
  });
 });

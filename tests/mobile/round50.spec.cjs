@@ -5,6 +5,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 
 // 7 Dec 2026 round 50 (CLAUDE.md, round 50): the third fresh retest (Toulouse, Chicago, Melbourne). EN/FR, en-US for
 // the Chicago case. Run at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -111,8 +112,8 @@ for(const lang of ['en','fr']){
    // Round 78: the due step is the page, Now, with its own Step done; the bar's "Next step ›" reads the step after it.
    const next=page.locator('.bh-direct-bar [data-step-next]');
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-   await expect(openStep(page).locator('[data-step-done]')).toBeVisible();
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante\u00a0: ')));
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
+   await expect(next).toBeHidden(); // round 114: a due step has its one "Step done" there; the next one is in "All steps"
    // A wait with nothing due for hours: no card open, the rail's Now in view, with its day when the next step is tomorrow.
    // (the fridge step at 10:45pm stays Now for 2 h, then Spread, Sat 9:15am, is next and nothing is due)
    await reopenAt(page,s.startTime+5*3600000,fr);
@@ -121,7 +122,7 @@ for(const lang of ['en','fr']){
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText('');
    // Round 82: the spread page shows the proof after it (a wait, no page of its own): the green line sits under the
    // page's last part, and the page is Preparation's last (its brown button is "Baking & serving →", round 81).
-   await expect(page.locator('[data-direct-next]:visible')).toBeVisible();
+   await expect(page.locator('[data-direct-oven] .bh-step-cta-line')).toBeVisible(); // round 114: named on the bar's button, no green line
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
@@ -129,15 +130,18 @@ for(const lang of ['en','fr']){
    // Round 82: a wait shown on a page (the proof) has no control: the last action that is not a wait.
    const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-wait="true"])').last().getAttribute('data-guide-title');
    const last=page.locator(`section[data-guide-title="${lastTitle}"]`);
+   // Round 114: an action is ticked early within three hours of its time (never a step far ahead).
+   const lastAt=await page.evaluate(t=>{for(const k of Object.keys(localStorage))if(k.endsWith(':plan')){const s=JSON.parse(localStorage.getItem(k)).steps.find(x=>x.title===t);if(s)return s.at;}return null;},lastTitle);
+   if(lastAt)await reopenAt(page,lastAt-2*3600000,fr);
    if(!(await last.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:lastTitle}).first().tap();}
-   const done=last.locator('[data-step-done] input');
+   const done=page.locator('[data-step-done]:visible input');
    await done.tap();
    const ask=last.locator('[data-early-tick]');
    await expect(ask).toContainText(L(/^Not yet \(.+\)\. Tick anyway\?/,/^Pas encore \(.+\)\. Cocher quand même \?/));
    await ask.locator('[data-early-tick-no]').tap();
    await expect(ask).toHaveCount(0);
    await expect(last).not.toHaveAttribute('data-guide-done','true');
-   await last.locator('[data-step-done] input').tap();
+   await page.locator('[data-step-done]:visible input').tap();
    await last.locator('[data-early-tick-yes]').tap();
    await expect(last).toHaveAttribute('data-guide-done','true');
    await noOverflow(page);

@@ -16,30 +16,21 @@ async function verifyHeader(page, testInfo, state) {
     return color!=='transparent'&&color!=='rgba(0, 0, 0, 0)';
   })).toBe(true);
   await expect(header).toHaveCSS('height', '56px');
-  await expect(header.locator('.bh-wordmark')).toHaveCSS('font-size', '24px');
-  // Save appears once there is a recipe; before that the header carries Menu only.
-  const withSave = await header.locator('.bh-header-save').count() > 0;
-  for (const className of withSave ? ['.bh-header-menu', '.bh-header-save'] : ['.bh-header-menu']) {
-    await expect(header.locator(className)).toHaveCSS('font-size', '16px');
-    await expect(header.locator(className)).toHaveCSS('font-weight', '500');
-  }
-  if (withSave) await expect(header.locator('.bh-header-save')).toHaveCSS('border-top-width', '1px');
+  // Round 114: three controls, Home · the section (what is on screen, and what is next) · Menu; the wordmark is Home's only.
+  for (const className of ['[data-logo-home]', '.bh-bake-navigator-trigger', '.bh-header-menu']) await expect(header.locator(className)).toBeVisible();
+  // Round 114: 15 px on a 320 px phone, so the section's name and its line keep their room.
+  await expect(header.locator('.bh-header-menu')).toHaveCSS('font-size', page.viewportSize().width <= 360 ? '15px' : '16px');
   const geometry = await header.evaluate(el => {
     const rect = node => {
       const r = node.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
     };
-    const mark = el.querySelector('.bh-wordmark');
-    const range = document.createRange();
-    range.selectNodeContents(mark);
-    const r = range.getBoundingClientRect();
     return {
       viewport: innerWidth,
       pageWidth: document.documentElement.scrollWidth,
       header: rect(el),
       items: [
         ...Array.from(el.querySelectorAll('button')).map(node => ({ text: node.textContent.trim(), ...rect(node), button: true })),
-        { text: mark.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, button: false },
       ].sort((a, b) => a.left - b.left),
     };
   });
@@ -98,8 +89,7 @@ for (const locale of ['fr', 'en']) {
     await expect(dialog).toBeHidden();
     await expect(menu).toBeFocused();
 
-    await expect(page.locator('.bh-header-save')).toHaveCount(0);
-    // Create a recipe: Save then appears in the header.
+    // Create a recipe: keeping it in the account then appears in Menu (round 114: no Save in the header).
     await page.getByRole('button', { name: fr ? 'Napolitaine classique' : 'Classic Neapolitan', exact: true }).tap();
     await page.locator('.bh-style-confirm').getByRole('button', { name: /^(Quantity|Quantité) →$/ }).tap();
     const quantity = page.getByLabel(fr ? 'Nombre de pizzas' : 'Number of pizzas', { exact: true });
@@ -116,11 +106,11 @@ for (const locale of ['fr', 'en']) {
     await expect(generate.or(suggested)).toBeVisible();
     if (!(await generate.isVisible())) await suggested.tap();
     await generate.tap();
-    await expect(page.locator('.bh-header-save')).toBeVisible();
-    await page.locator('.bh-header-save').tap();
-    await expect(page.locator('.bh-header-save')).toHaveText(fr ? 'Enregistrer' : 'Save');
-    await expect(page.locator('.bh-header-save')).toHaveAttribute('aria-disabled', 'false');
-    await expect(page.locator('.bh-header-save')).toHaveAttribute('aria-label', fr ? 'Enregistré sur cet appareil. Enregistrer dans mon compte' : 'Saved on this device. Save to my account');
+    await expect(page.locator('[data-recipe-foot]:visible')).toBeVisible();
+    await menu.tap();
+    const keep = dialog.locator('[data-keep-account]');
+    await expect(keep).toContainText(fr ? 'Déjà sur ce téléphone' : 'Already on this phone');
+    await keep.getByRole('button', { name: fr ? 'Garder dans mon compte' : 'Keep in my account', exact: true }).tap();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(fr ? 'Compte' : 'Account', { exact: true })).toBeVisible();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bh_session_v1')));
@@ -133,7 +123,7 @@ for (const locale of ['fr', 'en']) {
     await dialog.getByRole('button', { name: fr ? 'Langue et unités' : 'Language & units', exact: true }).tap();
     await dialog.getByRole('combobox', { name: fr ? 'Langue' : 'Language', exact: true }).selectOption({ label: fr ? 'English' : 'Français' });
     // The recipe stays open in the other language.
-    await expect(page.getByRole('heading', { level: 1, name: fr ? 'Classic Neapolitan' : 'Napolitaine classique', exact: true }) /* round 68 (owner, item 08): the style names the bake, in the language switched to */).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: fr ? 'Classic Neapolitan' : 'Napolitaine classique', exact: true }).or(page.getByRole('heading', { level: 1, name: new RegExp('^' + (fr ? 'Classic Neapolitan' : 'Napolitaine classique')) })).first() /* round 68 (owner, item 08): the style names the bake, in the language switched to */).toBeVisible();
     await expect(dialog).toBeHidden();
     await verifyHeader(page, testInfo, `${locale}-switched-language`);
     expect(errors, 'uncaught application errors').toEqual([]);

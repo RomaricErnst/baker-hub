@@ -43,7 +43,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  if(await page.locator('[data-water-help]:visible').count())await expect(page.locator('[data-water-temp]:visible').first()).toContainText(L('ice','glace'));
  // Round 76: the Recipe goes on to Preparation; "Edit choices" (no chevron: it opens the choices screen) on the left;
  // pizzas are one optional row above the bar.
- const NEXT=L('Preparation →','Préparation →');
+ // Round 114: before the plan starts the Recipe's brown button is the next thing to settle, the Pizza menu.
+ const NEXT=L('Pizza menu','Carte des pizzas');
  await expect(bar(page).getByRole('button')).toHaveText([L('Edit choices','Modifier'),NEXT]);
  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
  // Round 83: the Pizza menu is the first errand row above Key times (round 76's "Choose toppings (optional)" is gone).
@@ -76,11 +77,11 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
  await bar(page).getByRole('button').first().tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
- // The Recipe's own button: Preparation, back to the Recipe.
+ // The Recipe's own button: the Pizza menu, back to the Recipe.
  await bar(page).getByRole('button',{name:NEXT,exact:true}).tap();
- await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
- await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
- await bar(page).getByRole('button').first().tap();
+ await expect(page.locator('.bh-navigator-current')).toContainText(NEXT);
+ await expect(companion.getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
+ await companion.getByRole('button').first().tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
  // The Shopping list is the second errand row above Key times (round 83: its name, then what it covers).
  await expect(page.locator('[data-plan-cue-shop]:visible')).toHaveAccessibleName(L(/^Shopping list · Dough ingredients only( · |$)/,/^Liste de courses · Pâte seulement( · |$)/));

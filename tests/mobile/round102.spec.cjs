@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {answerMixFromHome}=require('./answer-mix.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {SGT}=require('./clock.cjs');
@@ -37,7 +38,7 @@ const card=page=>page.locator('[data-home-primary]');
 const title=page=>page.locator('[data-direct-title]:visible');
 const trigger=page=>page.locator('.bh-bake-navigator-trigger').first();
 /** The step home's card names ("Now · Fold 2" → "Fold 2"). */
-async function cardStep(page){await expect(card(page)).toBeVisible({timeout:20000});return (await card(page).locator('[data-home-step]').innerText()).split(' · ').slice(1).join(' · ');}
+async function cardStep(page){await expect(card(page)).toBeVisible({timeout:20000});return (await card(page).locator('[data-home-step]').innerText()).replace(/^(Next|Now|Ensuite|Maintenant)\s?:\s/,'');}
 /** Taps home's card: the page it opens carries the step the card named. */
 async function tapCard(page,want){const label=await cardStep(page);if(want)expect(label).toBe(want);await card(page).tap();await expect(title(page)).toHaveText(label,{timeout:20000});return label;}
 async function toSection(page,re){await trigger(page).tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();}
@@ -49,6 +50,7 @@ const visibility=(page,state)=>page.evaluate(v=>{Object.defineProperty(document,
 // CPU throttling is Chromium's (CDP); on WebKit the case runs unthrottled (the CI phone is slow enough).
 async function throttle(page,rate){if(page.context().browser()?.browserType().name()!=='chromium')return;const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});}
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  const MIX=L('Start Dough','Pétrir la pâte'),FOLD1=L('Fold 1','Rabat 1'),FOLD2=L('Fold 2','Rabat 2'),PREHEAT=L('Preheat the oven','Préchauffer le four'),TAKEOUT=L('Take the dough out of the fridge','Sortir les pâtons');
@@ -58,7 +60,7 @@ for(const lang of ['en','fr']){
   await tapCard(page,MIX);
   await page.locator('[data-step-done]:visible').first().tap();
   await page.clock.fastForward('01:14:00');
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   await expect(title(page)).toHaveText(FOLD1);
   await page.locator('[data-fold-tick]:visible').first().tap();
   await expect(page.locator('[data-fold-tick][data-fold-done]:visible')).toHaveCount(1);
@@ -101,10 +103,7 @@ for(const lang of ['en','fr']){
   await page.locator('[data-add-fillings]:visible').tap();
   const pizza=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
   for(let i=0;i<2;i++)await pizza.getByRole('button',{name:/^\+/}).tap();
-  await toSection(page,fr?/^Préparation/:/^Preparation/);
-  const fillings=page.getByRole('button',{name:L('Fillings','Garnitures'),exact:true});
-  await fillings.tap();
-  await expect(fillings).toHaveAttribute('aria-pressed','true');
+  await toSection(page,fr?/^Garnitures/:/^Toppings/); // round 114: a page of its own, under Preparation in "Your bake"
   await expect(title(page)).toHaveCount(0);
   await page.waitForTimeout(400);
   // Fri 5:16pm, a new visit: "Now · Take the dough out of the fridge".
@@ -113,7 +112,6 @@ for(const lang of ['en','fr']){
   // and the card names the step the clock is on.
   await answerMixFromHome(page);
   await tapCard(page,TAKEOUT);
-  await expect(page.getByRole('button',{name:L('Dough','Pâte'),exact:true})).toHaveAttribute('aria-pressed','true');
   await shot(page,'3-fillings',lang);
  });
 
@@ -128,7 +126,7 @@ for(const lang of ['en','fr']){
   // A reload on the due step, or on a step read ahead, keeps it.
   await page.reload();
   await expect(title(page)).toHaveText(FOLD2,{timeout:20000});
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   const ahead=(await title(page).innerText()).trim();
   expect(ahead).not.toBe(FOLD2);
   await page.waitForTimeout(300);
@@ -145,7 +143,7 @@ for(const lang of ['en','fr']){
   await visibility(page,'visible');
   await expect(title(page)).toHaveText(FOLD2,{timeout:20000});
   // Reading ahead (the next page), a 10-minute look away keeps the page (B1.1).
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   const ahead=(await title(page).innerText()).trim();
   expect(ahead).not.toBe(FOLD2);
   await visibility(page,'hidden');

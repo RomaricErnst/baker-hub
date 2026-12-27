@@ -38,7 +38,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T18:30'),store:neapolitan,lang});
   await toRecipe(page,fr);
   const buttons=bar(page).getByRole('button');
-  await expect(buttons).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
+  await expect(buttons).toHaveText([L('Edit choices','Modifier'),L('Pizza menu','Carte des pizzas')]); // round 114: the way on before the plan starts
   await expect(buttons.first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
   await expect(buttons.first()).not.toContainText('‹');
   const next=buttons.last();
@@ -55,19 +55,21 @@ for(const lang of ['en','fr']){
   expect((await oneLine(answer)).lines).toBe(1);
   // 6: the summary line opens the choices screen; its name says so; 44 px of reach; the title keeps its rename.
   const summary=page.locator('[data-summary-edit]');
-  await expect(summary).toHaveAccessibleName(L(/^Edit choices: Fri 18 Dec · 7:30pm · 4 × 260\s?g/,/^Modifier mes choix\u00a0: ven\. 18 déc\. · 19h30 · 4 × 260\s?g/));
-  await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L('Rename this bake','Renommer la fournée'));
+  await expect(summary).toHaveAccessibleName(L(/^Edit choices: 4 × 260\s?g/,/^Modifier mes choix\u00a0: 4 × 260\s?g/)); // round 114: the bake's day and time are the line above
+  await expect(page.locator('[data-bake-summary]')).toContainText(L('Fri 18 Dec · 7:30pm','ven. 18 déc. · 19h30'));
+  await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L(/Rename this bake$/,/Renommer la fournée$/));
   const box=await summary.evaluate(el=>{const r=el.getBoundingClientRect();return r.height;});
   expect(box).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0); // round 105: the pointer is gone (the oven is said on the bake-time page)
   await expect(page.locator('[data-why-recipe] summary')).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
   // A tap lands on what it reads: the summary's text (round 105: the pointer under it is gone).
   expect(await page.evaluate(()=>{const hit=sel=>{const el=document.querySelector(sel);const r=el.getClientRects()[0];return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button');};
-   return [hit('[data-summary-edit] span')?.hasAttribute('data-summary-edit')];})).toEqual([true]);
+   return [hit('[data-summary-edit]')?.hasAttribute('data-summary-edit')];/* round 114: its words are the button's own */})).toEqual([true]);
   await noOverflow(page);
   await summary.tap();
-  await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
-  // "Edit choices" opens the same screen.
+  // Round 114: the quantity opens the quantity itself; every choice stays behind "Edit choices".
+  await expect(page.locator('#quantity-count')).toHaveValue('4');
+  // "Edit choices" opens the choices.
   await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Back to Recipe','Retour à la recette')}).first().tap();
   await toRecipe(page,fr);
   await bar(page).getByRole('button').first().tap();
@@ -151,10 +153,10 @@ for(const lang of ['en','fr']){
   // Round 78: the footer is "‹ Previous · Next step ›" (one line); the 4:53pm fold is due, so the green line names what
   // follows it (owner, review-2 p. 3), batch 2's fold at its own minute; the step's status and the bar both say Now.
   const next=page.locator('.bh-direct-bar [data-step-next]');
-  expect((await next.boundingBox()).height).toBeLessThan(52);
-  await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toContainText(L('5:06pm · Batch 2 · Fold 1','17h06 · Pétrissée 2 · Rabat 1'));
+  await expect(next).toBeHidden(); // round 114: the due fold has its one "done" in the bar
+  await expect(next.locator('.bh-step-cta-name')).toContainText(L('Batch 2 · Fold 1','Pétrissée 2 · Rabat 1'));await expect(next.locator('.bh-step-cta-line')).toContainText(L('5:06pm','17h06')); // round 114: named on the bar's button
   await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
-  await expect(page.locator('.bh-navigator-current').first()).toContainText(L('now','maintenant'));
+  await expect(page.locator('.bh-navigator-current').first()).toContainText(L('Now','Maintenant'));
   await noOverflow(page);
  });
 }

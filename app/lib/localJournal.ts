@@ -296,7 +296,7 @@ export interface SnapshotFold { id: string; at: number; title: string; until?: n
 /** Round 110 (1.8): the starter (or yeast) and salt going into a dough whose mix card was ticked during its autolyse. */
 export const MIX_ADD_ID = 'mix-add';
 /** The guide's plan as saved with the bake; `mixClosesAt` (round 112): when the mix's question closes on its own. */
-interface GuidePlan { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }
+interface GuidePlan { locale: string; steps: (ClockStep & { title: string; page?: string; /** Round 114: the photo of the page that shows it. */ photo?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }
 export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null {
   const read = (suffix: string): GuidePlan | null => {
     try {
@@ -307,7 +307,7 @@ export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null
         && Number.isFinite((s as ClockStep).at) && Number.isInteger((s as ClockStep).step) && typeof (s as { title?: unknown }).title === 'string' && !!(s as { title: string }).title);
       const folds = Array.isArray(value.folds) ? (value.folds as unknown[]).filter((f): f is SnapshotFold => !!f && typeof f === 'object'
         && typeof (f as SnapshotFold).id === 'string' && Number.isFinite((f as SnapshotFold).at) && typeof (f as SnapshotFold).title === 'string') : undefined;
-      return steps.length ? { locale: value.locale as string, steps: steps as (ClockStep & { title: string; page?: string })[], ...(folds ? { folds } : {}), ...(Number.isFinite(value.mixClosesAt) ? { mixClosesAt: value.mixClosesAt as number } : {}) } : null;
+      return steps.length ? { locale: value.locale as string, steps: steps as GuidePlan['steps'], ...(folds ? { folds } : {}), ...(Number.isFinite(value.mixClosesAt) ? { mixClosesAt: value.mixClosesAt as number } : {}) } : null;
     } catch { return null; }
   };
   const plan = read('');
@@ -709,13 +709,13 @@ export function journalBakeOver(entry: JournalEntry, now = Date.now()): boolean 
   return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && !breadCoolingNow(entry, now) && (breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
 }
 
-/** Within this lead a second bake's next step earns its own row under the brown card (round 94). */
-export const HOME_SOON_MS = 12 * 3600000;
+/** A second bake whose next step comes by the end of tomorrow has its own row under the card (round 114; 12 h before). */
+export function homeSoonUntil(now: number): number { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 2); return +d - 1; }
 
 export interface HomeLayout {
   /** The brown card: the most urgent hands-on step (a question about a late key step first). */
   primary: LiveJournalBake | null;
-  /** Other bakes with a step due now, a late key step, or a step within HOME_SOON_MS: one plain row each. */
+  /** Other bakes with a step due now, a late key step, or a step by the end of tomorrow (`homeSoonUntil`): one row each. */
   soon: LiveJournalBake[];
   /** Later plans, behind "My bakes · N more scheduled". */
   more: number;
@@ -734,7 +734,7 @@ export interface HomeLayout {
 
 /** Home, top to bottom (round 94, owner design "A clear way back into the bake"; supersedes round 6 A7's rate rows and
  *  round 18 H1's "N more planned" link): the brown card is the most urgent hands-on step (late key steps first, then by
- *  time); other bakes due now or within 12 h get a row each; the rest is one "My bakes · N more scheduled" row; with no
+ *  time); other bakes due now or starting by tomorrow get a row each; the rest is one "My bakes · N more scheduled" row; with no
  *  upcoming work, one "Bake again" and, while the last bake is unrated (RATE_ROW_MS), "Rate your last bake"; then the
  *  draft. `rows` are the live rows (rate rows are ignored); `over` the bakes that are over, any order. */
 export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[]; draft: boolean; journalSize?: number; now?: number }): HomeLayout {
@@ -744,7 +744,7 @@ export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[
   const primary = active[0] ?? null;
   // Round 110 (3.1): a bake whose dough exists keeps its row whatever the hour of its next step (a shaped loaf in the
   // fridge overnight was "1 more scheduled").
-  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS || !!row.started || !!row.cooling);
+  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= homeSoonUntil(now) || !!row.started || !!row.cooling);
   const more = active.length - (primary ? 1 : 0) - soon.length;
   const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
   // Round 110 (3.1): the rating is offered for the most recent finished bake still unrated, with or without a bake under

@@ -94,8 +94,9 @@ test('1.5 one spatula; an imperial reader\'s topping amounts come from one numbe
 });
 
 test('1.6 a Home row names its bake on its own line',()=>{
- assert.match(page,/row\.kind === 'soon' && row\.tail \? <><span className="bh-home-row-stack">/);
- assert.match(read('app/globals.css'),/\.bh-home-row-stack \.bh-home-row-name \{ display:block;/);
+ // Round 114: a Home row is a picture, the name on its own line, the facts, the next step.
+ assert.match(page,/<span data-row-name className="bh-bake-row-name">/);
+ // (as above)
 });
 
 test('1.7 a figure with no site still names its source; no "last pizza out" once the bake is ticked',()=>{
@@ -172,8 +173,9 @@ test('2.3 the mix of a poolish or biga dough asks once about a preferment never 
 test('2.4 the starter check answers in place; 2.6 a due step is said on every section; 2.8 a later fold has an instruction',()=>{
  assert.match(guide,/'Wait, then check again: the plan stays as it is\.'/);
  assert.match(guide,/data-starter-check-adjust onClick=\{onAdjust\}/);
- assert.match(nav,/const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep\?\.due;/);
- assert.match(nav,/const barDetail:ReactNode=stepLabel&&!dueElsewhere\?/);
+ // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
+ assert.match(page,/if\(\(guideClock\.kind==='now'\|\|guideClock\.at<=now\)&&!barWait\)return dueLine\(guideClock\.title\);/);
+ // (as above)
  assert.match(guide,/readFold\.first \? foldCue\(f\.id\) : \[\(t\.raw\('bulk\.set1'\) as \{ note: string \}\)\.note, foldCue\(f\.id\)!\]/);
 });
 
@@ -201,7 +203,8 @@ test('3.2 Bake again never proposes today with the plan\'s start behind, nor a p
  const journal=read('app/components/BakeJournal.tsx');
  assert.match(journal,/nextRebakeAt\(current\.eatTime, openedAt, rebakeLeadMs\(ses\)\)/);
  assert.match(page,/const next = nextRebakeAt\(\+oldEat, Date\.now\(\), rebakeLeadMs\(snap\)\);/);
- assert.match(journal,/beforeOven \|\| current\.rating == null \? secondary/);
+ // Round 114: Bake again leads only on a bake rated before the page opened; while unrated "Done" does, in cream.
+ assert.match(journal,/againLeads = !openBake && !future && ratedBefore/);
  assert.match(read('app/components/pizzaParty/BakeTab.tsx'),/const bakeOver = bakeTimePassed && \(selectedEntries\.length === 0 \|\| Date\.now\(\) >= \+bakeTime! \+ 2 \* 3600000\);/);
 });
 

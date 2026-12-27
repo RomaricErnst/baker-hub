@@ -60,12 +60,13 @@ test('2: the water line never calls water under 34 °C lukewarm, nor names the r
       }
     }
   }
-  assert.match(line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }), /^cool to the touch, about 23/);
-  assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^fraîche au toucher, environ 24/);
-  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^barely warm, about 32/);
-  assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 35/);
-  assert.match(line({ targetTemp: 26, kitchenTemp: 17, locale: 'en' }), /^barely warm, about 26/); // round 60 (h): 79 °F in a 63 °F house
-  assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^room temperature, about 22/);
+  // Round 114: one short line, the figure first ("23°C, cool to the touch" / « 23 °C, fraîche au toucher »).
+  assert.match(line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }), /^23\s?°C, cool to the touch$/);
+  assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^24\s?°C, fraîche au toucher$/);
+  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^32\s?°C, barely warm$/);
+  assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'en' }), /^35\s?°C, lukewarm$/);
+  assert.match(line({ targetTemp: 26, kitchenTemp: 17, locale: 'en' }), /^26\s?°C, barely warm$/); // round 60 (h): 79 °F in a 63 °F house
+  assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^22\s?°C, room temperature$/);
 });
 
 // ── 5. No-scale mode finished ─────────────────────────────────────────────────────────────────────────────────────

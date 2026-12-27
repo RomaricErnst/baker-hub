@@ -6,7 +6,7 @@ import { useRouter, usePathname } from '../navigation';
 import { createClient } from '@/app/lib/supabase/client';
 import { fetchRecipes, recipeSubtitle, type SavedRecipe } from '@/app/lib/supabase/fetchRecipes';
 import { updateRecipe, deleteRecipe } from '@/app/lib/supabase/saveRecipe';
-import { fetchBakeEvents, deleteBakeEvent, bakeEventTitle, bakeEventDoughSpec, fetchPhotosForEvents, fetchPizzaPartySlots, type BakeEvent, type BakePhoto, type PizzaPartySlot } from '@/app/lib/supabase/fetchBakeEvents';
+import { fetchBakeEvents, deleteBakeEvent, fetchPhotosForEvents, fetchPizzaPartySlots, type BakeEvent, type BakePhoto, type PizzaPartySlot } from '@/app/lib/supabase/fetchBakeEvents';
 import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
@@ -14,14 +14,13 @@ import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
 // Back from a public page (round 74: the helpers live in app/lib/pageBack.ts, re-exported for existing callers).
 export { markPageBack, pageBackClick } from '../lib/pageBack';
 import { markPageBack, pageBackClick } from '../lib/pageBack';
-import { type UnitSystem, displayWeight, formatBakeDateTime, initialShoppingLocation, readerUnits } from '../utils/units';
-import { ALL_STYLES } from '@/app/data';
+import { type UnitSystem, initialShoppingLocation, readerUnits } from '../utils/units';
 import SessionViewer from './SessionViewer';
 import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, clearAuthIntent, type AuthIntent} from '../lib/session';
-import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
-import { JournalCard, JournalEntrySheet, RemovedUndo } from './BakeJournal';
+import { JournalEntrySheet } from './BakeJournal';
+import MyBakes from './MyBakes';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval } from '../lib/journalRemoval';
-import { listJournal, currentJournalId, journalBakeInProgress, type JournalEntry } from '../lib/localJournal';
+import { listJournal, currentJournalId, type JournalEntry } from '../lib/localJournal';
 
 function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
   r: SavedRecipe;
@@ -227,6 +226,15 @@ function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
   );
 }
 
+/** "Already on this phone · Keep in my account": the one line for a copy in the account, in the menu, at the foot of the
+ *  Recipe, in My bakes and under a rating (round 114; the header's Save button read as "my work is not saved yet"). */
+export function KeepInAccount({ fr, saving, saved, onKeep }: { fr: boolean; saving?: boolean; saved: boolean; onKeep: () => void }) {
+  return <div className="bh-keep" data-keep-account={saved ? 'saved' : ''}>
+    <span>{saved ? (fr ? 'Dans votre compte' : 'Saved to your account') : (fr ? 'Déjà sur ce téléphone' : 'Already on this phone')}</span>
+    {!saved && <button type="button" className="bh-act" disabled={saving} aria-busy={saving} onClick={onKeep}>{saving ? (fr ? 'Enregistrement…' : 'Saving…') : fr ? 'Garder dans mon compte' : 'Keep in my account'}</button>}
+  </div>;
+}
+
 export default function Header({
   units = 'metric',
   onUnitsChange,
@@ -238,14 +246,13 @@ export default function Header({
   sessionSaved,
   saving = false,
   sessionRestored,
-  hideActionBar,
   backHref,
   sessionSummary,
   sessionDoughSpec,
   onSaveSession,
   onNewSession,
   onRestorePreviousBake,
-  onOpenLocalBake, onContinueBake, hasCurrentBake, homeDraft, onDraftOnHome,
+  onOpenLocalBake, homeDraft, onContinueDraft, onDeleteDraft, center,
   onBack,
   onReviewPlan,
   onOpenPizzas,
@@ -277,7 +284,6 @@ export default function Header({
   sessionSaved?: boolean;
   saving?: boolean;
   sessionRestored?: boolean;
-  hideActionBar?: boolean;
   // Renders a persistent back chip instead of the action pill (About page)
   backHref?: string;
   sessionSummary?: string;
@@ -286,11 +292,13 @@ export default function Header({
   onNewSession?: () => void;
   onRestorePreviousBake?: () => void;
   onOpenLocalBake?: (session: SessionData) => void;
-  onContinueBake?: () => void;
-  hasCurrentBake?: boolean;
   /** Round 94: the draft waiting on home (setup not finished): My bakes can hide it from home and show it again. */
-  homeDraft?: { name: string; hidden: boolean } | null;
-  onDraftOnHome?: (shown: boolean) => void;
+  homeDraft?: { name: string; styleKey?: string | null } | null;
+  /** Deletes the draft; returns what puts it back. */
+  onDeleteDraft?: () => (() => void) | null;
+  onContinueDraft?: () => void;
+  /** Round 114: the bake's own button, between Home and Menu. */
+  center?: React.ReactNode;
   onBack?: () => void;
   onReviewPlan?: () => void;
   onOpenPizzas?: () => void;
@@ -321,7 +329,6 @@ export default function Header({
   const t = useTranslations('header');
   const tS = useTranslations('session');
   const tAuth = useTranslations('auth');
-  const tJ = useTranslations('journal');
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -334,14 +341,12 @@ export default function Header({
   // Opened from My bakes: a removal returns there, with Undo in the list (round 18, H3).
   const [journalFromLibrary, setJournalFromLibrary] = useState(false);
   const removal = useSyncExternalStore(subscribeJournalRemoval, pendingJournalRemoval, () => null);
-  const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shoppingLocation, setShoppingLocation] = useState('international');
   useEffect(() => { const sync = () => { try { setShoppingLocation(localStorage.getItem('bh_shopping_location') || initialShoppingLocation()); } catch {} }; sync(); window.addEventListener('bh-shopping-location',sync); return () => window.removeEventListener('bh-shopping-location',sync); }, []);
   const [menuPage, setMenuPage] = useState<'main' | 'settings' | 'library' | 'account'>('main');
   const menuButton: React.CSSProperties = { width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'white', color: 'var(--char)', font: 'inherit', cursor: 'pointer', textDecoration: 'none', boxSizing: 'border-box' };
-  const menuGroup: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--smoke)', margin: '12px 0 4px' };
   useEffect(() => { if (!menuOpen) setMenuPage('main'); }, [menuOpen]);
   useEffect(() => { noteJournalNavigation('menu', menuOpen ? `open:${menuPage}` : 'closed'); }, [menuOpen, menuPage]);
   useEffect(() => { setJournal(listJournal()); }, [removal]);
@@ -426,7 +431,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if(menuOpen) { setDeviceBakes(listedLocalBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); setConfirmDeleteEventId(null); }
+    if(menuOpen) { setDeviceBakes(listedLocalBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); }
     if (menuOpen && user) {
       setLoadingRecipes(true);
       Promise.all([fetchRecipes(), fetchBakeEvents()]).then(([recipeData, eventData]) => {
@@ -572,13 +577,7 @@ export default function Header({
 
   return (
     <>
-    <header className="bh-header" style={{
-      background: 'var(--warm)', color: 'var(--char)',
-      padding: '0 12px', display: 'flex', alignItems: 'center',
-      justifyContent: 'space-between', height: '64px', borderBottom: '1px solid var(--border)',
-      position: 'sticky', top: 0, zIndex: 100,
-      
-    }}>
+    <header className={`bh-header${center ? ' has-center' : ''}`}>
       {onBack && (
         <button
           type="button"
@@ -587,13 +586,14 @@ export default function Header({
           style={{ border: 'none', background: 'transparent', color: 'var(--char)', width: '44px', minHeight: '44px', padding: 0, fontSize: '24px', lineHeight: 1, cursor: 'pointer', flexShrink: 0 }}
         >‹</button>
       )}
-      <div ref={menuRef} style={{ minWidth: 0, flex: '1 1 auto' }}>
+      {/* Round 114: inside a bake the bar reads Home · the bake · Menu; the wordmark is Home's. */}
+      <div ref={menuRef} className="bh-header-home">
         {onLogo
-          ? <a href={locale === 'fr' ? '/fr' : '/'} data-logo-home className="bh-wordmark" onClick={e => { e.preventDefault(); onLogo(); }} aria-label={locale === 'fr' ? 'Accueil Baker Hub' : 'Baker Hub home'} style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--char)', textDecoration: 'none' }}>bakerhub.</a>
-          : <div className="bh-wordmark" style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>bakerhub.</div>}
+          ? <a href={locale === 'fr' ? '/fr' : '/'} data-logo-home className="bh-home-link" onClick={e => { e.preventDefault(); onLogo(); }}>{locale === 'fr' ? 'Accueil' : 'Home'}</a>
+          : <div className="bh-wordmark">bakerhub.</div>}
       </div>
-      <button className="bh-header-menu" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="bakerhub-menu" aria-haspopup="dialog"
-        style={{ order: 3, border: 'none', background: 'transparent', color: 'var(--char)', minHeight: '44px', minWidth: '44px', flexShrink: 0, padding: '8px', fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 500, cursor: 'pointer' }}>
+      {center && <div className="bh-header-center">{center}</div>}
+      <button className="bh-header-menu" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="bakerhub-menu" aria-haspopup="dialog">
         Menu
       </button>
 
@@ -621,20 +621,6 @@ export default function Header({
         </a>
       )}
 
-      {!backHref && !hideActionBar && (
-        <div style={{ order: 2, display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-          {onSaveSession && recipeGenerated && (
-            <button className="bh-header-save" onClick={() => { if ((!sessionSaved || !user) && !saving) onSaveSession(); }}
-              aria-label={saving ? (locale === 'fr' ? 'Enregistrement en cours' : 'Saving in progress') : sessionSaved ? (user ? (locale === 'fr' ? 'Enregistré dans votre compte' : 'Saved to your account') : (locale === 'fr' ? 'Enregistré sur cet appareil. Enregistrer dans mon compte' : 'Saved on this device. Save to my account')) : (locale === 'fr' ? 'Enregistrer' : 'Save')}
-              title={saving ? (locale === 'fr' ? 'Enregistrement en cours' : 'Saving in progress') : sessionSaved ? (user ? (locale === 'fr' ? 'Enregistré dans votre compte' : 'Saved to your account') : (locale === 'fr' ? 'Enregistré sur cet appareil' : 'Saved on this device')) : undefined}
-              disabled={saving} aria-busy={saving} aria-disabled={(sessionSaved && !!user) || saving}
-              style={{ border: '1px solid var(--border)', borderRadius: '10px', background: 'transparent', color: 'var(--char)', minHeight: '44px', minWidth: '44px', padding: '8px 10px', fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 500, whiteSpace: 'nowrap', cursor: (sessionSaved && user) || saving ? 'default' : 'pointer' }}>
-              {saving ? (locale === 'fr' ? 'Enregistrement…' : 'Saving…') : sessionSaved && user ? (locale === 'fr' ? 'Enregistré' : 'Saved') : (locale === 'fr' ? 'Enregistrer' : 'Save')}
-            </button>
-          )}
-        </div>
-      )}
-
     </header>
 
     {/* Drawer rendered via portal — outside header stacking context */}
@@ -646,46 +632,36 @@ export default function Header({
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 199 }}
         />
         {/* Drawer panel */}
-        <div id="bakerhub-menu" ref={drawerRef} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', maxHeight: '80dvh', width: 'min(390px, calc(100vw - 24px))', padding: 20, boxSizing: 'border-box', borderRadius: 20,
-          background: 'var(--warm)', border: '1px solid var(--border)',
-          boxShadow: '4px 0 32px rgba(43,36,32,0.18)', zIndex: 200,
-          display: 'flex', flexDirection: 'column', overflowY: 'auto', color: 'var(--char)',
-          fontFamily: 'var(--font-ui)', fontSize: 15, lineHeight: 1.5,
-        }}>
+        <div id="bakerhub-menu" ref={drawerRef} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} className="bh-menu" data-page={menuPage === 'library' || undefined}>
           {/* Drawer header */}
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '0 0 14px',
-            position: 'sticky', top: 0, background: 'var(--warm)', zIndex: 2,
-            flexShrink: 0,
-          }}>
-            <strong>{menuPage === 'main' ? 'Menu' : menuPage === 'settings' ? (locale === 'fr' ? 'Langue et unités' : 'Language & units') : menuPage === 'library' ? (locale === 'fr' ? 'Mes fournées' : 'My bakes') : (locale === 'fr' ? 'Compte' : 'Account')}</strong>
-            <button onClick={() => setMenuOpen(false)} style={{ ...menuButton, width: 'auto' }}>{locale === 'fr' ? 'Fermer' : 'Close'}</button>
+          <div className="bh-menu-head">
+            <h2 className={menuPage === 'library' ? 'bh-page-title' : 'bh-section-title'} style={{ margin: 0 }}>{menuPage === 'main' ? 'Menu' : menuPage === 'settings' ? (locale === 'fr' ? 'Langue et unités' : 'Language & units') : menuPage === 'library' ? (locale === 'fr' ? 'Mes fournées' : 'My bakes') : (locale === 'fr' ? 'Compte' : 'Account')}</h2>
+            <button type="button" className="bh-act" onClick={() => setMenuOpen(false)}>{locale === 'fr' ? 'Fermer' : 'Close'}</button>
           </div>
-          {menuPage !== 'main' && <button onClick={() => setMenuPage('main')} style={{ ...menuButton, marginBottom: 14 }}>{locale === 'fr' ? '‹ Retour au menu' : '‹ Back to menu'}</button>}
-          {menuPage === 'main' && <nav aria-label="Menu" style={{ display: 'grid', gap: 8 }}>
+          {(menuPage === 'settings' || menuPage === 'account') && <button type="button" className="bh-act" onClick={() => setMenuPage('main')} style={{ marginBottom: 8 }}>{locale === 'fr' ? '‹ Retour au menu' : '‹ Back to menu'}</button>}
+          {menuPage === 'main' && <nav aria-label="Menu" className="bh-menu-rows">
+            {/* Round 114: the bake is on this phone already; the account keeps a copy. */}
+            {recipeGenerated && onSaveSession && <KeepInAccount fr={locale === 'fr'} saving={!!saving} saved={!!sessionSaved && !!user} onKeep={() => { setMenuOpen(false); onSaveSession(); }} />}
             {onNewSession && <>
-              <div style={menuGroup}>{locale === 'fr' ? 'Ce plan' : 'This plan'}</div>
-              {/* My choices and Pizzas live in the bar's "Your bake" sheet only (16 Nov 2026). */}
-              {onOpenSandwiches && <button style={menuButton} onClick={() => { setMenuOpen(false); onOpenSandwiches(); }}>{locale === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings'}</button>}
-              {onSaveSession && !recipeGenerated && <button style={menuButton} onClick={() => { setMenuOpen(false); onSaveSession(); }}>{locale === 'fr' ? (recipeGenerated ? 'Enregistrer la recette' : 'Enregistrer mes choix') : (recipeGenerated ? 'Save recipe' : 'Save draft')}</button>}
-              {recipeGenerated && onSharePlan && <button style={menuButton} onClick={() => { setMenuOpen(false); onSharePlan(); }}>{locale === 'fr' ? 'Partager la recette' : 'Share recipe'}</button>}
-              <button style={menuButton} onClick={() => { setMenuOpen(false); onNewSession(); }}>{locale === 'fr' ? 'Commencer une nouvelle fournée' : 'Start a new bake'}</button>
+                            {/* My choices and Pizzas live in the bar's "Your bake" sheet only (16 Nov 2026). */}
+              {onOpenSandwiches && <button onClick={() => { setMenuOpen(false); onOpenSandwiches(); }}>{locale === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings'}</button>}
+              {onSaveSession && !recipeGenerated && <button onClick={() => { setMenuOpen(false); onSaveSession(); }}>{locale === 'fr' ? (recipeGenerated ? 'Enregistrer la recette' : 'Enregistrer mes choix') : (recipeGenerated ? 'Save recipe' : 'Save draft')}</button>}
+              {recipeGenerated && onSharePlan && <button onClick={() => { setMenuOpen(false); onSharePlan(); }}>{locale === 'fr' ? 'Partager la recette' : 'Share recipe'}</button>}
+              <button onClick={() => { setMenuOpen(false); onNewSession(); }}>{locale === 'fr' ? 'Commencer une nouvelle fournée' : 'Start a new bake'}</button>
             </>}
-            <div style={menuGroup}>Baker Hub</div>
+            <hr/>
 
-            <button style={menuButton} onClick={() => setMenuPage('library')}>{locale === 'fr' ? 'Mes fournées' : 'My bakes'}</button>
-            <button style={menuButton} onClick={() => setMenuPage('account')}>{locale === 'fr' ? 'Compte' : 'Account'}</button>
-            {onOpenProfile && <button style={menuButton} onClick={() => { setMenuOpen(false); onOpenProfile(); }}>{locale === 'fr' ? 'Préférences de cuisine' : 'Kitchen preferences'}</button>}
-            <button style={menuButton} onClick={() => setMenuPage('settings')}>{locale === 'fr' ? 'Langue et unités' : 'Language & units'}</button>
+            <button onClick={() => setMenuPage('library')}>{locale === 'fr' ? 'Mes fournées' : 'My bakes'}</button>
+            <button onClick={() => setMenuPage('account')}>{locale === 'fr' ? 'Compte' : 'Account'}</button>
+            {onOpenProfile && <button onClick={() => { setMenuOpen(false); onOpenProfile(); }}>{locale === 'fr' ? 'Préférences de cuisine' : 'Kitchen preferences'}</button>}
+            <button onClick={() => setMenuPage('settings')}>{locale === 'fr' ? 'Langue et unités' : 'Language & units'}</button>
             {/* Round 74: the public guides, each a server-rendered page; Back returns here (markPageBack). */}
-            <div style={menuGroup} data-menu-guides>{locale === 'fr' ? 'Guides' : 'Guides'}</div>
-            {SITE_GUIDES.map(g => <Link key={g.slug} style={menuButton} href={guideHref(locale, g.slug)} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? g.fr : g.en}</Link>)}
-            <div style={menuGroup}>{locale === 'fr' ? 'À propos' : 'About'}</div>
-            <Link style={menuButton} href={locale === 'fr' ? '/fr/about' : '/about'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'À propos de Baker Hub' : 'About Baker Hub'}</Link>
-            <Link style={menuButton} href={locale === 'fr' ? '/fr/privacy' : '/privacy'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Confidentialité' : 'Privacy'}</Link>
-            <Link style={menuButton} href={locale === 'fr' ? '/fr/terms' : '/terms'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Conditions d’utilisation' : 'Terms of service'}</Link>
+            <h3 data-menu-guides>Guides</h3>
+            {SITE_GUIDES.map(g => <Link key={g.slug} href={guideHref(locale, g.slug)} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? g.fr : g.en}</Link>)}
+            <h3>{locale === 'fr' ? 'À propos' : 'About'}</h3>
+            <Link href={locale === 'fr' ? '/fr/about' : '/about'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'À propos de Baker Hub' : 'About Baker Hub'}</Link>
+            <Link href={locale === 'fr' ? '/fr/privacy' : '/privacy'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Confidentialité' : 'Privacy'}</Link>
+            <Link href={locale === 'fr' ? '/fr/terms' : '/terms'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Conditions d’utilisation' : 'Terms of service'}</Link>
           </nav>}
 
           {menuPage === 'settings' && <div style={{display:'grid',gap:18}}>
@@ -697,218 +673,13 @@ export default function Header({
             </select></label>
             {/* Back to menu and Close are enough (14 Nov 2026 audit). */}
           </div>}
-          {menuPage === 'library' && <>
-            {hasCurrentBake && <button style={menuButton} onClick={()=>{setMenuOpen(false);onContinueBake?.();}}>{locale==='fr'?'Reprendre ma fournée':'Continue current bake'}</button>}
-            {/* Round 94: one flag on the draft, no new screen: hidden from home, recovered here. */}
-            {homeDraft && onDraftOnHome && <div data-draft-home style={{display:'flex',alignItems:'center',gap:8,padding:'10px 16px 0'}}>
-              <span style={{flex:'1 1 auto',minWidth:0,fontSize:14,color:'var(--ash)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{locale==='fr'?`Brouillon · ${homeDraft.name}`:`Draft · ${homeDraft.name}`}</span>
-              <button type="button" data-draft-home-toggle={homeDraft.hidden?'show':'hide'} onClick={()=>onDraftOnHome(homeDraft.hidden)} style={{...menuButton,width:'auto',flex:'0 0 auto',minHeight:44}}>{homeDraft.hidden?(locale==='fr'?'Afficher sur l’accueil':'Show on Home'):(locale==='fr'?'Masquer de l’accueil':'Hide from Home')}</button>
-            </div>}
-            <section aria-label={tJ('onDevice')} style={{padding:'12px 16px 4px'}}>
-              <h3 style={{margin:0,fontSize:15}}>{tJ('onDevice')}</h3>
-              <p style={{margin:'2px 0 0',fontSize:12,color:'var(--smoke)'}}>{tJ('deviceOnly')}</p>
-              {journal.length===0 && !removal && <p style={{margin:'8px 0 0',fontSize:14,color:'var(--ash)'}}>{tJ('empty')}</p>}
-              {/* Upcoming bakes first, soonest first; then past ones, latest first (17 Nov retention review). */}
-              {[...journal.filter(entry=>entry.id!==removal?.entry.id),...(removal?[removal.entry]:[])].sort((a,b)=>{const now=Date.now(),up=(e:typeof a)=>e.eatTime!=null&&journalBakeInProgress(e,now)&&!e.session?.bakedDone;const ua=up(a),ub=up(b);if(ua!==ub)return ua?-1:1;return ua?(a.eatTime??0)-(b.eatTime??0):(b.eatTime??b.updatedAt)-(a.eatTime??a.updatedAt);}).map(entry=>removal?.entry.id===entry.id?<RemovedUndo key={entry.id} entry={entry} onUndo={()=>onUndoJournalRemoval?.()}/>:<JournalCard key={entry.id} entry={entry} all={journal} units={units} current={currentBakeActive && entry.id===journalCurrent} onOpen={row=>{setMenuOpen(false);setJournalFromLibrary(true);setViewingJournal(row);}} />)}
-              {(()=>{
-                // Recovery copies kept when switching bakes. A generated bake that
-                // already has a journal entry is not listed twice.
-                const key=(s:{bakeType:string|null;styleKey:string|null;numItems:number;itemWeight:number;eatTime:number|null})=>[s.bakeType,s.styleKey,s.numItems,s.itemWeight,s.eatTime].join('|');
-                const inJournal=new Set(journal.map(entry=>key(entry.session)));
-                const plans=deviceBakes.filter(row=>!(row.session.recipeGenerated && inJournal.has(key(row.session))));
-                if(!plans.length) return null;
-                return <>
-                  <div style={{...menuGroup,marginTop:16}}>{tJ('earlierPlans')}</div>
-                  {/* The same naming as the journal cards: the style's name, "4 × 260 g" and a short local date (16 Nov 2026 design review). */}
-                  {plans.map(row=>{
-                    const style=(ALL_STYLES as Record<string,{name:string;nameFr?:string}>)[row.session.styleKey??''];
-                    const name=row.session.bakeName?.trim()||(style?(locale==='fr'?style.nameFr??style.name:style.name):(locale==='fr'?'Fournée':'Bake'));
-                    const facts=[row.session.numItems&&row.session.itemWeight?`${row.session.numItems} × ${displayWeight(row.session.itemWeight,units,locale)}`:null,row.session.savedAt?formatBakeDateTime(new Date(row.session.savedAt),locale):null].filter(Boolean).join(' · ');
-                    return <button key={row.id} style={{...menuButton,width:'100%',marginTop:8,textAlign:'left'}} onClick={()=>{setMenuOpen(false);onOpenLocalBake?.(row.session);}}><span style={{display:'block',fontWeight:600}}>{name}</span>{facts&&<span style={{display:'block',fontSize:13,color:'var(--ash)'}}>{facts}</span>}</button>;
-                  })}
-                </>;
-              })()}
-            </section>
-
-          {/* ── My Sessions cards — scrollable ── */}
-          <div style={{ flex: '0 0 auto', minHeight: 0, padding: '4px 16px 12px' }}>
-            {user && <h3 style={{ margin: '12px 0 8px', fontSize: 15 }}>{tJ('inAccount')}</h3>}
-            {!user ? (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{tJ('signInLine')}</p>
-                <button type="button" style={menuButton} onClick={() => setMenuPage('account')}>{tJ('signIn')}</button>
-              </div>
-            ) : loadingRecipes ? (
-              <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
-                {locale === 'fr' ? 'Chargement...' : 'Loading...'}
-              </div>
-            ) : bakeEvents.length === 0 ? (
-              <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', fontStyle: 'italic' }}>
-                {locale === 'fr' ? 'Aucune fournée enregistrée' : 'No saved bakes yet'}
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {bakeEvents.map(event => {
-                  const title = bakeEventTitle(event);
-                  const spec = bakeEventDoughSpec(event);
-                  return (
-                    <div key={event.id} style={{
-                      borderRadius: '16px',
-                      background: 'var(--cream)',
-                      border: '1px solid var(--border)',
-                      position: 'relative',
-                      minHeight: '96px',
-                    }}>
-                      {confirmDeleteEventId === event.id && (
-                        <div role="group" aria-label={locale === 'fr' ? 'Supprimer cette fournée ?' : 'Delete this bake?'} style={{ position: 'absolute', inset: 0, zIndex: 2, borderRadius: 16, background: 'var(--warm)', border: '1px solid var(--border)', padding: 12, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 14 }}>{locale === 'fr' ? 'Supprimer cette fournée de votre compte ?' : 'Delete this bake from your account?'}</span>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button type="button" style={{ ...menuButton, flex: 1, textAlign: 'center', background: 'var(--char)', color: 'white', borderColor: 'var(--char)' }} onClick={async () => { setConfirmDeleteEventId(null); await deleteBakeEvent(event.id); setBakeEvents(prev => prev.filter(ev => ev.id !== event.id)); }}>{tJ('deleteConfirm')}</button>
-                            <button type="button" autoFocus style={{ ...menuButton, flex: 1, textAlign: 'center' }} onClick={() => setConfirmDeleteEventId(null)}>{tJ('deleteKeep')}</button>
-                          </div>
-                        </div>
-                      )}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmDeleteEventId(event.id);
-                        }}
-                        style={{
-                          position: 'absolute', bottom: '8px', right: '10px',
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          color: 'var(--smoke)',
-                          width: '44px', height: '44px', padding: '12px', lineHeight: 1, zIndex: 1,
-                        }}
-                        title={locale === 'fr' ? 'Supprimer cette fournée' : 'Delete this bake'} aria-label={locale === 'fr' ? 'Supprimer cette fournée' : 'Delete this bake'}
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="3 6 5 6 21 6"/>
-                          <path d="M19 6l-1 14H6L5 6"/>
-                          <path d="M10 11v6M14 11v6"/>
-                          <path d="M9 6V4h6v2"/>
-                        </svg>
-                      </button>
-                      <div role="button" tabIndex={0} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewingEvent(event); setMenuOpen(false); } }}
-                        onClick={() => { setViewingEvent(event); setMenuOpen(false); }}
-                        style={{ padding: '12px 48px 12px 12px', cursor: 'pointer' }}
-                      >
-                        <div style={{
-                          fontSize: '12px', fontFamily: 'var(--font-ui)',
-                          fontWeight: 600, color: 'var(--char)',
-                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                        }}>{title}</div>
-                        {spec && (
-                          <div style={{
-                            fontSize: '11px', fontFamily: 'var(--font-ui)',
-                            color: 'var(--smoke)', marginTop: '2px',
-                          }}>{spec}</div>
-                        )}
-                        {(eventSlots[event.id] ?? []).length > 0 && (
-                          <div style={{
-                            fontSize: '11px', fontFamily: 'var(--font-ui)',
-                            color: 'var(--smoke)', marginTop: '2px',
-                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                          }}>
-                            {(eventSlots[event.id] ?? []).map(s => {
-                const allPizzas = [...PIZZAS, ...DESSERT_PIZZAS];
-                const pizza = allPizzas.find(p => p.id === s.preset_id);
-                return pizza
-                  ? ((pizza.name as Record<string,string>)[locale] ?? (pizza.name as Record<string,string>).en ?? s.preset_id)
-                  : s.preset_id;
-              }).join(' · ')}
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
-                          <span style={{
-                            fontFamily: 'var(--font-ui)', fontSize: '11px',
-                            padding: '2px 8px', borderRadius: '20px',
-                            background: 'rgba(107,122,90,0.15)', color: 'var(--sage)',
-                          }}>{locale === 'fr' ? 'Pâte' : 'Dough'}</span>
-                          {event.pizza_party_id && (
-                            <span style={{
-                              fontFamily: 'var(--font-ui)', fontSize: '11px',
-                              padding: '2px 8px', borderRadius: '20px',
-                              background: 'rgba(156, 130, 72,0.15)', color: 'var(--gold-text)',
-                            }}>Pizza</span>
-                          )}
-                          {event.status === 'baked' && (
-                            <span style={{
-                              fontFamily: 'var(--font-ui)', fontSize: '11px',
-                              padding: '2px 8px', borderRadius: '20px',
-                              background: 'rgba(200, 138, 82,0.10)', color: 'var(--terra)',
-                            }}>{locale === 'fr' ? 'Cuit' : 'Baked'}</span>
-                          )}
-                          {/* Nav #5 — clone this session onto the next matching weekday/time */}
-                          {onRebakeBakeEvent && event.dough_snapshot?.eatTime && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRebakeBakeEvent(event);
-                                setMenuOpen(false);
-                              }}
-                              style={{
-                                fontFamily: 'var(--font-ui)', fontSize: '11px',
-                                padding: '8px', minHeight: '44px', borderRadius: '12px',
-                                background: 'var(--cream)',
-                                border: '1px solid var(--border)',
-                                color: 'var(--char)', cursor: 'pointer',
-                                lineHeight: '1.6',
-                              }}
-                            >
-                              ↻ {locale === 'fr' ? 'Refaire' : 'Rebake'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {/* Photo thumbnails */}
-                      {(() => {
-                        const photos = eventPhotos[event.id] ?? [];
-                        if (photos.length === 0) return null;
-                        const bySlot = photos.reduce((acc, p) => {
-                          const key = p.slot_index ?? 'main';
-                          if (!acc[key]) acc[key] = [];
-                          acc[key].push(p);
-                          return acc;
-                        }, {} as Record<string | number, BakePhoto[]>);
-                        const slots = Object.values(bySlot);
-                        return (
-                          <div style={{
-                            display: 'flex', flexWrap: 'wrap', gap: '4px',
-                            padding: '0 12px 8px',
-                          }}>
-                            {slots.map((slot, si) => (
-                              <div key={si} style={{
-                                width: '40px', height: '40px',
-                                borderRadius: '16px', overflow: 'hidden',
-                                position: 'relative', flexShrink: 0,
-                              }}>
-                                <img
-                                  src={slot[0].photo_url}
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                                  alt=""
-                                />
-                                {slot.length > 1 && (
-                                  <div style={{
-                                    position: 'absolute', bottom: '2px', right: '2px',
-                                    background: 'rgba(0,0,0,0.6)', borderRadius: '4px',
-                                    padding: '1px 4px',
-                                    fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'white',
-                                  }}>{`×${slot.length}`}</div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          </>}
+          {menuPage === 'library' && <MyBakes units={units} journal={journal} removal={removal} currentId={currentBakeActive ? journalCurrent : null} onUndoRemoval={() => onUndoJournalRemoval?.()}
+            onOpenEntry={row => { setMenuOpen(false); setJournalFromLibrary(true); setViewingJournal(row); }} onResumeEntry={row => { setMenuOpen(false); onResumeJournalEntry?.(row); }}
+            deviceBakes={deviceBakes} onOpenLocalBake={session => { setMenuOpen(false); onOpenLocalBake?.(session); }}
+            draft={onContinueDraft && homeDraft ? homeDraft : null} onContinueDraft={() => { setMenuOpen(false); onContinueDraft?.(); }} onDeleteDraft={onDeleteDraft}
+            signedIn={!!user} loading={!!user && loadingRecipes} events={bakeEvents} eventPhotos={eventPhotos} eventSlots={eventSlots} onOpenEvent={event => { setViewingEvent(event); setMenuOpen(false); }}
+            onRebakeEvent={onRebakeBakeEvent ? event => { onRebakeBakeEvent(event); setMenuOpen(false); } : undefined} onDeleteEvent={async event => { await deleteBakeEvent(event.id); setBakeEvents(prev => prev.filter(ev => ev.id !== event.id)); }}
+            onSignIn={() => setMenuPage('account')} />}
           {menuPage === 'account' && <>
           {/* ── Auth — pinned footer ── */}
           <div style={{
@@ -1080,6 +851,7 @@ export default function Header({
       units={units}
       signedIn={!!user}
       onClose={() => setViewingJournal(null)}
+      onBack={() => { setViewingJournal(null); if (journalFromLibrary) { setMenuOpen(true); setMenuPage('library'); } }}
       onChange={(id, next) => {
         setJournal(prev => next ? prev.map(row => row.id === id ? next : row) : prev.filter(row => row.id !== id));
         if (next) return;

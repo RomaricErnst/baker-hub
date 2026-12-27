@@ -58,7 +58,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`round
   expect(m,text).toBeTruthy();
   // At most two hours after the step's own time, never less than one.
   const min=x=>{const k=x.match(/(\d{1,2})[:h](\d\d)\s*([ap]m)?/);return (Number(k[1])%(k[3]?12:24)+(k[3]==='pm'?12:0))*60+Number(k[2]);};
-  const planned=min(await step(page).innerText().then(t=>t.match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0])),later=min(m[0].match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0]);
+  const planned=min(await step(page).locator('[data-direct-when]').first().innerText()/* round 114: the step's own time line (the day's strip above it starts with the mix) */.then(t=>t.match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0])),later=min(m[0].match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0]);
   expect(later-planned).toBeGreaterThanOrEqual(60);expect(later-planned).toBeLessThanOrEqual(120);
   await noOverflow(page);await shot(page,'A-rise-check',lang);
  });

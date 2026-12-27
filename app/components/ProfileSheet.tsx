@@ -1,6 +1,7 @@
 'use client';
 // Mon profil — baker preferences persisted locally (bh_profile_v1).
 // Every change saves instantly; new sessions prefill from here.
+import { Tick } from './Chevron';
 import { useState, useRef } from 'react';
 import { OVEN_TYPES, BREAD_OVEN_TYPES, PIZZA_STYLES, BREAD_STYLES } from '../data';
 import { loadProfile, updateProfile, deleteCustomPizza, DEFAULT_BLOCKERS, type BakerProfile } from '../lib/profile';
@@ -103,7 +104,7 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
           onClick={() => patch({ blockers: { ...blockers, [key]: { ...b, enabled: !b.enabled } } })}
           style={{ ...S.pill(b.enabled), minWidth: '104px', textAlign: 'left' as const }}
         >
-          {b.enabled ? '✓ ' : ''}{label}
+          {b.enabled ? <><Tick/>{' '}</> : ''}{label}
         </button>
         {b.enabled && (
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

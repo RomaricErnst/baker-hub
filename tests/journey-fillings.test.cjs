@@ -32,7 +32,7 @@ test('pizza partial and excess selections remain explicit; no toppings is not a 
     assert.match(empty,locale==='fr'?/Pâte uniquement/:/Dough ingredients only/);
     assert.doesNotMatch(empty,/séparément|separately/);
     const partial=render(Coverage,{locale,selected:2,planned:4});
-    assert.match(partial,locale==='fr'?/vos 2 pizzas choisies · 2 à choisir/:/your 2 chosen pizzas · 2 still to choose/);
+    assert.match(partial,locale==='fr'?/2 pizzas sur 4/:/2 of 4 pizzas chosen/);
     const excess=render(Coverage,{locale,selected:6,planned:4});
     assert.match(excess,/plus que les 4 pâtons|more than your 4 dough balls/);
   }
@@ -84,7 +84,7 @@ test('empty existing-base direct edits can return while initial selection remain
   assert.equal(disabled(1,done,true,true),false);
   const footer=source.slice(source.indexOf('{/* ── Sticky bar — always visible'));
   assert.match(footer,/disabled=\{selectionActionDisabled\}/);
-  assert.match(footer,/opacity:selectionActionDisabled \? \.65 : 1/);
+  // Round 114: a waiting button is cream (globals.css), not a faded brown.
   const handler=footer.match(/onClick=\{\(\) => (\(totalQty===0[^\n]+?)\} style=/)[1];
   let returned=0,reviewed=0;
   const click=new Function('totalQty','directSelectionReturn','numItems','onSelectionDone','setSummarySheetOpen',`return (${handler});`);

@@ -14,7 +14,7 @@ export function SitePage({ locale, slug, title, subtitle, lead, children }: {
   const home = fr ? '/fr' : '/';
   return (
     <div data-site-page={slug} style={{ background: 'var(--cream)', minHeight: '100vh', paddingBottom: 'calc(48px + env(safe-area-inset-bottom, 0px))' }}>
-      <div className="bh-existing-header"><Header hideActionBar backHref={home} /></div>
+      <div className="bh-existing-header"><Header backHref={home} /></div>
       <main lang={fr ? 'fr' : 'en'} style={{ maxWidth: '600px', margin: '0 auto', padding: '24px 16px' }}>
         <h1 style={{ fontFamily: 'var(--font-ui)', fontSize: '28px', fontWeight: 700, color: CHAR, margin: '0 0 4px', lineHeight: 1.2 }}>{title}</h1>
         {subtitle && <p style={{ ...small, margin: '0 0 12px' }}>{subtitle}</p>}

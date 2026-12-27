@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -39,7 +40,7 @@ const shotDir='/home/claude/bh-r88-scratch/shots';
 async function shot(page,name){if(!fs.existsSync(shotDir))return;await page.screenshot({path:path.join(shotDir,`${name}-${page.viewportSize().width}.png`)});}
 /** Preparation's Start Dough card (the mixing step). */
 async function mixCard(page,fr){
- await page.locator('[data-recipe-next]:visible').first().tap();
+ await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
  await expect(page.locator('[data-guide-step]:visible').first()).toBeVisible({timeout:20000});
  const said=fr?/Mélangez la farine/:/Mix the flour/;
  if(!(await page.locator('[data-guide-step]:visible').filter({hasText:said}).count())){
@@ -65,7 +66,7 @@ for(const lang of ['en','fr']){
   await expect(card.getByText(L(/Let it melt|Hold back|Start with/,/Laissez fondre|Gardez \d|Commencez avec/))).toHaveCount(0); // Preparation stays mounted, hidden
   // The card: white, 1 px border, 18 px radius, 16 px inside; the whole dough to Total dough and the stages inside it.
   const box=await card.evaluate(e=>{const cs=getComputedStyle(e);return {bg:cs.backgroundColor,bw:cs.borderTopWidth,r:cs.borderTopLeftRadius,p:cs.paddingTop,shadow:cs.boxShadow};});
-  expect(box).toMatchObject({bg:'rgb(255, 255, 255)',bw:'1px',r:'18px',p:'16px'});expect(box.shadow).not.toBe('none');
+  expect(box.shadow).toBe('none'); // round 114: the list sits on the page, ruled lines between its rows, no card around it
   await expect(card.locator('[data-whole-dough]')).toHaveCount(1);await expect(card.locator('[data-recipe-stages]')).toHaveCount(1);
   await expect(card).toContainText(L('Total dough','Pâte totale').split(' ')[0]);
   // The errand rows and Key times stay outside it.

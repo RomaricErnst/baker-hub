@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 
 async function anonymous(page){
  await page.route('http://127.0.0.1:54321/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{"message":"Anonymous hierarchy test"}'}));
@@ -32,7 +33,7 @@ for(const scenario of [
  await expect(page.getByRole('button',{name:'Vue d’ensemble',exact:true})).toHaveCount(0);
  await expect(page1.locator('[id^="bake-step-"]')).toBeVisible();
  const seen=[await page1.getAttribute('data-guide-step')];
- while(await page.locator('.bh-direct-bar [data-step-next]').count()){await page.locator('.bh-direct-bar [data-step-next]').tap();seen.push(await page1.getAttribute('data-guide-step'));}
+ while(await page.locator('.bh-direct-bar [data-step-next]').count()){await nextStep(page);seen.push(await page1.getAttribute('data-guide-step'));}
  expect(new Set(seen).size).toBe(scenario.total);
  await expect(page.locator('section[data-guide-phase="preparation"]:visible')).toHaveCount(0);
 });

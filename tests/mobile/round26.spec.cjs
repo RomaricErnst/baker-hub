@@ -1,5 +1,6 @@
 // Round 61h: a context of its own takes the config's storage (the one-time pointers seen).
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 29 Nov 2026 round 26 (final fresh-eyes test), EN and FR.
@@ -94,7 +95,7 @@ for(const lang of ['en','fr']){
    // The Bake step.
    await section(page,fr,fr?'Cuisson & service':'Baking & serving');
    // Round 81: Baking & serving is a direct guide; Next step › goes from the preheat to the bake.
-   for(let i=0;i<3&&!/^(Cuire les pizzas|Bake the pizzas)/.test((await page.locator('[data-direct-title]:visible').textContent())??'');i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   for(let i=0;i<3&&!/^(Cuire les pizzas|Bake the pizzas)/.test((await page.locator('[data-direct-title]:visible').textContent())??'');i++)await nextStep(page);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(fr?/^Cuire les pizzas/:/^Bake the pizzas/);
    await page.waitForTimeout(800);
    await shot(page,'h6-bake');
@@ -163,11 +164,11 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);
    await shot(page,'b1-prep-done');
    // Round 46 (B): the ticked step stays open where it is; round 78: "Next step ›" in the bar opens the next one.
-   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await nextStep(page);
    // H6: the short rise before the fridge is judged by what it looks like now. Round 82: the rise is no page; with folds
    // its readiness sign is on the page of the action that ends it ("Before the fridge: Smooth and a little puffy.").
    const cue=page.locator('[data-guide-step]:visible').getByText(fr?/lisse et légèrement gonflée\./i:/smooth and a little puffy\./i).first();
-   for(let i=0;i<4&&!(await cue.isVisible());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   for(let i=0;i<4&&!(await cue.isVisible());i++)await nextStep(page);
    await expect(cue).toBeVisible();
    await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);
    const s=await stored(page);
@@ -195,8 +196,9 @@ for(const lang of ['en','fr']){
    await shot(page,'b1-adjusted');
    await page.keyboard.press('Escape'); // round 78: the "All steps" sheet (where Adjust timing is) closes first
    // The recorded mix on the Recipe: "Dough started · time", Change time, and an Undo at least 44 px wide.
-   await section(page,fr,fr?'Recette':'Recipe');
-   const undo=page.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).filter({visible:true});
+   // Round 114: the record and its Undo are on the step itself ("Done · Undo" above the bar), no card on the Recipe.
+   if(!await page.locator('[data-done-place="undo"]:visible').count()){await page.locator('[data-all-steps]:visible').first().tap();await page.locator('[data-sheet-row]').filter({hasText:fr?/Pétrir/:/Start Dough/}).first().tap();}
+   const undo=page.locator('[data-done-place="undo"]:visible');
    await expect(undo).toBeVisible();
    const box=await undo.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
   });

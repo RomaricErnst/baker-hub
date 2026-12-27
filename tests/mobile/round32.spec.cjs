@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 
 // 2 Dec 2026 round 32 (live check after round 31).
 // (1) en-US Custom recipe: the salt row "3 tsp table salt · 18 g" sat in the 80 px weight track on one line and made the
@@ -161,7 +162,7 @@ test.describe('round 32 (en) volumes',()=>{
   await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|\s*$)/).filter({visible:true}).first()).toBeVisible();
   // To Preparation's Start Dough: "Use now" reads the volumes too.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
-  await bar.getByRole('button',{name:'Preparation →',exact:true}).tap(); // round 76: the Recipe goes on to Preparation
+  void bar;await openPreparation(page,false); // round 114: from "Your bake" (the Recipe's button is the Pizza menu)
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
   const mix=page.locator('section[data-guide-step]:visible').filter({hasText:'Start Dough'}).first();
   await mix.scrollIntoViewIfNeeded();
@@ -170,9 +171,9 @@ test.describe('round 32 (en) volumes',()=>{
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
   // Round 42 (9): weight first with Cups on, the volume beneath; an ml line equal to the grams is shown once (round 37).
-  expect(text).toMatch(/Water\s*\n?\s*\d+\s?g/);
-  expect(text).not.toMatch(/Water\s*\n?\s*(\d+)\s?g\s*\n\s*\1\s?ml/);
-  expect(text).toMatch(/Salt\s*\n?\s*\d+\s?g\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
+  expect(text).toMatch(/\d+\s?g\s*\n\s*Water/);
+  expect(text).not.toMatch(/(\d+)\s?g\s*\n\s*Water\s*\n\s*\1\s?ml/);
+  expect(text).toMatch(/\d+\s?g\s*\n\s*Salt\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
   await page.screenshot({path:test.info().outputPath('r32-7-use-now.png'),fullPage:true});
   expect(errors).toEqual([]);
  });

@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const fs=require('node:fs'),path=require('node:path');
 const {resumeToRecipe}=require('./home-entry.cjs');
 
@@ -8,6 +9,7 @@ const {resumeToRecipe}=require('./home-entry.cjs');
 // (2) the wordmark goes Home and keeps the plan; (3) "Vos 4 pizzas"; (4) the "too late" line names busy times; (12) the
 // bar names the section, not a step of another one; the cards page "My pizzas" with the count, two quiet links, one hint
 // and a grid of photo cards; the shopping names control; the baked counter "0 sur 1". EN/FR at 320 and 390.
+// Round 114: no typed ▾: the chevron is drawn.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
 const r72=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r72-contemporary-poolish.json'),'utf8'));
@@ -61,7 +63,7 @@ async function section(page,re){
 /** Baking & serving, then its last oven page's forward button, "My pizzas". */
 async function cards(page,fr){
   await section(page,/Cuisson|Baking/);
-  for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count());i++){const n=page.locator('[data-step-next]:visible');if(!await n.count())break;await n.first().tap();await page.waitForTimeout(250);}
+  for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count());i++){if(!await page.locator('.bh-direct-bar [data-step-next]').count())break;await nextStep(page);await page.waitForTimeout(250);}
   const go=page.locator('[data-cook-pizzas]:visible');
   await expect(go).toHaveAccessibleName(fr?'Mes pizzas →':'My pizzas →');
   await go.tap();
@@ -136,8 +138,8 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await expect(page.locator('[data-cooking-guide]:visible')).toHaveText(fr?'‹ Guide de cuisson':'‹ Cooking guide');
     await expect(page.locator('[data-cards-prepare]:visible')).toBeVisible();
     await expect(page.getByText(/Quelle pizza part|Which pizza goes next/)).toHaveCount(0);
-    // The bar names the section (12): never the next day's kneading on the cooking cards.
-    await expect(page.locator('.bh-bake-navigator-trigger').first()).not.toContainText(/Ensuite|Next:/);
+    // Round 114: one line under the section, the same on every page: when the plan starts.
+    await expect(page.locator('[data-navigator-bake]').first()).toHaveText(fr?/^Début jeu\. 17h30$/:/^Starts Thu 5:30pm$/);
     const grid=page.locator('[data-pizza-card]:visible');
     await expect(grid).toHaveCount(4);
     const boxes=await Promise.all([0,1,2,3].map(i=>grid.nth(i).boundingBox()));
@@ -193,7 +195,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await resumeToRecipe(page);
     await section(page,/Liste de courses|Shopping/);
     const control=page.locator('[data-names-control]');
-    await expect(control).toHaveText(fr?/^Pays des courses\u202f: \S.* ▾$/:/^Where you shop: \S.* ▾$/);
+    await expect(control).toHaveText(fr?/^Pays des courses\u202f: \S.*$/:/^Where you shop: \S.*$/);
     const box=await control.boundingBox();expect(box.height).toBeLessThan(50); // one line, 44 px target
     await control.tap();
     await expect(page.locator('[data-names-help]')).toHaveText(fr?'Adapte les noms, marques et magasins à ce pays.':'Matches product names, brands and shops to this country.');

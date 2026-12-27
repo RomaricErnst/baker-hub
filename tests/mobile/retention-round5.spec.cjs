@@ -9,6 +9,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 // step that is due. Plus the rating sheet titled with the bake.
 const H=3600000;
 const bar=page=>page.locator('.bh-bake-navigator').first();
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore',locale:'en-SG'});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -30,7 +31,7 @@ test('the home card says the step and its day; the next-day reopen at mix time l
  await install(page,storageFor('maya-5',session()),'2026-11-19T04:30:00Z');
  // Thursday lunchtime: the card names Friday's step with its day.
  await reopen(page,'2026-11-19T04:30:00Z');
- await expect(page.locator('[data-home-step]')).toHaveText(/^Fri 6:00pm · /);
+ await expect(page.locator('[data-home-time]')).toHaveText('Fri 6:00pm');
  await resume(page);
  // She leaves the app on the Shopping list.
  await page.locator('.bh-bake-navigator-trigger').tap();
@@ -81,9 +82,8 @@ test('the rating sheet is titled with the bake, not "My bakes"; the row says whe
  await reopen(page,'2026-11-21T14:30:00Z');
  const sheet=page.getByRole('dialog').first();
  await expect(sheet).toBeVisible();
- await expect(sheet.locator('strong').first()).not.toHaveText('My bakes');
  // One name per bake since round 6 (A6): the Recipe's title, the style beneath it.
- await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
+ await expect(sheet.locator('[data-rating-facts]')).toContainText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
  await expect(sheet).toContainText('Neapolitan');
  // A week later, home offers it again (round 94: "Bake again · <name>"; the dated "baked …" line is gone).
  await reopen(page,'2026-11-25T12:00:00Z');

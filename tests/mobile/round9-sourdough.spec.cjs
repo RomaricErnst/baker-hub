@@ -62,7 +62,7 @@ for(const lang of ['en','fr']){
    await expect(jarRow).toHaveAttribute('aria-label',fr?/^19h00 · Sortir le levain[^·]* · (?:Pain au levain|Sourdough loaf) · les deux fournées$/:/^7:00pm · Take starter out[^·]* · (?:Pain au levain|Sourdough loaf) · both bakes$/);
    await expect(jarRow).not.toHaveAttribute('aria-label',/(?:Pain au levain|Sourdough loaf) (&|et) (?:Pain au levain|Sourdough loaf)/);
    // The other bake's mix (Friday, more than 12 h on) waits in My bakes.
-   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées · 1 autre prévue':'My bakes · 1 more scheduled');
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées':'My bakes') /* round 114: it starts by the end of tomorrow, so it has its row */;
    await shot(page,`r9-home-twins-${lang}`);
   });
 

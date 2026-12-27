@@ -194,7 +194,7 @@ test('crawlers: the sitemap lists every public page; a crawler is never redirect
 
 test('ways in: the Menu lists the guides, the app links them in context, and a guide\'s button opens its flow',()=>{
   const header=read('app/components/Header.tsx');
-  a.match(header,/SITE_GUIDES\.map\(g => <Link key=\{g\.slug\} style=\{menuButton\} href=\{guideHref\(locale, g\.slug\)\} onClick=\{\(\) => \{ markPageBack\(\); setMenuOpen\(false\); \}\}>/);
+  a.match(header,/SITE_GUIDES\.map\(g => <Link key=\{g\.slug\} href=\{guideHref\(locale, g\.slug\)\} onClick=\{\(\) => \{ markPageBack\(\); setMenuOpen\(false\); \}\}>/);
   const page=read(`${L}/page.tsx`);
   a.match(page,/data-why-how href=\{fr\?'\/fr\/how-it-works':'\/how-it-works'\}/);
   a.match(page,/data-neapolitan-guide href=\{fr\?'\/fr\/neapolitan-pizza':'\/neapolitan-pizza'\}/);

@@ -19,7 +19,7 @@ export const POINTERS_ALL_SEEN = 'all';
 export const POINTER_TEXT: Record<PointerId, { en: string; fr: string }> = {
   bar: { en: 'Tap to move around your bake', fr: 'Touchez pour naviguer dans votre fournée' },
   button: { en: 'This button follows your bake: it takes you to what’s due', fr: 'Ce bouton suit votre fournée : il vous mène à l’étape du moment' },
-  strip: { en: 'Where your dough is now — the tick is now', fr: 'Où en est votre pâte — le trait, c’est maintenant' },
+  strip: { en: 'Where your dough is now — the dot is now', fr: 'Où en est votre pâte — le point, c’est maintenant' },
 };
 /** What each pointer points at (its accessible name says it before the sentence). */
 export const POINTER_SUBJECT: Record<PointerId, { en: string; fr: string }> = {
@@ -56,13 +56,13 @@ export type PointerPlace = { left: number; width: number; top?: number; bottom?:
 
 /** Where the callout goes: below an anchor in the top half of the screen, above one in the bottom half; centred on the
  * point it aims at (`aimX`, else the anchor's centre), kept 8 px inside the screen; the arrow on that point. */
-export function placePointer(anchor: Rect, vw: number, vh: number, opts: { maxWidth?: number; gap?: number; aimX?: number } = {}): PointerPlace {
+export function placePointer(anchor: Rect, vw: number, vh: number, opts: { maxWidth?: number; gap?: number; aimX?: number; side?: 'below' | 'above' } = {}): PointerPlace {
   const margin = 8, gap = opts.gap ?? 10;
   const width = Math.max(0, Math.min(opts.maxWidth ?? 360, vw - 2 * margin));
   const aim = opts.aimX ?? anchor.left + anchor.width / 2;
   const left = Math.min(Math.max(margin, aim - width / 2), Math.max(margin, vw - margin - width));
   const arrowX = Math.min(Math.max(16, aim - left), Math.max(16, width - 16));
-  const below = anchor.top + anchor.height / 2 < vh / 2;
+  const below = opts.side ? opts.side === 'below' : anchor.top + anchor.height / 2 < vh / 2;
   return below
     ? { left, width, top: anchor.top + anchor.height + gap, side: 'below', arrowX }
     : { left, width, bottom: vh - anchor.top + gap, side: 'above', arrowX };

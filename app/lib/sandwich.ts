@@ -51,9 +51,11 @@ export function normalizeSandwichSnapshot(value: unknown, resetProgress = false)
   if (!resetProgress) {
     for (const [id,qty] of Object.entries(result.qtys)) result.completed[id] = Math.min(qty,count(record(source.completed)[id]));
     const shopping = aggregateSandwichShopping(result.qtys,result.ingredientOverrides,familyId);
-    for (const item of shopping) if (record(source.shopTicks)[item.key] === true) result.shopTicks[item.key] = true;
+    // Round 114 (10): a tick keeps the amount it was made at, so a line that did not grow keeps its tick (`shopTicked`).
+    const lines = new Set(shopping.map(item => item.ingredientId));
     for (const [key,checked] of Object.entries(record(source.shopTicks))) {
-      if (checked === true && /^dough:[a-zA-Z0-9_-]{1,100}:\d+(?:\.\d+)?$/.test(key) && key.length<150) result.shopTicks[key] = true;
+      const line = key.match(/^((?:dough:)?[a-zA-Z0-9_-]{1,100}):\d+(?:\.\d+)?$/)?.[1];
+      if (checked === true && line && key.length<150 && (line.startsWith('dough:') || lines.has(line))) result.shopTicks[key] = true;
     }
     for (const id of Object.keys(result.qtys)) {
       const recipe = getSandwichRecipe(id)!;
@@ -130,9 +132,18 @@ export function updateSandwichRecipe(snapshot: SandwichSnapshot, recipeId: strin
   return normalizeSandwichSnapshot(next);
 }
 
+/** Round 114 (10), as the pizza list since round 83: a line is ticked while it needs no more than when it was ticked. */
+export function shopTicked(ticks: Record<string,boolean>, line: string, grams: number): boolean {
+  return Object.keys(ticks).some(key => ticks[key] && key.startsWith(`${line}:`) && Number(key.slice(line.length + 1)) >= grams - 1e-9);
+}
+export function setShopTick(ticks: Record<string,boolean>, line: string, grams: number, on: boolean): Record<string,boolean> {
+  const next = Object.fromEntries(Object.entries(ticks).filter(([key]) => !(key.startsWith(`${line}:`) && Number.isFinite(Number(key.slice(line.length + 1))))));
+  return on ? {...next,[`${line}:${grams}`]:true} : next;
+}
+
 /** Round 113 (p4 F3): every line of a bread's shopping list ticked (the water is not bought). */
 export function breadListBought(snapshot: SandwichSnapshot, dough: readonly { id: string; grams: number }[]): boolean {
-  const keys = [...dough.filter(item => item.id !== 'water').map(item => `dough:${item.id}:${item.grams}`),
-    ...aggregateSandwichShopping(snapshot.qtys, snapshot.ingredientOverrides, snapshot.familyId).map(item => item.key)];
-  return keys.length > 0 && keys.every(key => !!snapshot.shopTicks[key]);
+  const lines: [string, number][] = [...dough.filter(item => item.id !== 'water').map((item): [string, number] => [`dough:${item.id}`, item.grams]),
+    ...aggregateSandwichShopping(snapshot.qtys, snapshot.ingredientOverrides, snapshot.familyId).map((item): [string, number] => [item.ingredientId, item.grams])];
+  return lines.length > 0 && lines.every(([line, grams]) => shopTicked(snapshot.shopTicks, line, grams));
 }

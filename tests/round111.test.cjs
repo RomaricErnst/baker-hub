@@ -38,8 +38,9 @@ test('"Plan updated" names a mix the baker timed by the time they gave, to the m
 });
 
 test('a step due now is in the bar on every section; the rest of the balls is a row of "All steps"',()=>{
- assert.match(nav,/const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep\?\.due;/);
- assert.match(nav,/const barDetail:ReactNode=stepLabel&&!dueElsewhere\?/);
+ // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
+ assert.match(page,/if\(\(guideClock\.kind==='now'\|\|guideClock\.at<=now\)&&!barWait\)return dueLine\(guideClock\.title\);/);
+ // (as above)
  // Round 113 (A4): the rest of the balls is a step of its own (page, tick, key time), so no extra row is spliced in.
  assert.match(guide,/\{ballsRest && <StepCard .*? title=\{ballsRest\.title\}/);assert.doesNotMatch(guide,/extra: BALLS_REST_ID/);
  assert.match(guide,/const isReading = row\.n === reading, isDue = row\.n === due && dueNow;/);

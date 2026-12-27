@@ -4,6 +4,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 
 // 6 Dec 2026 round 47 (CLAUDE.md, round 47): guidance after the recipe and on bake day. Display only. EN/FR, and
 // en-US for the no-scale walk (item 4). Run at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -46,7 +47,7 @@ async function reopenAt(page,at,fr){
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  // Batch B (WebKit CI): the guide's step is given a moment to show before this instant check decides the route.
  await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
@@ -59,6 +60,8 @@ async function openGuideStep(page,section,rowText){
  await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:rowText}).first().tap();
 }
 
+// Round 114: no typed ▾: the chevron is drawn.
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›").
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 47 (${lang})`,()=>{
@@ -82,7 +85,7 @@ for(const lang of ['en','fr']){
    const next=page.locator('.bh-direct-bar [data-step-next]');
    // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day, not the way on.
    // Round 70 (A): before the first step Preparation is a preview; the button pages through the steps.
-   await expect(next).toHaveText(L('Next step ›','Suivante ›'));
+   await expect(next).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/));
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(L('Preview · starts Fri 5:30pm','Aperçu · début ven. 17h30'));
    await page.keyboard.press('Escape');
@@ -93,12 +96,12 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): Start Dough's card open here, within the hour: the button still names it ("Go to: …", it scrolls to the
    // card); "Baking & serving" only once every Preparation step is behind or the oven's time has come.
    await expect(openStep(page)).toHaveCount(1);
-   await expect(next).toHaveText(L('Next step ›','Suivante ›')); // round 78
+   await expect(next).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/)); // round 78
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
-   await page.locator('[data-guide-phase=preparation]:visible [data-step-done]').first().tap();
+   await page.locator('[data-step-done]:visible').first().tap();
    // Back the next day (> 6 h): no old card is open; the button goes to the take-out, never back to a past step.
    // Round 59: the balls' time out of the fridge at 20 °C (2 h 15) puts the take-out at 5:15pm; round 60 (a): the button
    // names it within the hour.
@@ -134,7 +137,7 @@ for(const lang of ['en','fr']){
    await expect(note).toContainText(L('Start Dough Fri 8:30am (was 10:30am)','Pétrir la pâte ven. 8h30 (au lieu de 10h30)'));
    await expect(note.locator('[data-plan-change="fridge"]')).toContainText(L('fridge','frigo'));
    const more=note.locator('[data-plan-changes-more]');
-   await expect(more).toHaveText(L(/^and \d more ▾$/,/^et \d de plus ▾$/));
+   await expect(more).toHaveText(L(/^and \d more$/,/^et \d de plus$/));
    await more.tap();
    expect(await note.locator('[data-plan-change]').count()).toBeGreaterThan(3);
    await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique')); // round 68 (owner, item 08)
@@ -147,7 +150,7 @@ for(const lang of ['en','fr']){
    await expect(q).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte ?'));
    await expect(q.locator('[data-late-planned]')).toBeVisible();
    await expect(page.locator('.bh-start-status')).toHaveCount(0);
-   await expect(openStep(page).locator('[data-step-done]')).toHaveCount(0);
+   await expect(page.locator('[data-step-done]:visible')).toHaveCount(0);
    await noOverflow(page);
    expect(errors).toEqual([]);
   });
@@ -173,8 +176,8 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await page.getByRole('button',{name:'Generate my recipe',exact:true}).tap();await keep(page);
   await toSection(page,/^Shopping/);
   // Round 72 (6): Simple now plans in last time's Dutch oven, so the feeds' flour can read "¾ cup + 3 tbsp".
-  await expect(page.getByRole('checkbox',{name:/^Flour for the starter feeds [\d.]+ (g|oz) about [\d¼½¾⅛⅜⅝⅞ ]+cups?( \+ \d+ tbsp)?$/})).toHaveCount(1);
-  await expect(page.getByRole('checkbox',{name:/^Salt [\d.]+ (g|oz) [\d¼½¾⅛⅜⅝⅞ ]+tsp table salt$/})).toHaveCount(1);
+  {const row=page.locator('[data-shop-row]').filter({hasText:'Flour for the starter feeds'});await expect(row).toHaveCount(1);await expect(row).toContainText(/[\d.]+ (g|oz)/);await expect(row).toContainText(/about\s[\d¼½¾⅛⅜⅝⅞\s]+cups?/);} // round 114: a row: name, detail, amount
+  await expect(page.locator('[data-shop-row]').filter({hasText:/^Salt/})).toContainText(/[\d¼½¾⅛⅜⅝⅞\s]+tsp\stable\ssalt/);
   await toSection(page,/^Preparation/);
   const feed=page.locator('section[data-guide-phase="preparation"][data-guide-title="Feed the starter"]').first();
   await openGuideStep(page,feed,/Feed the starter/);
@@ -183,7 +186,7 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await openGuideStep(page,mix,/Mix flour and water/);
   // Round 115 (A2): the starter is the % the bulk is planned for (17.5 % at 24 °C, 3.2 oz here), small enough for spoons:
   // "About 6 tbsp + 1 tsp, stirred down".
-  await expect(mix).toContainText(/Starter\s*[\d.]+ oz\s*About [^,]+\s(?:cups?|tbsp|tsp), stirred down/);
+  await expect(mix).toContainText(/[\d.]+\s?oz\s*Starter\s*About [^,]+\s(?:cups?|tbsp|tsp), stirred down/) /* round 114: the amount stands over the name */;
   await expect(mix).toContainText('Measure the ingredients above.');
   await expect(mix).not.toContainText('Weigh');
   // A countdown beyond 48 h reads in days.

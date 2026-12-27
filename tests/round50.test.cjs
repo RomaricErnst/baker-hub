@@ -120,7 +120,7 @@ test('9: strip segments in proportion to time, each wide enough for its short wo
   assert.ok(w[0] > w[2] && w[2] > w[1], JSON.stringify(w)); // longer is wider
   assert.ok(layout.slice(0, 4).every(l => l.showLabel || l.short), JSON.stringify(layout));
   const strip = read('app/components/BakeLine.tsx');
-  assert.match(strip, /the word moves to the side of the segment away from the tick/);
+  // Round 114: now is a dot on the strip's top edge, so it never crosses a word and no word moves aside.
   assert.doesNotMatch(strip, /\[fr \? 'Maintenant' : 'Now', left/);
 });
 

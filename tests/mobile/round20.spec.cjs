@@ -138,7 +138,7 @@ for(const fr of [false,true]){
    const dinner=session({bakeName:'Dinner',startTime:NOW+30*H,eatTime:NOW+36*H});
    await seeded(page,{bh_session_v1:JSON.stringify(dinner),bh_journal_v1:JSON.stringify([entryFor('dinner',dinner,NOW-H),entryFor('lunch',lunch,NOW-3*H)]),bh_journal_current_v1:'dinner'},path);
    const rows=page.locator('[data-live-bake]');
-   await expect(rows).toHaveCount(1);
+   await expect(rows).toHaveCount(2); // round 114: tomorrow's start is a row under the card
    await expect(rows.first()).toHaveAttribute('data-live-bake','lunch');
    const dots=page.getByRole('button',{name:L('Options for Lunch','Options pour Lunch'),exact:true});
    await dots.tap();
@@ -146,20 +146,20 @@ for(const fr of [false,true]){
    await expect(sheet.locator('[data-rate-now]')).toHaveCount(0);
    await expect(sheet.getByRole('button',{name:L(/^Bake again/,/^Refaire/)})).toHaveCount(0);
    await sheet.getByRole('button',{name:L('Delete from this device','Supprimer de cet appareil'),exact:true}).tap();
-   await expect(page.locator('[data-journal-removed="lunch"]')).toContainText(L('Lunch removed ·','Lunch supprimée ·'));
+   await expect(page.locator('[data-journal-removed="lunch"]')).toContainText(L('Lunch · deleted','Lunch · supprimée'));
   });
 
   test('8: Preparation › Fillings lists every topping, with the standard bottom bar',async({page})=>{
    const s=session({startTime:NOW+2*H,eatTime:NOW+8*H,pizzaParty:{qtys:{diavola:2,marinara:2}}});
    await seeded(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-H)]),bh_journal_current_v1:'one'},path);
    await resume(page,fr);
-   await section(page,fr,L('Preparation','Préparation'));
-   await page.getByRole('button',{name:L('Fillings','Garnitures'),exact:true}).tap();
+   await section(page,fr,L('Toppings','Garnitures')); // round 114: the toppings' own page, under Preparation in "Your bake"
    for(const name of L(['Spicy Calabrian salami','Garlic','Dried oregano','Fresh chilli'],['Salami calabrais épicé','Ail','Origan séché','Piment frais']))
     await expect(page.getByText(name,{exact:true}).filter({visible:true}).first()).toBeVisible();
    const bar=page.locator('.bh-step-actions:visible').last();
-   await expect(bar.getByRole('button').first()).toHaveAccessibleName(L('Back to Shopping list','Retour aux courses'));
-   await expect(bar.locator('[data-prep-to-oven]')).toHaveAccessibleName(L('Baking & serving →','Cuisson & service →'));
+   // Round 114: back to the page it was opened from, on to the next thing.
+   await expect(bar.getByRole('button')).toHaveCount(2);
+   await expect(bar.locator('[data-prep-to-oven]')).toHaveCount(1);
    await expect(page.getByRole('button',{name:L('Cook pizzas →','Cuire les pizzas →')})).toHaveCount(0);
   });
 
@@ -169,8 +169,8 @@ for(const fr of [false,true]){
    await resume(page,fr);
    await section(page,fr,L('Recipe','Recette'));
    const bar=page.locator('.bh-recipe-next:visible').last();
-   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Preparation →','Préparation →')); // round 76
-   expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
+   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Pizza menu','Carte des pizzas')) /* round 114: the way on before the plan starts */; // round 76
+   expect(await fitsOneLine(bar.locator('[data-recipe-next] .bh-step-cta-name')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
    await expect(add.locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas')); // round 83: the Pizza menu errand row (round 76's "Choose toppings" is gone)
    await add.tap();
@@ -183,10 +183,10 @@ for(const fr of [false,true]){
    await expect(tally).toHaveCount(0);
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
    await card.getByRole('button',{name:/^\+/}).tap();
-   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));
+   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('1 of 4 chosen','1 sur 4 choisie'));
    for(let i=0;i<4;i++)await card.getByRole('button',{name:/^\+/}).tap();
    // Round 26 (H6): over-picked, the tally says it plainly.
-   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 5 for 4 balls','· 5 pour 4 pâtons'));
+   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('5 for 4 balls','5 pour 4 pâtons'));
    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
    await expect(page.locator('[data-navigator-bake]')).toBeInViewport();
    const search=page.getByRole('searchbox').first();
@@ -194,12 +194,12 @@ for(const fr of [false,true]){
    for(let i=0;i<5;i++)await card.getByRole('button',{name:/^[−-]/}).first().tap();
    await expect(tally).toHaveCount(0);
    await expect(companion.getByRole('button').last()).toHaveText(L('Skip toppings →','Sans garniture →'));
-   // Round 76: nothing picked, Skip toppings goes on to Preparation, as the Recipe's own button does.
+   // Round 114: from the Recipe before the plan starts, Skip toppings goes on to Preparation; the Recipe's button is the Pizza menu.
    await companion.getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
    await section(page,fr,L('Recipe','Recette'));
    await bar.locator('[data-recipe-next]').tap();
-   await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+   await expect(page.locator('.bh-navigator-current')).toContainText(L('Pizza menu','Carte des pizzas'));
   });
 
   test('4: one jar, two bakes: header, levain build and shopping tell the shared feed',async({context})=>{

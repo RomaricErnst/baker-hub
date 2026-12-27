@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {answerMixInGuide}=require('./answer-mix.cjs');
 
 // 1 Dec 2026 round 30, EN and FR (times read in Asia/Singapore).
@@ -18,14 +19,14 @@ const bar=page=>page.locator('.bh-step-actions:visible, [data-companion-action]:
 // its box (an ellipsis), or a bottom-bar button wraps to a second line.
 const cutLabels=page=>page.evaluate(()=>{
  const out=[];
- for(const el of document.querySelectorAll('.bh-navigator-band, .bh-step-actions button, [data-companion-action] button, .bh-back-action, .bh-cta-one-line')){
+ for(const el of document.querySelectorAll('.bh-bake-navigator-trigger, .bh-step-actions button, [data-companion-action] button, .bh-back-action, .bh-cta-one-line')){
   const r=el.getBoundingClientRect();if(!r.width||getComputedStyle(el).visibility==='hidden')continue;
   for(const e of [el,...el.querySelectorAll('*')]){
    if(e.closest('.bh-visually-hidden'))continue;const cs=getComputedStyle(e);if(cs.position==='absolute'&&cs.clip!=='auto')continue;
    if(e.clientWidth>0&&e.scrollWidth>e.clientWidth+1){out.push(`${(el.textContent||'').trim()} (${e.scrollWidth}/${e.clientWidth})`);break;}
   }
   // Round 47 (1): Preparation's "Next step: <step> · <time> ↓" may take two lines by design.
-  if(el.tagName==='BUTTON'&&!el.classList.contains('bh-navigator-band')&&!el.hasAttribute('data-prep-next')&&r.height>60)out.push('wraps: '+(el.textContent||'').trim());
+  if(el.tagName==='BUTTON'&&!el.classList.contains('bh-bake-navigator-trigger')&&!el.hasAttribute('data-prep-next')&&r.height>60)out.push('wraps: '+(el.textContent||'').trim());
  }
  return [...new Set(out)];
 });
@@ -45,9 +46,10 @@ async function generate(page,fr,bake,timeout=60000){
 }
 // Round 111 (owner, 24 Dec 2026): once the mix is late and unrecorded the bar stays on it until she answers; she answers
 // once ("as planned"), and the next arrival follows the clock as these moments expect.
-async function reopenAt(page,at){await page.clock.setSystemTime(new Date(at));await page.reload();await expect(page.locator('.bh-navigator-band:visible')).toBeVisible();await page.waitForTimeout(800);
- if(await answerMixInGuide(page,{reload:true}))await expect(page.locator('.bh-navigator-band:visible')).toBeVisible();}
+async function reopenAt(page,at){await page.clock.setSystemTime(new Date(at));await page.reload();await expect(page.locator('.bh-bake-navigator-trigger:visible')).toBeVisible();await page.waitForTimeout(800);
+ if(await answerMixInGuide(page,{reload:true}))await expect(page.locator('.bh-bake-navigator-trigger:visible')).toBeVisible();}
 
+// Round 114: the header's one button (page and bake) replaced the band under it; the next step and its time are on the bar's forward button, not in a green line.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 30 (${lang})`,()=>{
@@ -88,7 +90,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
    // Round 78 (one meaning per time): on Preparation the green line names what follows the step read; the bar names the
    // bake, not a second "Next" with another time.
-   await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toBeVisible();
+   await expect(page.locator('.bh-direct-bar [data-step-next] .bh-step-cta-line')).toBeVisible();
    await noCut(page,'preparation');
    for(const at of ['2026-12-08T06:30','2026-12-08T18:00','2026-12-09T18:00']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
    // Round 43: under way, the bar's Now line carries the time (it may wrap; the time is never cut).
@@ -113,14 +115,14 @@ for(const lang of ['en','fr']){
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
    await page.locator('[data-plan-cue-shop]:visible').tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
-   await expect(page.locator('[data-shopping-next]:visible')).toHaveAccessibleName(L('Preparation →','Préparation →'));
+   await expect(page.locator('[data-shopping-next]:visible')).toHaveAccessibleName(L('Preparation','Préparation'));
    await noCut(page,'shopping');
    await bar(page).getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
    // Round 78 (one meaning per time): on Preparation the step's green line says what comes next; the bar names the bake
    // instead of a second "Next" with another time (noCut below still checks every bar label).
    await expect(page.locator('[data-navigator-when]:visible')).toHaveCount(0);
-   await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toBeVisible();
+   await expect(page.locator('.bh-direct-bar [data-step-next] .bh-step-cta-line')).toBeVisible();
    // Round 60 (a): seven hours before Start Dough, Preparation's one button goes on to Baking & serving (the bar names
    // the step); within the hour it names it ("Go to: … ↓").
    // Round 65 (T1): the button names Start Dough ("Next: … ↓"), never Baking & serving before the oven.
@@ -130,7 +132,7 @@ for(const lang of ['en','fr']){
    await page.screenshot({path:test.info().outputPath(`r30-pizza-prep-${lang}.png`)});
    for(const at of ['2026-12-01T17:20','2026-12-02T06:00','2026-12-02T16:00']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
    // Round 78: the bar's forward reads the next step; the last step (or the menu) leads to Baking & serving.
-   for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await nextStep(page);
    await page.locator('[data-direct-oven]').tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Baking & serving','Cuisson & service'));
    await noCut(page,'baking & serving');

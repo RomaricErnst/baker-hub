@@ -10,6 +10,7 @@ const fs=require('node:fs'),path=require('node:path');
 // 1.6 two bakes on Home: each row names its bake on its own line, never cut.
 // 2.1 a late mix shows one time on its step.
 // EN/FR; the suite's widths (320 and 390).
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
 const fixture=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',n),'utf8'));
@@ -54,7 +55,7 @@ for(const lang of ['en','fr']){
   await home(page,lang);await resume(page);
   await expect(title(page)).toBeVisible({timeout:20000});
   // The mix is ticked (the plan's time); Fold 1 is then skipped.
-  const mixDone=page.locator('section[data-direct-step]:visible [data-step-done] input').first();
+  const mixDone=page.locator('[data-step-done]:visible input').first();
   await mixDone.check();
   await reopenAt(page,SGT('2026-12-17T21:50'),lang);
   const card=page.locator('[data-home-primary]');
@@ -119,12 +120,12 @@ for(const lang of ['en','fr']){
   // The step it starts: the poolish's own (it opened the mix, hours away, and the poolish read "Done").
   await expect(title(page)).toHaveText(L('Make Poolish','Préparer le poolish'),{timeout:20000});
   await expect(page.locator('section[data-direct-step]:visible [data-prep-started]')).toHaveText(L('Started','Commencé'));
-  await expect(page.locator('section[data-direct-step]:visible [data-step-done] input').first()).not.toBeChecked();
+  await expect(page.locator('[data-step-done]:visible input').first()).not.toBeChecked();
   await expect(page.locator('[data-plan-clash]').filter({visible:true})).toHaveCount(0);
   expect((await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'))).execution.started).toBe(true);
   // Its tick finishes it; the record keeps its time.
   const at=(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'))).execution.actualAt;
-  await page.locator('section[data-direct-step]:visible [data-step-done] input').first().check();
+  await page.locator('[data-step-done]:visible input').first().check();
   const done=(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'))).execution;
   expect(done.started).toBeUndefined();expect(done.actualAt).toBe(at);
   await noOverflow(page);
@@ -141,15 +142,15 @@ for(const lang of ['en','fr']){
   // the 40-minute mix of 8:00pm was within its planned end plus 15 minutes, on time: one "Yes", no "just now".)
   await install(page,store,SGT('2026-12-17T21:00'));
   await home(page,lang);
-  const row=page.locator('.bh-home-row[data-home-row="soon"]').first();
+  const row=page.locator('[data-home-row="soon"]').first();
   await expect(page.locator('[data-home-primary]')).toBeVisible({timeout:20000});
   if(await row.count()){
    const name=row.locator('[data-row-name]');
    await expect(name).toBeVisible();
-   // The whole name, on its own line under the step.
+   // Round 114: the name on its own line, then the facts, then the step.
    expect(await name.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
    const lead=await row.locator('[data-row-lead]').boundingBox(),nm=await name.boundingBox();
-   expect(nm.y).toBeGreaterThanOrEqual(lead.y+lead.height-2);
+   expect(lead.y).toBeGreaterThanOrEqual(nm.y+nm.height-2);
    expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await noOverflow(page);

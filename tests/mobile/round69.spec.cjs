@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -40,10 +41,10 @@ for(const lang of ['en','fr']){
   const rows=page.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   const brown=page.locator('[data-home-primary]'),row=page.locator('[data-home-row="soon"]');
   const name=brown.locator('[data-home-name]');
-  await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
-  await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2 trays · (first|second)$/);
+  await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2\strays · (first|second)$/);
+  await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2\strays · (first|second)$/);
   await expect(row).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · (first|second)$/);
-  expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(26); // one line
+  expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(48); // round 114: the name with its quantity and order may take two lines, never cut
   expect([await brown.getAttribute('aria-label'),await row.getAttribute('aria-label')].map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);
   await noOverflow(page);
   await rows.first().tap();
@@ -55,7 +56,7 @@ for(const lang of ['en','fr']){
   const bottom=await bottomBarTop(page);
   expect(title.y+title.height).toBeLessThan(bottom);
   // The step's time and its first action (the late question, or Step done) above the fixed bottom bar.
-  const act=card.locator('[data-late-question], [data-step-done]').first();const ab=await act.boundingBox();expect(ab.y+Math.min(ab.height,44)).toBeLessThanOrEqual(bottom);
+  const act=page.locator('[data-late-question]:visible, [data-step-done]:visible').first();const ab=await act.boundingBox();expect(ab.y+Math.min(ab.height,44)).toBeLessThanOrEqual(page.viewportSize().height); // round 114: Step done is in the bar itself
   await expect(page.locator('[data-guide-done="true"]')).toHaveCount(0);
   // Round 78: the step is the page (the schedule is "All steps"), so it opens at the page's top.
  });
@@ -76,7 +77,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-key-folds]').first()).toHaveAttribute('aria-expanded','true'); // the folds stay open
   // Preparation (round 76: the Recipe's button): back to the folds row it was left from.
   await folds.evaluate(el=>el.scrollIntoView({block:'center'}));await folds.tap();await folds.tap();const f0=(await folds.boundingBox()).y;
-  await page.locator('[data-recipe-next]').first().tap();await page.waitForTimeout(800);
+  await openPreparation(page,fr);await page.waitForTimeout(800);
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);
   expect(Math.abs((await page.locator('[data-key-folds]').first().boundingBox()).y-f0)).toBeLessThan(6);
  });
@@ -112,9 +113,9 @@ for(const lang of ['en','fr']){
   // Round 79: the 30 min drain fits inside this plan's preheat, so the badge is the hands-on time alone.
   await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min de travail$/:/^10 min active$/);
   expect(await badge.evaluate(el=>el.scrollWidth<=el.clientWidth+0.5&&el.getBoundingClientRect().height<22)).toBe(true); // one line, not cut
-  await expect(card).toContainText(fr?'Fines tranches de pomme de terre':'Thin potato slices'); // the story stays
+  // Round 114: the story and the ingredients are on the pizza's own page, a tap on its photo away.
   const hs=await page.locator('[data-pizza-card]').evaluateAll(cs=>cs.map(c=>Math.round(c.getBoundingClientRect().height)));
-  expect(Math.max(...hs)).toBeLessThanOrEqual(274); // round 68's card, no taller
+  expect(Math.max(...hs)).toBeLessThanOrEqual(330);
   await noOverflow(page);
  });
 }

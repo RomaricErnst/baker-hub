@@ -137,7 +137,7 @@ test('A: the preferment takes the strongest flour, topped up from the next; the 
       const html = renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale, messages: require(`../messages/${locale}.json`), timeZone: 'UTC' },
         React.createElement(Recipe, { result: r, numItems: 8, itemWeight: 260, styleName: 'Neapolitan', styleKey: 'neapolitan', mixerType: 'hand', kitchenTemp: 21, fermEquivHours: 60, mode: 'custom', prefermentType: 'biga', flourBlend: blend, explicitFlour: true }))).replace(/[  ]/g, ' ');
       const stage = html.slice(html.indexOf('data-stage="preferment"'), html.indexOf('data-stage="final"')).replace(/<[^>]+>/g, '|');
-      for (const [i, g] of byPart.entries()) if (g > 0) { assert.ok(stage.includes(r.flourParts[i].name), `${label} ${locale}`); assert.ok(stage.includes(`${g} g`), `${label} ${locale}: ${g} g`); }
+      for (const [i, g] of byPart.entries()) if (g > 0) { assert.ok(stage.includes(r.flourParts[i].name), `${label} ${locale}`); assert.ok(stage.replace(/\|+/g,'|').replace(/\|? ?g\b/g,' g').replace(/\s+/g,' ').includes(`${g} g`), `${label} ${locale}: ${g} g`); }
     }
   }
   // Hervé's 20 % biga is the Manitoba's whole 20 % share (it was all Pizzeria); a 30 % biga is topped up from the Pizzeria.

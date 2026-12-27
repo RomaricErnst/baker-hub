@@ -1,5 +1,6 @@
 'use client';
 
+import Chevron from './Chevron';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { SHEET_TITLE, SHEET_CLOSE } from '../lib/navButtons';
 
@@ -25,7 +26,7 @@ export function YeastTypeButton({ name, fr }: { name: string; fr: boolean }) {
   // down, so it never covers the row's own "?" (the weighing help) under it.
   return <button type="button" data-yeast-type-open aria-haspopup="dialog" aria-label={fr ? `${name}, changer de levure` : `${name}, change the yeast`} onClick={choice.open}
     style={{ display: 'inline', minHeight: 44, padding: '19px 0 4px', margin: '-19px 0 -4px', border: 0, background: 'transparent', font: 'inherit', fontWeight: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', lineHeight: 'inherit' }}>
-    <span style={{ textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: 3 }}>{name}</span>{'\u00a0'}<span aria-hidden="true" style={{ color: 'var(--terra)', fontSize: '0.85em' }}>▾</span>
+    {name}{'\u00a0'}<span style={{ color: 'var(--terra)' }}><Chevron/></span>
   </button>;
 }
 

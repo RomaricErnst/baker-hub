@@ -2,6 +2,7 @@
 import { ovenTopWord } from '../../utils/ovenWords';
 import { BAKED_COUNTS_FROM_MS } from '../../utils/pizzaPicks';
 import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion';
+import { toppingPhoto } from '../../utils/stepPhotos';
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
@@ -767,7 +768,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                     : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="hero" />
                 ) : (
                 <img
-                  src={getImageSrc(pizza.id)}
+                  src={toppingPhoto(styleKey ?? '', pizza.id) ?? getImageSrc(pizza.id)}
                   alt=""
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   onError={e => handleImageError(e, pizza.id)}
@@ -1086,7 +1087,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                   >
                     <span style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: '#6B7A5A' }}>
-                        {l === 'fr' ? '✓ Toutes les pizzas sélectionnées sont cuites' : '✓ All selected pizzas baked'}
+                        {l === 'fr' ? 'Toutes les pizzas sélectionnées sont cuites' : 'All selected pizzas baked'}
                       </span>
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '12px', fontStyle: 'italic', color: 'var(--smoke)' }}>
                         {l === 'fr' ? 'Belle fournée.' : 'A beautiful bake.'}

@@ -40,6 +40,7 @@ async function roomy(btn){
  expect(m.clip).toBe(false);expect(m.nat).toBeLessThanOrEqual(m.avail*0.9);
 }
 
+// Round 114: no typed ✓: a pressed chip is filled.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 79 (${lang})`,()=>{
@@ -50,7 +51,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-01T11:00'),lang,{version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}});
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-03T14:00');
    const chips=page.locator('[data-busy-chips]:visible');
-   await expect(chips.locator('[data-busy-chip="sleep"]')).toHaveText(L('✓ Asleep 11pm–7am','✓ Nuit 23h–7h'));
+   await expect(chips.locator('[data-busy-chip="sleep"]')).toHaveText(L('Asleep 11pm–7am','Nuit 23h–7h'));
    await expect(chips.getByRole('button',{name:L('Edit hours for Asleep','Modifier les heures de Nuit'),exact:true})).toHaveCount(1);
    await expect(page.getByText(/Sommeil/).filter({visible:true})).toHaveCount(0);
    await expect.poll(async()=>((await stored(page))?.blocks??[]).some(b=>/ night$/.test(b.label))).toBe(true);

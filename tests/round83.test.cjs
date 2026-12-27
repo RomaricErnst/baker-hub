@@ -85,7 +85,7 @@ test('1, 3: the rows sit before Key times; the toppings button and the link unde
   // Round 85 (owner E): 48 px rows (47 inside the hairline).
   a.match(css,/\.bh-errand-row \{[^}]*min-height:48px/);
   a.match(page,/<FitLine key=\{variants\.join\('\|'\)\} as="span" wrapLast data-errand-status=""/);
-  a.match(page,/<span aria-hidden="true" className="bh-errand-go">›<\/span>/);
+  a.match(page,/<span aria-hidden="true" className="bh-errand-go"><Arrow\/><\/span>/); // round 114: the arrow is drawn, not typed
   // 4: the footer is unchanged.
   a.match(page,/data-edit-choices aria-label=\{fr\?'Modifier mes choix':'Edit choices'\}/);
   a.match(page,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/);

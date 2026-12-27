@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // These contracts cover the replacement journey. Legacy mobile specs remain
@@ -113,12 +114,13 @@ for(const locale of ['fr','en'])test(`${locale}: compact recipe menu opens filli
  await expect(page.getByRole('heading',{name:locale==='fr'?'Que souhaitez-vous modifier\u00a0?':'What would you like to change?',exact:true})).toBeVisible();
  await noOverflow(page);
 });
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test('compact menu keeps bread-only recipes unsplit',async({page})=>{
  await seed(page,{style:'brioche'});await navigator(page).tap();
  const nav=page.getByRole('navigation',{name:'Votre fournée',exact:true});
  await expect(nav.locator('[data-destination-label]')).toHaveCount(5);
  await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(0);
- await nav.getByRole('button',{name:'Recette',exact:true}).tap();
+ await nav.getByRole('button',{name:/^Recette/}).tap();
  await expect(page.locator('.bh-navigator-name')).toHaveText('Recette');
 });
 
@@ -131,10 +133,10 @@ for(const locale of ['fr','en'])test(`${locale}: the recipe names the bake under
   await expect(context).toHaveCount(recipe?1:0);
   // After the recipe the bar says what comes next in the plan, else the bake on task screens (16 Nov 2026).
   const detail=page.locator('[data-navigator-bake]');
-  if(await detail.count())await expect(detail).toContainText(recipe?/Next|Ensuite/:/pizzas|Next|Ensuite/);else expect(recipe).toBe(true);
+  if(await detail.count())await expect(detail).toContainText(recipe?/Next|Ensuite|Début|Starts/:/pizzas|Next|Ensuite|Début|Starts|\d/);else expect(recipe).toBe(true);
   if(recipe){
    await expect(context).toContainText('Navigation audit');
-   const navBounds=await page.locator('.bh-bake-navigator').boundingBox();
+   const navBounds=await page.locator('.bh-header-stack').boundingBox();
    expect((await context.boundingBox()).y).toBeGreaterThanOrEqual(navBounds.y+navBounds.height);
   }
  }
@@ -199,9 +201,11 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
 
 /** Round 60 (a): Baking & serving is a list; its last row (the bake) opens in place. */
 /** Round 81: Baking & serving is a direct guide (one oven step per page): Next step › to its last page. */
+/** Round 114: a step due has only "Step done" in the bar; the others are reached from "Toutes les étapes". */
+const toNext=nextStep;
 async function openLastCookingRow(page){
  await expect(page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible')).toHaveCount(1);
- for(let i=0;i<6&&await page.locator('.bh-direct-bar [data-step-next]').count();i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+ await page.locator('[data-all-steps]:visible').first().tap();await page.locator('[data-sheet-row]').last().tap(); // round 114: from the list; a step due shows no "next"
  return page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
 }
 /** Round 46 (B): the Preparation step open in place on the list. */
@@ -330,7 +334,7 @@ test('generated country bread offers no fillings (round 56, owner: a loaf to sli
  await navigator(page).tap();
  const nav=page.getByRole('navigation',{name:'Votre fournée',exact:true});
  await expect(nav.getByText('Garnitures',{exact:true})).toHaveCount(0);
- await nav.getByRole('button',{name:'Recette',exact:true}).tap();
+ await nav.getByRole('button',{name:/^Recette/}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Recette');
  expect((await stored(page)).numItems).toBe(before.numItems);
  await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pain_campagne');
@@ -348,15 +352,17 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // Round 78: one step on the page; "Suivante ›" walks the steps in order (it never ticks).
  const nextStep=page.locator('.bh-direct-bar [data-step-next]');
  let ticked=-1;
+ // Round 114: a later step is ticked early only once nothing before it is still to do: the mix first (it is due).
+ await page.locator('[data-step-done]:visible input').first().click();
  for(let i=1;i<6&&ticked<0;i++){
-  await nextStep.tap();
+  await toNext(page);
   // Round 82: an action on a page of several has its own named control ("Façonnage fait"); the folds are pages.
-  const done=current.getByRole('checkbox',{name:/^(Étape faite|Façonnage fait)$/});
+  const done=page.locator('[data-step-done]:visible input, [data-fold-tick]:visible input').first();
   // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
   if(await done.count()){await done.click();const yes=current.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(done).toBeChecked();ticked=i;}
  }
  expect(ticked).toBeGreaterThan(0);
- await nextStep.tap();
+ await toNext(page);
  await expect(current).toHaveCount(1);
  const stepLabel=await current.getAttribute('data-guide-title');
  const progress=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))));
@@ -394,12 +400,14 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await expect(page.locator('.bh-navigator-current')).toContainText('Préparation');
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
  const choices=page.getByRole('region',{name:'À préparer',exact:true});
- await expect(choices.getByRole('button')).toHaveText(['Pâte','Garnitures']);
- await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
- await choices.getByRole('button',{name:'Garnitures',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
- await choices.getByRole('button',{name:'Pâte',exact:true}).tap();
- await expect(current).toHaveAttribute('data-guide-title',stepLabel);
+ const toPrepToppings=async()=>{await navigator(page).tap();await page.getByRole('navigation',{name:'Votre fournée',exact:true}).getByRole('button',{name:bread?/^Préparer les garnitures/:/^Garnitures/}).tap();await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');};
+// Round 114: Preparation has no "Pâte / Garnitures" tabs; the toppings are a page of their own, under Preparation in
+ // "Votre fournée", and the dough's page is where it was.
+ await expect(choices).toHaveCount(0);
+ await toPrepToppings();
+ await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(0);
+ await navigate(page,'Préparation');
+ await expect(current).toHaveAttribute('data-guide-title','Pointage')/* Round 114: the mix is ticked above, so the step due is the rise; never one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await expect.poll(async()=>bread?(await stored(page))?.sandwichParty?.qtys?.['baguette-jambon-beurre']:Object.values((await stored(page))?.pizzaParty?.qtys||{}).reduce((sum,n)=>sum+n,0)).toBe(2);
  const after=await stored(page);
@@ -412,42 +420,41 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  // A late preparation detour must return to the active cooking queue or assembly view.
  await page.getByRole('button',{name:/^(?:Préparer les garnitures|Revoir la préparation des garnitures)$/}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
  await expect.poll(async()=>(await stored(page))?.navigation?.prepReturnToService).toBe('fillings');
  if(!bread){
   // The standard bar (round 20): back to the shopping list.
   await page.getByRole('button',{name:'Retour aux courses',exact:true}).filter({visible:true}).last().tap();
-  await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
-  await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
- }
- await page.getByRole('button',{name:bread?'Revenir à l’assemblage →':'Retour à Cuisson & service →',exact:true}).tap();
+  await navigate(page,'Cuisson & service'); // round 114: from "Votre fournée"; it opens on the pizzas it was left on
+ }else await page.getByRole('button',{name:'Revenir à l’assemblage →',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  await navigate(page,'Préparation');
- await choices.getByRole('button',{name:'Pâte',exact:true}).tap();
- await expect(current).toHaveAttribute('data-guide-title',stepLabel);
+ await expect(current).toHaveAttribute('data-guide-title','Pointage')/* the section opens on the step due (the mix is ticked), never on one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
  // The recommended forward path must include dough and baking, not jump
  // directly from shopping through toppings to serving.
  await navigate(page,'Liste de courses');
- await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.locator('[data-shopping-next]:visible').tap(); // round 114: it names the step it opens
+ await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
  // Round 78: "Suivante ›" walks every step to the last, whose way on is "Cuisson & service →"; the fillings' own
  // preparation is the Garnitures tab of Preparation (the last step no longer leads to it).
- for(let i=0;i<20&&!(await page.locator('[data-direct-oven]:visible').count());i++)await nextStep.tap();
- await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName('Cuisson & service →');
- await choices.getByRole('button',{name:'Garnitures',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
- // Pizza: the standard bar's forward action (round 20), back to Cuisson & service.
- await page.getByRole('button',{name:bread?'Cuisson & service →':/^(Retour à )?Cuisson & service →$/,exact:!bread||undefined}).filter({visible:true}).last().tap();
+ for(let i=0;i<20&&!(await page.locator('[data-direct-oven]:visible').count());i++)await toNext(page);
+ await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName(/^Étape suivante\u00a0: Préchauffer/);
+ await toPrepToppings();
+ await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
+ await navigate(page,'Cuisson & service');
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
+ // Round 114: from "Votre fournée" the section opens on the view it was left on (the pizzas, the assembly), as before; its
+ // own "Guide de cuisson" leads to the oven's steps.
+ await page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true}).first().tap();
  if(bread)await expect(choices.getByRole('button',{name:'Guide de cuisson',exact:true})).toHaveAttribute('aria-pressed','true');else await expect(choices).toHaveCount(0);
  // Round 81: Baking & serving is a direct guide; its last page's way on is the bake order on the bar (pizza), the
  // fillings' own button on the step (bread).
  await openLastCookingRow(page);
- if(bread)await page.getByRole('button',{name:'Assembler mes sandwichs →',exact:true}).tap();else await page.locator('.bh-direct-bar [data-cook-pizzas]').tap();
+ if(bread)await page.getByRole('button',{name:'Assembler mes sandwichs →',exact:true}).tap();else await page.locator('[data-cook-pizzas]:visible').tap();
  if(bread)await expect(choices.getByRole('button',{name:'Assembler et servir',exact:true})).toHaveAttribute('aria-pressed','true');else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
@@ -506,8 +513,8 @@ test('landing photos stay above text and bread meal examples are readable',async
  for(const card of await page.locator('.bh-opening-choice').all()){
   await expect(card).toBeVisible();
   expect(await card.evaluate(el=>{
-   const media=el.querySelector('.bh-opening-foods').getBoundingClientRect();
-   const copy=el.querySelector(':scope > span').getBoundingClientRect();
+   const media=el.querySelector('.bh-opening-photo').getBoundingClientRect(); // round 114: one picture each
+   const copy=el.querySelector('.bh-opening-name').getBoundingClientRect();
    return copy.top>=media.bottom-1&&[...el.querySelectorAll('img')].every(img=>{const r=img.getBoundingClientRect();return r.top>=media.top-1&&r.bottom<=media.bottom+1&&r.right<=media.right+1;});
   })).toBe(true);
  }
@@ -598,8 +605,8 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
  await expect.poll(()=>page.evaluate(()=>{
   if(window.scrollY===0)return true;
   const header=document.querySelector('.bh-header-stack').getBoundingClientRect();
-  const bar=document.querySelector('.bh-bake-navigator').getBoundingClientRect();
-  return Math.abs(header.top)<2 && Math.abs(bar.top-header.bottom)<2;
+  const bar=document.querySelector('.bh-bake-navigator-trigger').getBoundingClientRect();
+  return Math.abs(header.top)<2 && bar.top>=header.top && bar.bottom<=header.bottom+1;
  })).toBe(true);
  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await fixedAction();
  const lastField=climate.locator('input:visible,select:visible').last();
@@ -690,13 +697,13 @@ test('page landing survives delayed Safari viewport changes and history restore 
  await page.setViewportSize({...originalSize,height:originalSize.height+70});
  await page.locator('.bh-batch-actions').locator('[data-bh-forward]:visible').tap();
  await (async()=>{const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();})();
- await expect(page.locator('.bh-header-stack .bh-bake-navigator')).toHaveCount(0);
- await expect(page.locator('.bh-bake-navigator')).toHaveCSS('position','sticky');
+ await expect(page.locator('.bh-header-stack .bh-bake-navigator')).toHaveCount(1);
+ await expect(page.locator('.bh-header-stack .bh-bake-navigator-trigger')).toHaveCount(1); // round 114: one bar, in the header
  await expect(page.locator('.bh-header-stack')).toHaveCSS('position','sticky');
  // Keep enough document height to reproduce a retained scroll offset even
  // when this particular two-card page otherwise fits the test viewport.
  await page.addStyleTag({content:'[data-navigation-page]{min-height:calc(100dvh + 300px)!important}'});
- const heading=page.locator('#step-7 h1.bh-page-title').first();
+ const heading=page.locator('#step-7 .bh-page-title').first() /* round 114: the question is the page's title */;
  const clearHeading=async(atTop=true)=>{
   if(atTop)await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
   await expect.poll(()=>heading.evaluate(el=>{
@@ -724,8 +731,8 @@ test('page landing survives delayed Safari viewport changes and history restore 
  // A deliberate scroll keeps both navigation controls in reach.
  await expect.poll(()=>page.evaluate(()=>{
   const header=document.querySelector('.bh-header-stack').getBoundingClientRect();
-  const bar=document.querySelector('.bh-bake-navigator').getBoundingClientRect();
-  return Math.abs(header.top)<2 && Math.abs(bar.top-header.bottom)<2;
+  const bar=document.querySelector('.bh-bake-navigator-trigger').getBoundingClientRect();
+  return Math.abs(header.top)<2 && bar.top>=header.top && bar.bottom<=header.bottom+1;
  })).toBe(true);
  await page.setViewportSize(size);await page.waitForTimeout(100);
  expect(await page.evaluate(()=>scrollY)).toBe(readingY);
@@ -785,15 +792,15 @@ for(const bread of [false,true])test(`late ${bread?'bread':'pizza'} surplus keep
 
 for(const mode of ['simple','custom']){
  for(const bread of [true,false])test(`${mode}: ${bread?'bread':'plain pizza'} finishes with save and share`,async({page})=>{
-  await seed(page,{mode,bread,activeTab:'service',beforeStartMin:-1}); // round 70 (A): live, so the last step can be ticked
+  await seed(page,{mode,bread,activeTab:'service',beforeStartMin:-1440}); // round 114: at the bake's time (a step far ahead has no "Étape faite")
   // Round 81: Baking & serving is a direct guide; its last page (Next step › to the end).
   const cooling=await openLastCookingRow(page);
-  await cooling.getByRole('checkbox',{name:'Étape faite',exact:true}).check();
+  await page.locator('[data-step-done]:visible input').check();
   const end=page.getByRole('region',{name:'Fin de la fournée',exact:true});
   await expect(end).toBeVisible();
   await expect(end.getByRole('button',{name:'Enregistrer',exact:true})).toBeVisible();
   await expect(end.getByRole('button',{name:'Partager',exact:true})).toBeVisible();
-  await cooling.getByRole('checkbox',{name:'Étape faite',exact:true}).uncheck();
+  await page.locator('[data-step-done]:visible input').uncheck();
   await expect(end).toHaveCount(0);
  });
  for(const recipe of [{style:'baguette',id:'baguette-jambon-beurre'},{style:'laffa',id:'laffa-shawarma-poulet'}])test(`${mode}: ${recipe.style} assembly finishes with save and share`,async({page})=>{
@@ -815,14 +822,14 @@ for(const mode of ['simple','custom']){
 
 test('anonymous save can reopen account sign-in after local save',async({page})=>{
  await seed(page,{bread:false,activeTab:'recipe'});
- const save=page.locator('.bh-header-save');
- await save.tap();
+ // Round 114: keeping the bake in the account is Menu's first row (and the Recipe's foot), no longer a header button.
+ const save=async()=>{await page.locator('.bh-header-menu').tap();await page.locator('#bakerhub-menu [data-keep-account]').getByRole('button',{name:'Garder dans mon compte',exact:true}).tap();};
+ await save();
  const menu=page.getByRole('dialog',{name:'Menu',exact:true});
  await expect(menu).toContainText('Connectez-vous pour enregistrer cette recette dans votre compte');
  await page.keyboard.press('Escape');
  await expect(menu).toHaveCount(0);
- await expect(save).toHaveAttribute('aria-disabled','false');
- await save.tap();
+ await save();
  await expect(menu).toContainText('Connectez-vous pour enregistrer cette recette dans votre compte');
 });
 
@@ -864,21 +871,22 @@ test.describe('guided piadina with cooking time set in planning',()=>{
    if(await page.locator('[data-direct-oven]:visible, section[data-guide-phase="cooking"]:visible:has([id^="bake-step-"])').count())break;
    const step=openPrepStep(page);
    await expect(step).toHaveCount(1);
-   const tick=step.getByRole('checkbox',{name:'Étape faite',exact:true});
+   const tick=page.locator('[data-step-done]:visible input').first();
    // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
    if(await tick.count()){await tick.click();const yes=step.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(tick).toBeChecked();}
-   if(i<2)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   if(i<2)await toNext(page);
   }
+  // Round 114: a step far ahead has no "Étape faite": the oven's steps are ticked at their time.
+  await page.clock.setFixedTime(new Date('2030-05-10T18:00:00Z'));
   await navigate(page,'Cuisson & service');
   // Round 81: Cuisson & service is a direct guide like Preparation; each page is ticked, Suivante › to the next.
   const cooking=page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
   for(let i=0;i<6;i++){
    // Round 82: the griddle heats 5 min before cooking (the same quarter hour): one page, each action with its own control.
-   const parts=page.locator('section[data-guide-phase="cooking"]:visible');
-   if(await cooking.getByRole('checkbox',{name:'Étape faite',exact:true}).count())await cooking.getByRole('checkbox',{name:'Étape faite',exact:true}).check();
-   else for(const box of await parts.locator('[data-action-done] input').all())await box.check();
+   // Round 114: once done, a step's control moves above the bar: the next one still to do is looked for again.
+   for(let k=0;k<4;k++){const box=page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first();if(!await box.count())break;await box.click();await page.waitForTimeout(250);}
    if(!(await page.locator('.bh-direct-bar [data-step-next]').count()))break;
-   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await nextStep(page);
   }
   const end=page.getByRole('region',{name:'Fin de la fournée',exact:true});
   await expect(end.getByRole('button',{name:'Enregistrer',exact:true})).toBeVisible();

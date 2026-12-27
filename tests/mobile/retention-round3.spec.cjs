@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 18 Nov 2026 retention round 3 (flow). Owner: "need to make sure the bake can proceed if baker don't care to tick
@@ -10,6 +11,9 @@ const SHOTS='/tmp/claude-0/-home-claude/95a4be40-6056-5c1e-aeaf-75fb16280be2/scr
 const shot=async(page,name)=>{if(process.env.R3_SHOTS)await page.screenshot({path:SHOTS+(process.env.R3_SHOTS)+'-'+name+'.png'});};
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
 const bar=page=>page.locator('.bh-bake-navigator').first();
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({actionTimeout:20000});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -34,7 +38,7 @@ async function reopen(page,at,path='/'){
 async function resumeFromHome(page){
  // One bake under way: its card and nothing else (owner's rule B; round 94: the card replaced the single Resume card).
  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
- await expect(page.locator('[data-home-row]')).toHaveCount(0);
+ await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
  await page.locator(HOME_RESUME).tap();
 }
 async function sectionsReachable(page,fr=false){
@@ -74,7 +78,7 @@ test.describe('Maya, zero ticks',()=>{
   const moments=[
    // [UTC instant, section the bake opens on, bar text]
    ['2026-11-20T10:10:00Z','Preparation','Now: Start Dough'],
-   ['2026-11-20T10:50:00Z','Preparation','Rising · '], // round 46 (D3): a wait is never "now"; where the dough is
+   ['2026-11-20T10:50:00Z','Preparation','Now: at room temperature'], // round 46 (D3): a wait is never "now"; where the dough is
    // Round 8 (hot kitchen, one fridge spell): shaped at 7:15pm after the warm rise, into the fridge at 7:34pm.
    ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape into balls'],
    ['2026-11-20T11:40:00Z','Preparation','Now: Shaped dough into the fridge'],
@@ -90,13 +94,13 @@ test.describe('Maya, zero ticks',()=>{
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   // Round 78 (one meaning per time): on Preparation the green line names what follows the step read, so the bar names
   // the bake rather than a second "Next" with another time.
-  await expect(bar(page)).not.toContainText('Next:');
+  await expect(bar(page)).toContainText('Starts Fri 6:00pm'); // round 114: one line under the section, when the plan starts
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
   // Round 70 (A): before its first step Preparation is a preview: the button pages through the steps.
   // Round 78: the direct guide: the bar's "Next step ›" reads the steps; the start is the "All steps" sheet's line.
-  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText('Next step ›');
+  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(/^Next step: \S/);
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview');
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
@@ -126,8 +130,9 @@ test.describe('Maya, zero ticks',()=>{
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   // Round 113 (A4): Preparation reopens on the page last read (the first take-out); the rest of the balls is the step after
   // it, the last of Preparation.
-  await page.getByRole('button',{name:/^Next step: Take the rest of the balls out/}).filter({visible:true}).tap();
-  await expect(page.getByRole('button',{name:'Baking & serving →',exact:true})).toBeVisible();
+  // Round 114: the first take-out, unticked, still has "Step done" in the bar: the next page is in "All steps".
+  await nextStep(page);
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Take the rest of the balls out');
   expect((await stored(page)).mixExecution).toBeUndefined();
   // Round 110 (2.2): her one answer about the mix ("as planned") is the only record; the clock recorded nothing.
   {const ex=(await stored(page)).execution;expect(ex?.method).toBe('none');expect(ex?.stated).toBeFalsy();}
@@ -165,9 +170,9 @@ test.describe('Maya, zero ticks',()=>{
   await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
   await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
-  for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await page.locator('.bh-direct-bar [data-step-next]:visible').tap();await page.waitForTimeout(250);}
+  for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await nextStep(page);await page.waitForTimeout(250);}
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
-  await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the
   // shaping ("says I folded when I didn't"); nothing is recorded for them.
   await expect(fridge).toHaveAttribute('data-guide-done','true');
@@ -199,7 +204,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   let mixAnswered=false;
   for(const [at,section,text] of [
    ['2026-11-21T07:10:00Z','Preparation','Now: Start Dough'],
-   ['2026-11-21T08:00:00Z','Preparation','Rising · '], // round 46 (D3)
+   ['2026-11-21T08:00:00Z','Preparation','Now: at room temperature'], // round 46 (D3)
    // Round 7 (D4, 20 Nov 2026): a baguette's apprêt is at most 1 h 45 to the bake at 22 °C (was 2 h 45), so the
    // first rise runs longer and the shaping moves 9:15 → 10:15.
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
@@ -207,7 +212,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
    // Round 112 (C4): the mix answered at 8:00, late, is an answer, not a tick: the shaping holds nothing and the bar reads
    // as for a baker who never ticks (round 110 had it hold "Now: Divide and shape" here).
-   ['2026-11-21T10:50:00Z','Baking & serving','Rising · '],
+   ['2026-11-21T10:50:00Z','Baking & serving','Now: at room temperature'],
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
@@ -225,20 +230,20 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   await install(page,storageFor('loaf-1',loaf()),'2026-11-21T07:10:00Z');
   await reopen(page,'2026-11-21T07:10:00Z');
   await resumeFromHome(page);
-  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Step done',exact:true}).click();
   await expect.poll(async()=>(await stored(page)).execution?.actualAt??null).not.toBeNull();
   // 10:50: the shaping (10:15 since round 7's baguette apprêt bound) is unticked and the final rise (a wait) is
   // the clock's step: Now stays on the shaping.
   await reopen(page,'2026-11-21T10:50:00Z');
   await resumeFromHome(page);
   await expect(bar(page)).toContainText('Now: Divide and shape');
-  const held=page.locator('[data-held-step]:visible');
-  await expect(held).toHaveText('Done? · Step done');
+  const held=page.locator('[data-step-done]:visible input'); // round 114: its one "Step done" is in the bar
+  await expect(held).toHaveCount(1);
   await shot(page,'loaf-held');
   // Nothing waits for it: Baking & serving is one tap away.
   await sectionsReachable(page);
-  await held.getByRole('button',{name:'Step done',exact:true}).tap();
-  await expect(bar(page)).toContainText('Rising · '); // round 46 (D3): the shaped dough rises, the bar names the next step
+  await held.tap();
+  await expect(bar(page)).toContainText('Now: at room temperature'); // round 46 (D3): the shaped dough rises, the bar names the next step
   // 11:20, after the preheat time: the grace is over without any answer; the clock's step is Now.
   await reopen(page,'2026-11-21T11:20:00Z');
   await resumeFromHome(page);
@@ -285,7 +290,7 @@ test.describe('two bakes on one device',()=>{
   // Home with this one bake: its card, no rows (round 94: the card replaced the single Resume card).
   await reopen(page,'2026-11-19T09:00:00Z','/fr');
   await expect(page.locator(HOME_RESUME)).toBeVisible();
-  await expect(page.locator('[data-home-row]')).toHaveCount(0);
+  await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
   await shot(page,'one-bake-home');
  });
 });

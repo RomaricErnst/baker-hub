@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 4 Dec 2026 round 42 (CLAUDE.md, round 42): step footer chips, the clash sheet's count, busy-time chips, Your plan's
@@ -33,8 +34,9 @@ async function generate(page,fr,at){
 }
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 /** No chip or chip label wraps: one line box each. */
-async function oneLine(loc){for(const el of await loc.all())expect(await el.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const lines=new Set([...r.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top)));return lines.size;})).toBeLessThanOrEqual(1);}
+async function oneLine(loc){for(const el of await loc.all())expect(await el.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const lines=new Set([...r.getClientRects()].filter(x=>x.width>1&&x.height>14/* round 114: not the chip's 12 px drawn arrow */).map(x=>Math.round(x.top)));return lines.size;})).toBeLessThanOrEqual(1);}
 
+// Round 114: no typed ✓ or ▾: a pressed chip is filled, a chevron is drawn.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 42 (${lang})`,()=>{
@@ -44,7 +46,7 @@ for(const lang of ['en','fr']){
    test.setTimeout(180000);
    await start(page,SGT('2026-12-04T17:00'),lang);
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:30');
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 78: the fold times are on the rise's row of "All steps" (the overview); a row opens its step.
    // Round 82: the rise is no page; each fold is a row and a page of its own, the first with the rise's instructions.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
@@ -59,7 +61,7 @@ for(const lang of ['en','fr']){
    await expect(footer.getByRole('button',{name:L('Why these steps','Pourquoi ces étapes'),exact:true})).toHaveCount(0);
    const tips=footer.getByRole('button',{name:L(/tips$/,/^Astuces/)});
    const ask=footer.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true});
-   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask','Demander'));
+   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask about this step','Poser une question')); // round 114: shorter in French; its accessible name keeps the step
    for(const c of [tips,ask]){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await expect(c).toHaveAttribute('aria-pressed','false');}
    await oneLine(footer.locator('button'));
    // While the step is open its header does not repeat the folds.
@@ -79,7 +81,7 @@ for(const lang of ['en','fr']){
    const chips=page.locator('[data-busy-chips]:visible');
    await expect(page.locator('[data-busy-question]:visible')).toHaveText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
    const sleep=chips.locator('[data-busy-chip="sleep"]'),week=chips.locator('[data-busy-chip="weekday"]'),add=chips.locator('[data-busy-add]');
-   await expect(sleep).toHaveText(L('✓ Asleep 11pm–7am','✓ Nuit 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
+   await expect(sleep).toHaveText(L('Asleep 11pm–7am','Nuit 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
    await expect(week).toHaveText(L('Weekday daytimes 9am–6pm','Journées en semaine 9h–18h'));await expect(week).toHaveAttribute('aria-pressed','false');
    await expect(add).toHaveText(L('+ Add','+ Ajouter'));
    await expect(chips.getByRole('button',{name:L('Edit hours for Asleep','Modifier les heures de Nuit'),exact:true})).toHaveCount(1);
@@ -146,11 +148,11 @@ for(const lang of ['en','fr']){
    const before=await stored(page);
    // Cups on: Use now leads with the weight.
    await page.locator('[data-view-chip="cups"]:visible').tap();
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 78: Preparation opens on its first step, Start Dough (a preview from the Recipe).
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
-   const flourRow=page.locator('[data-batch-amounts] > div').filter({hasText:L('Flour','Farine')}).first();
-   await expect(flourRow.locator('strong')).toHaveText(/^\d[\d,.]*\s?g$/);
+   const flourRow=page.locator('[data-batch-amounts] [data-amount]').filter({hasText:L('Flour','Farine')}).first();
+   await expect(flourRow).toContainText(/\d[\d,.]*\s?g/);
    await expect(flourRow.locator('[data-use-now-vol]')).toContainText(L('cup','tasse'));
   });
 
@@ -249,7 +251,7 @@ for(const lang of ['en','fr']){
    await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    const names=page.locator('[data-names-control]:visible');
    // Round 95: the control names what it sets ("Ingredient names: …" / « Noms des ingrédients : … »).
-   await expect(names).toHaveText(L(/^Where you shop: .+ ▾$/,/^Pays des courses\u202f: .+ ▾$/));
+   await expect(names).toHaveText(L(/^Where you shop: .+$/,/^Pays des courses\u202f: .+$/));
    expect((await names.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await names.tap();await expect(page.locator('[data-names-options] button').first()).toBeVisible();
    await noOverflow(page);

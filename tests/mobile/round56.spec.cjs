@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const fs=require('fs');
 const path=require('path');
 
@@ -104,7 +105,7 @@ for(const lang of ['en','fr']){
    // it ("Before shaping: …" / « Avant de façonner : … »), which the guide reaches by Next.
    // Without folds the rise's whole card (its "Ready when") is shown on that page as one of its parts.
    const ready=page.locator('section[data-guide-step]:visible').getByText(L(/Ready when|Before (shaping|the fridge): /,/Prête? quand|Avant (de façonner|le frigo)\u00a0: /)).filter({visible:true}).first();
-   for(let i=0;i<4&&!(await ready.count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   for(let i=0;i<4&&!(await ready.count());i++)await nextStep(page);
    await expect(ready).toBeVisible();
    // Round 78: Preparation is a direct guide (no closed rows): the rise is the page and its card says it.
   });

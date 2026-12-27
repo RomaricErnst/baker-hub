@@ -5,7 +5,9 @@ const resolve=Module._resolveFilename;
 Module._resolveFilename=function(request,...args){return resolve.call(this,request.startsWith('@/')?path.join(__dirname,'..',request.slice(2)):request,...args)};
 require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:filename}).outputText,filename);
 const {utils}=require('./load-production.cjs');
-const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+const React=require('react'),{renderToStaticMarkup:rawMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+// Round 114: amounts and times are bold inside a line; read the words.
+const renderToStaticMarkup=element=>rawMarkup(element).replace(/<\/?strong[^>]*>/g,'');
 const Guide=require('../app/components/BakeGuide.tsx').default;
 const {leanBreadBake,leanBreadMinutes,ovenTempText,ovenTempF,LEAN_BREAD_STYLES}=require('../app/utils/leanBreadBake.ts');
 const OVENS=['standard_bread','home_oven_stone_bread','steam_oven','dutch_oven','wood_fired'];
@@ -79,7 +81,7 @@ test('fougasse guide: 230 °C, 15–20 min, no scoring, olive oil out of the ove
  assert.match(en,/Heat the oven to 230°C static \/ 210°C fan/);
  assert.match(en,/15–20 min/);
  assert.match(en,/Brush with olive oil as soon as it comes out of the oven/);
- assert.match(en,/no scoring/);
+ assert.match(en,/No scoring/);
  assert.doesNotMatch(en,/Score the dough|Scoring too shallow|Scoring technique|20–40 min|max with fan|tin or pot|Forgetting steam/);
  const fr=render('fougasse','fr',{weight:400,numItems:2});
  assert.match(fr,/Badigeonnez d’huile d’olive dès la sortie du four/);

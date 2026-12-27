@@ -1,5 +1,6 @@
 'use client';
 
+import { Tick } from './Chevron';
 import { useId } from 'react';
 import { assessTimingWindow } from '../utils/fermentationAssessment';
 import { peakAround } from '../utils/peakTime';
@@ -120,7 +121,7 @@ export default function FermentationReadiness({
           background: clearWindow ? '#e6eadf' : outside ? '#f2e4d7' : '#e9e6df',
           color: clearWindow ? '#3b4d32' : outside ? '#794522' : '#504a43',
         }}>
-          <span aria-hidden="true">{clearWindow ? '✓' : outside || blocked || overdue ? '!' : '—'}</span>{label}
+          <span aria-hidden="true">{clearWindow ? <Tick/> : outside || blocked || overdue ? '!' : '—'}</span>{label}
         </span>
         {!inWindow && <p style={{fontSize: 14, lineHeight: 1.4, margin: '8px 0'}}>{explanation}</p>}
       </div>

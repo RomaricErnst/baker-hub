@@ -31,7 +31,7 @@ for(const locale of ['fr','en']){
  test(`${locale}: partial toppings are disclosed before cooking and throughout preparation`,async({page})=>{
   await seed(page,locale,true);
   const visible=()=>page.locator('[data-testid="selection-coverage"]:visible');
-  const coverage=locale==='fr'?'Garnitures pour vos 2 pizzas choisies':'Toppings for your 2 chosen pizzas';
+  const coverage=locale==='fr'?'2 pizzas sur 24':'2 of 24 pizzas';
   // Round 95: the bake opens on the cooking cards, whose partial-menu line says it ("2 pizzas chosen of 24 · Choose the
   // other 22"); Shopping and Preparation keep the coverage line.
   const partial=page.locator('[data-cards-partial]:visible');
@@ -40,7 +40,7 @@ for(const locale of ['fr','en']){
   await expect(page.getByText(locale==='fr'?'Tout est prêt. Bon appétit !':'Everything is ready. Enjoy!',{exact:true})).toHaveCount(0);
   await navigate(page,locale==='fr'?'Liste de courses':'Shopping list',locale);
   await expect(visible()).toContainText(coverage);
-  await navigate(page,locale==='fr'?'Préparation':'Preparation',locale);
+  await navigate(page,locale==='fr'?'Garnitures':'Toppings',locale); // round 114: the toppings' own page, under Preparation in "Your bake"
   await expect(visible()).toContainText(coverage);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  });
@@ -85,7 +85,7 @@ for(const bread of [false,true])test(`Fresh ${bread?'baguette lunch':'pizza nigh
  await navigate(page,'Liste de courses','fr');
  await expect(page.getByRole('checkbox').first()).toBeChecked();
  // Task screens carry the bake in the section bar.
- await expect(page.locator('[data-navigator-bake]')).toContainText(bread?'4 baguettes':'4 pizzas');
+ await expect(page.locator('[data-navigator-bake]')).toContainText('Début'); // round 114: the line under the section is when the plan starts; what is made is on the sheet it opens
  await expect.poll(()=>page.evaluate(isBread=>{
    const draft=JSON.parse(localStorage.getItem('bh_session_v1')??'null');
    return draft&&[draft.numItems,draft.recipeGenerated,isBread?draft.sandwichParty?.qtys?.['baguette-jambon-beurre']:draft.pizzaParty?.qtys?.margherita];

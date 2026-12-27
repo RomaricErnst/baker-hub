@@ -15,7 +15,7 @@ function render(result,pref='none',flourBlend,locale='en',raw=false,extra={}){
 test('direct, starter and preferment total rows include the mixing allowance',()=>{
  for(const [yeast,pref] of [['instant','none'],['sourdough','levain'],['instant','poolish'],['instant','biga']]){
   const r=make(yeast,pref);a.equal(r.totalDough,1015);
-  const text=render(r,pref);a.match(text,/Total dough1,015 g/i);a.doesNotMatch(text,/Total dough1,000 g/i);
+  const text=render(r,pref);a.match(text,/1,015 gTotal dough/i);a.doesNotMatch(text,/1,000 gTotal dough/i); // round 114: the figure, then the name
  }
 });
 test('starter flour blend breakdown sums to flour added after starter subtraction',()=>{
@@ -35,11 +35,11 @@ test('preferment baker percentages describe the selected seed yeast actually wei
   r.preferment.prefYeastGrams=r.flour*.0025;r.yeast.convertedPct=1.2;delete r.preferment.finalYeastGrams;
   const whole=x=>render(x,pref,undefined,'en',true).match(/<section (?:aria-label="(?:Total ingredients|Quantités totales)"|data-whole-dough[^>]*)>([\s\S]*?)<\/section>/)?.[1].replace(/<[^>]+>/g,'');
   const section=whole(r);
-  a.ok(section);a.match(section,/Fresh yeast0\.25%[\d. ]+g/i);a.doesNotMatch(section,/Fresh yeast1\.2%[\d. ]+g/i);
+  a.ok(section);a.match(section,/[\d. ]+[\s\u00a0]?gFresh yeast0\.25%/i);a.doesNotMatch(section,/Fresh yeast1\.2%/i);
   // A poolish past its peak with all the yeast: the whole dough shows the total, the final dough its share.
   const stageYeast=x=>(render(x,pref,undefined,'en',true).split('data-recipe-stages')[1]??'').replace(/<[^>]+>/g,'').match(/Fresh yeast/g)?.length??0;
   a.equal(stageYeast(r),1,'no final-dough yeast line when the preferment holds it all');
-  if(pref==='poolish'){r.preferment.finalYeastGrams=r.flour*.001;a.match(whole(r),/Fresh yeast0\.35%[\d. ]+g/i);a.equal(stageYeast(r),2,'one more line, in the final dough');}
+  if(pref==='poolish'){r.preferment.finalYeastGrams=r.flour*.001;a.match(whole(r),/gFresh yeast0\.35%/i);a.equal(stageYeast(r),2,'one more line, in the final dough');}
  }
 });
 
@@ -50,7 +50,7 @@ test('small yeast precision and dilution instructions stay in one initially clos
   else {r.yeast.convertedGrams=.04;r.yeast.hitMinFloor=true;r.yeast.dilutionTip=utils.commercialDilution(.04,r.water);}
   const html=render(r,pref,undefined,locale,true);
   // The help opens from the yeast row itself, in the stage for preferments (16 Nov 2026).
-  const label=locale==='fr'?'comment la peser ▾':'how to weigh it ▾';
+  const label=locale==='fr'?'comment la peser':'how to weigh it';
   const messages0=require(`../messages/${locale}.json`);
   if(pref==='none'){
    // Round 42 (5): a direct dough's row reads the weight and its spoon with a small "?" (How to measure the yeast); the
@@ -76,8 +76,8 @@ test('total formula percentages accompany total weights, never remaining stage w
   const r=make('instant',pref),html=render(r,pref,undefined,'en',true);
   const totals=html.match(/<section (?:aria-label="(?:Total ingredients|Quantités totales)"|data-whole-dough[^>]*)>([\s\S]*?)<\/section>/)[1].replace(/<[^>]+>/g,'');
   // Round 113 (A2): the flour not chosen is named as on the shopping list and in My choices, never a bare "Flour".
-  a.match(totals,new RegExp('00 pizza flour[A-Za-z ]*100%'+Math.round(r.flour)+' g'));
-  a.match(totals,new RegExp('Water[0-9.]+%'+Math.round(r.water)+' g'));
+  a.match(totals,new RegExp(Math.round(r.flour)+'[ \u00a0]gFlour00 pizza flour[A-Za-z ]*100%'));
+  a.match(totals,new RegExp(Math.round(r.water)+'[ \u00a0]gWater[^0-9]*[0-9.]+%'));
   // Round 7 (owner): no "Of which prefermented flour" row; the poolish stage below shows its flour.
   a.doesNotMatch(totals,/Of which prefermented flour/);
   a.doesNotMatch(html,/Baker’s percentages/);
@@ -126,7 +126,7 @@ test('yeast rows offer a practical measure when a spoon would miss the dose',()=
   else {
    // Round 42 (5): a direct dough's yeast help is the row's "?"; a preferment keeps its stage disclosure.
    if(pref==='none')a.ok(html.includes(require(`../messages/${locale}.json`).recipeOutput.precisionScaleTitle),'the weighing help behind the row’s "?"');
-   else a.match(html,locale==='fr'?/comment la peser ▾/:/how to weigh it ▾/);
+   else a.match(html,locale==='fr'?/comment la peser/:/how to weigh it/);
    if(pref!=='none')a.ok(html.includes(require(`../messages/${locale}.json`).recipeOutput.precisionScaleTitle));
   }
  }

@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs');
 const {answerMixInGuide}=require('./answer-mix.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
@@ -45,7 +46,7 @@ for(const lang of ['en','fr']){
    const plan=page.locator('[data-recipe-plan]:visible').first();
    await expect(plan.locator('[data-bake-line], [data-line-gap]')).toHaveCount(0);
    await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button (the link is gone)
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    // Round 78: Preparation is a direct guide; the line's spells and the night are its "All steps" sheet.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
@@ -97,10 +98,11 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T19:30');
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 61 (9): the strip shows from 12 h before the plan's first step (Start Dough Fri 7:15pm; it is 5pm), with no Now tick yet.
-   await expect(page.locator('[data-navigator-line]:visible')).toHaveCount(1);
-   await expect(page.locator('[data-navigator-line] [data-strip-now]')).toHaveCount(0);
+   // Round 114: the strip is on the step's page (with "All steps") and in the sheet the bar opens, no longer under the bar.
+   await expect(page.locator('section[data-direct-step]:visible [data-bake-strip]')).toHaveCount(1);
+   await expect(page.locator('section[data-direct-step]:visible [data-strip-now]:not([data-strip-now-before])')).toHaveCount(0);
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T10:00')));
    await page.reload();
    const resume=page.locator(HOME_RESUME).first();
@@ -109,20 +111,17 @@ for(const lang of ['en','fr']){
    // where the dough is (until then it names the mix).
    await answerMixInGuide(page);
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
-   // Round 44 (owner B): one line at 320 px, the countdown on the line, the whole sentence for screen readers.
-   await expect(bar.locator('[aria-hidden="true"]').filter({hasText:L('In the fridge · out','Au frigo · sortie')}).first()).toBeVisible();
-   // Round 59: the take-out is 5:15pm (the balls' time out of the fridge; was 3:30pm).
-   await expect(bar.locator('[data-navigator-tail]')).toHaveText(L(' 5:15pm',' 17h15'));
-   await expect(bar.locator('[data-navigator-sr]')).toHaveText(L('Now: in the fridge · out at 5:15pm, in 7 h 15','Maintenant : au frigo · sortie à 17h15, dans 7 h 15'));
-   const oneLineBar=async()=>{const r=await page.locator('.bh-navigator-current:visible').first().evaluate(e=>{const l=e.querySelector('.bh-navigator-line');const t=e.querySelector('[data-navigator-tail]');const a=l.getBoundingClientRect(),b=t?t.getBoundingClientRect():a;return {top:Math.abs(a.top-b.top),lines:Math.round(a.height/parseFloat(getComputedStyle(l).lineHeight))};});expect(r.top).toBeLessThan(4);expect(r.lines).toBeLessThanOrEqual(1);};
+   // Round 114: the line under the section is the next step and its time; the whole sentence is for screen readers.
+   await expect(bar.locator('[data-navigator-bake]')).toHaveText(L('Next: Dough out',/^Sortir/));
+   await expect(bar.locator('[data-navigator-when]')).toHaveText(L(' · 5:15pm',' · 17h15'));
+   await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge · out at 5:15pm, in 7 h 15','Maintenant : au frigo · sortie à 17h15, dans 7 h 15'));
+   const oneLineBar=async()=>expect(await page.locator('.bh-bar-line:visible').first().evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height<26)).toBe(true);
    await oneLineBar();
-   const line=page.locator('[data-navigator-line]:visible');
+   const line=page.locator('section[data-direct-step]:visible [data-all-steps]'); // round 114: the strip and "All steps" are one button on the step's page
    await expect(line).toHaveCount(1);
    // Round 46 (C): the strip replaces the dots: the dough's places in words, a Now tick and the time left; no step
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
-   // Round 48 (7): "Now · 7 h 15 until <the next step>" above the bar (round 59: the take-out at 5:15pm; was 5 h 30).
-   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^\S.* in 7 h 15$/,/^\S.* dans 7 h 15$/)) // round 50 (9): Now said once; round 113 (B12): a sentence, "Take the dough out … in 7 h 15";
    // Round 50 (9): widths in proportion to time; at 320 px the fridge may keep only its length ("18 h 15").
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
@@ -130,20 +129,20 @@ for(const lang of ['en','fr']){
    await inside(page,line.locator('[data-bake-strip]'));
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r43-bar-${lang}-${test.info().project.name}.png`)});
-   // A tap on the strip opens "Your bake", as the bar does.
+   // A tap on the strip opens "All steps".
    await line.tap();
-   const sheet=page.getByRole('dialog',{name:L('Your bake','Votre fournée'),exact:true});
+   const sheet=page.getByRole('dialog',{name:L('All steps','Toutes les étapes'),exact:true});
    await expect(sheet).toBeVisible();
-   await sheet.getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
+   await sheet.getByRole('button',{name:L('Close','Fermer'),exact:true}).tap();
    // A hands-on step that is due: "Now: <step>" (round 48, 2; it read "<step> · now"), still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();
    {const r=page.locator(HOME_RESUME).first();if(await r.count())await r.tap();}
-   await expect(page.locator('.bh-bake-navigator-trigger:visible .bh-navigator-line').first()).toContainText(L('Now: ','Maintenant : '));
+   await expect(page.locator('.bh-bake-navigator-trigger:visible .bh-bar-line').first()).toContainText(L('Now: ','Maintenant : '));
    await oneLineBar();
-   // The line stays in view while the step is read.
+   // The bar stays in view while the step is read.
    await page.evaluate(()=>window.scrollBy(0,800)); // mobile WebKit has no mouse wheel
-   await expect(line).toBeInViewport();
+   await expect(bar).toBeInViewport();
   });
  });
 }

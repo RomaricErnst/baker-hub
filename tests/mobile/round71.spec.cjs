@@ -72,14 +72,14 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-recipe-plan]')).toBeVisible({timeout:60000});
   await page.waitForTimeout(800);
   // (7) No oven named that was not chosen. Round 72 (7): for a Simple pizza in the assumed oven the line points to Customize.
-  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap({timeout:2000}).catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0); // round 105: the pointer is gone
   // (4) The yeast line reads the type with its chevron; the sheet offers the three yeasts with their amounts.
   const plan=await page.locator('[data-recipe-plan]').innerText();
   const before=await session(page);
   const open=page.locator('[data-yeast-type-open]').first();
   await expect(open).toContainText(L('Instant dry yeast','Levure sèche instantanée'));
-  await expect(open).toContainText('▾');
+  await expect(open.locator('svg')).toHaveCount(1); // round 114: the chevron is drawn, not typed
   expect((await open.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(page.getByText(/or [\d.,]+ g fresh yeast|ou [\d.,]+ g de levure fraîche/)).toHaveCount(0);
   await open.tap();
@@ -129,7 +129,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();
-  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap({timeout:2000}).catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
   // Round 105: the Recipe's "Using a pizza oven? Customize" pointer is gone (the bake-time page states the oven).
   await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:15000});
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0);

@@ -22,13 +22,13 @@ test('step cards render the supplied equipment icon',()=>{
  const guide=fs.readFileSync('app/components/BakeGuide.tsx','utf8');
  const card=guide.slice(guide.indexOf('function StepCard('),guide.indexOf('// ── Learn link'));
  a.match(card,/number, icon, title/);
- a.match(card,/<span aria-hidden="true"[^>]*>\{done \? '✓' : icon\}<\/span>/);
+ a.match(card,/<span aria-hidden="true"[^>]*>\{done \? <Tick size=\{18\}\/> : icon\}<\/span>/);
 });
 test('bread cooling is a separate completion step without fabricated schedule time',()=>{
  const guide=fs.readFileSync('app/components/BakeGuide.tsx','utf8');
  // Round 31, item 10: a bread eaten warm (pita) ends on its bake, with no cooling step.
- a.match(guide,/<StepCard final={!isBread \|\| servedWarm}/);
- const cooling=guide.slice(guide.indexOf('{isBread && !servedWarm && <StepCard final number={n()}'),guide.indexOf('      {learnTerm && ('));
+ a.match(guide,/<StepCard photo=\{[^\n]*?\} final={!isBread \|\| servedWarm}/);
+ const cooling=guide.slice(guide.indexOf("{isBread && !servedWarm && <StepCard photo={stepPhoto('cool', photoFacts)} final number={n()}"),guide.indexOf('      {learnTerm && ('));
  a.match(cooling,/faqKey="cool"/);a.match(cooling,/\.\.\.sc\(false, 'cooking'\)/);a.doesNotMatch(cooling,/time=|duration=/);
  const diagnostics=ts.transpileModule(guide,{reportDiagnostics:true,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).diagnostics||[];
  a.equal(diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);

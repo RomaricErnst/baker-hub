@@ -123,7 +123,7 @@ test('finding 1: the page builds every schedule with the shape of the plan the p
 
 test('finding 7: Preparation carries no "Plan updated" box (its heading gives the new times)', () => {
   // Round 47 (3, owner): except when changes are named before → after (a recorded late mix moves the plan there).
-  assert.match(page, /\(destination!=='protocol'\|\|planChangeList\.length>0\) && eatTime && \(\(\)=>\{\n  \/\/ Only what moved/);
+  assert.match(page, /const planMovedNote=recipeGenerated && planMoved && destination!=='batch' && destination!=='organisation' && \(destination!=='protocol'\|\|planChangeList\.length>0\) && eatTime \? \(\(\)=>\{/); // Round 114: named, for the step's head
 });
 
 test('finding 3: a preferment statement speaks of the storage the plan uses', () => {

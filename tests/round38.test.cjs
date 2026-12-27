@@ -21,23 +21,24 @@ test('1: the feel bands (hydrotherapy scale: cool to 26, tepid to 33, then lukew
 test('1: every path of the water line; the same water reads the same in any kitchen', () => {
   const { waterGuideLine } = require('../app/components/WaterPreparation.tsx');
   const line = (o) => waterGuideLine({ waterGrams: 400, fridgeTemp: 6, units: 'metric', locale: 'en', ...o }).text;
+  // Round 114: one short line, the figure first ("23°C, cool to the touch" / « 23 °C, fraîche au toucher »).
   // The owner's case: 23 °C water is "cool to the touch" in a 19 °C and a 15 °C kitchen alike.
-  assert.match(line({ targetTemp: 23, kitchenTemp: 19 }), /^cool to the touch, about 23\s?°C$/);
-  assert.match(line({ targetTemp: 23, kitchenTemp: 15 }), /^cool to the touch, about 23\s?°C$/);
+  assert.match(line({ targetTemp: 23, kitchenTemp: 19 }), /^23\s?°[CF], cool to the touch/);
+  assert.match(line({ targetTemp: 23, kitchenTemp: 15 }), /^23\s?°[CF], cool to the touch/);
   // Round 52 (P2, Nantes): tepid water warmer than the kitchen is barely warm; in a warmer kitchen, barely cool.
-  assert.match(line({ targetTemp: 29, kitchenTemp: 22, locale: 'fr' }), /^à peine tiède, environ 29\s?°C$/);
+  assert.match(line({ targetTemp: 29, kitchenTemp: 22, locale: 'fr' }), /^29\s?°[CF], à peine tiède/);
   assert.match(line({ targetTemp: 29, kitchenTemp: 30, source: 'tap', measuredWaterTemp: 18, locale: 'fr' }), /^à peine fraîche, environ 29\s?°C$/);
-  assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'fr' }), /^tiède, environ 35\s?°C$/);
-  assert.match(line({ targetTemp: 40, kitchenTemp: 22 }), /^warm, about 40\s?°C$/);
+  assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'fr' }), /^35\s?°[CF], tiède/);
+  assert.match(line({ targetTemp: 40, kitchenTemp: 22 }), /^40\s?°[CF], warm/);
   // A measured or fridge source without ice says the feel too (was "about 23 °C").
   assert.match(line({ targetTemp: 23, kitchenTemp: 25, source: 'tap', measuredWaterTemp: 18 }), /^cool to the touch, about 23/);
   // Kept as they were: room temperature, the fridge/room split, the fridge alone and the ice.
-  assert.match(line({ targetTemp: 22, kitchenTemp: 22 }), /^room temperature, about 22/);
+  assert.match(line({ targetTemp: 22, kitchenTemp: 22 }), /^22\s?°[CF], room temperature/);
   assert.match(line({ targetTemp: 18, kitchenTemp: 26, waterGrams: 100 }), /^about 18\s?°C: \d+\s?g from the fridge \+ \d+\s?g at room temperature$/);
   assert.match(line({ targetTemp: 6, kitchenTemp: 26, waterGrams: 40 }), /^cold, from the fridge \(about 6/);
   assert.match(line({ targetTemp: 4, kitchenTemp: 32 }), /room-temperature water \+ \d+\s?g ice$/);
   // Imperial: the band is judged in °C, the number shown in °F.
-  assert.match(waterGuideLine({ waterGrams: 400, fridgeTemp: 6, units: 'imperial', locale: 'en', targetTemp: 23, kitchenTemp: 19 }).text, /^cool to the touch, about 73/);
+  assert.match(waterGuideLine({ waterGrams: 400, fridgeTemp: 6, units: 'imperial', locale: 'en', targetTemp: 23, kitchenTemp: 19 }).text, /^73\s?°[CF], cool to the touch/);
 });
 
 test('1: the small cooling line and Maestro use the same words', () => {

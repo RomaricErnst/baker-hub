@@ -34,7 +34,7 @@ export default function LegalPage({
 
   return (
     <div style={{ background: 'var(--cream)', minHeight: '100vh', paddingBottom: '48px' }}>
-      <div className="bh-existing-header"><Header hideActionBar backHref={home} /></div>
+      <div className="bh-existing-header"><Header backHref={home} /></div>
       <div style={{ maxWidth: '600px', margin: '0 auto', padding: '24px 16px' }}>
 
         <h1 style={{

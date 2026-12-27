@@ -12,7 +12,7 @@ exports.answerMixFromHome = async (page, timeout = 20000) => {
   // A test about the question itself keeps it: `page.keepMixQuestion = true` before it enters the bake.
   if (page.keepMixQuestion) return false;
   // Home's card first (the callers are about to tap it): the question is read once it is on screen.
-  await page.locator('[data-home-primary], [data-home-row="draft"]').first().waitFor({ timeout }).catch(() => {});
+  await page.locator('[data-home-primary], [data-home-more][data-live-setup]').first().waitFor({ timeout }).catch(() => {});
   // Round 112 (C3): once the mix is late too, Home asks about a poolish or biga never recorded first; then about the mix.
   if (await page.locator('[data-home-primary][data-live-ask="poolish"], [data-home-primary][data-live-ask="biga"]').first().isVisible().catch(() => false) && await mixLate(page)) {
     await page.locator('[data-home-primary]').first().tap();

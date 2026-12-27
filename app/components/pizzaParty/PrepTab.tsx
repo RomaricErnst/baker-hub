@@ -8,6 +8,7 @@ import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
 import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
 import { shopQty } from '../../utils/shopAmount';
+import ShopRow from '../ShopRow';
 import { readerText } from '../../utils/readerText';
 import { PREP_GROUPS, prepGroup } from '../../utils/prepGroup';
 
@@ -16,6 +17,8 @@ function formatQty(amount: number, unit: IngredientUnit, locale: string): string
 }
 
 interface Props {
+  /** Round 114: the page's own bar (back where the baker came from, on to the step due). */
+  bar?: React.ReactNode;
   continueLabel?:string;
   onProgress?:(progress:{done:number;total:number})=>void;
   storagePrefix?:string;
@@ -52,7 +55,7 @@ interface PrepTask {
   unit?: IngredientUnit;
 }
 
-export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShopping, styleKey, storagePrefix="bh", onProgress, continueLabel }: Props) {
+export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoToShopping, styleKey, storagePrefix="bh", onProgress, continueLabel }: Props) {
   const l = locale as 'en' | 'fr';
   // Persisted so ticks survive leaving/reopening the app (cleared on Start Over)
   const [completed, setCompleted] = useState<Set<string>>(new Set());
@@ -150,100 +153,26 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   const hasFlex = flexStations.some(s => byStation[s]?.length > 0);
   const hasAny = hasEarly || hasFlex;
 
-  function renderTask(task: PrepTask, isLast: boolean) {
-    const done = completed.has(task.id);
-    return (
-      <div
-        key={task.id}
-        onClick={() => toggle(task.id)}
-        style={{
-          display: 'flex', alignItems: 'flex-start', gap: '12px',
-          padding: '12px 16px',
-          borderTop: '1px solid #E8E0D5',
-          cursor: 'pointer',
-          background: done ? '#FAFAF8' : '#FDFBF7',
-        }}
-      >
-        <div style={{
-          width: '22px', height: '22px', borderRadius: '16px', flexShrink: 0,
-          marginTop: '1px',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          border: done ? '1.5px solid #9C8248' : '1.5px solid #E0D8CF',
-          background: done ? '#9C8248' : '#FDFBF7',
-        }}>
-          {done && <span style={{ fontSize: '11px', color: '#2B2420' }}>&#10003;</span>}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-            gap: '8px', marginBottom: '2px',
-          }}>
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0 }}>
-              <span style={{
-                fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600,
-                color: done ? '#8A7F78' : '#2B2420',
-                textDecoration: done ? 'line-through' : undefined,
-              }}>
-                {task.ingredientName}
-              </span>
-              {task.totalAmount != null && task.unit && (
-                <span style={{
-                  fontFamily: 'var(--font-ui)', fontSize: '11px',
-                  color: done ? '#B8A9A0' : '#6B4423', flexShrink: 0,
-                }}>
-                  {formatQty(task.totalAmount, task.unit, l)}
-                </span>
-              )}
-            </span>
-            {task.timing > 5 && (
-              <span style={{
-                fontFamily: 'var(--font-ui)', fontSize: '11px',
-                color: 'var(--smoke)', flexShrink: 0,
-              }}>
-                {task.timing} {l === 'fr' ? 'min' : 'min'}
-              </span>
-            )}
-          </div>
-          <span style={{
-            fontFamily: 'var(--font-ui)', fontSize: '14px', lineHeight: 1.4,
-            color: 'var(--smoke)',
-            textDecoration: done ? 'line-through' : undefined,
-            opacity: done ? 0.6 : 1,
-          }}>
-            {l === 'fr' ? task.textFr : readerText(task.text, l)}
-          </span>
-        </div>
-      </div>
-    );
+  // Round 114: the shopping list's row: the tick, the topping with what to do under it, its amount at the right.
+  function renderTask(task: PrepTask) {
+    const text = l === 'fr' ? task.textFr : readerText(task.text, l);
+    return <ShopRow key={task.id} name={task.ingredientName} on={completed.has(task.id)} onToggle={() => toggle(task.id)}
+      detail={task.timing > 5 && !text.includes(String(task.timing)) ? `${text.replace(/\.$/, '')} · ${task.timing} min` : text}
+      amount={task.totalAmount != null && task.unit ? formatQty(task.totalAmount, task.unit, l) : ''} />;
   }
 
   function renderStationBlock(stationId: string) {
     const stationTasks = byStation[stationId];
     if (!stationTasks?.length) return null;
     const station = PREP_GROUPS.find(s => s.id === stationId)!;
-    return (
-      <div key={stationId} style={{ marginBottom: '20px' }}>
-        <div style={{
-          fontSize: '15px', fontWeight: 700,
-          color: '#2B2420',
-          fontFamily: 'var(--font-ui)',
-          padding: '12px 2px 8px',
-        }}>
-          {l === 'fr' ? station.fr : station.en}
-        </div>
-        <div style={{
-          border: '1px solid #E8E0D5',
-          borderRadius: '0 0 16px 16px',
-          overflow: 'hidden',
-        }}>
-          {stationTasks.map((task, i) => renderTask(task, i === stationTasks.length - 1))}
-        </div>
-      </div>
-    );
+    return <div key={stationId} style={{ marginBottom: 16 }}>
+      <h3 className="bh-shop-aisle">{l === 'fr' ? station.fr : station.en}</h3>
+      {stationTasks.map(renderTask)}
+    </div>;
   }
 
   return (
-    <div style={{ padding: '0 16px 24px' }}>
+    <div style={{ padding: '0 0 24px' }}>
       {allPizzas.filter(p => (selectedPizzas[p.id] ?? 0) > 0 && p.preparationSequence).map(p => <details key={p.id} style={{ marginBottom: 12 }}>
         <summary>{usEnglish(p.name[l], l)} · {l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</summary>
         <p style={{ fontSize: 13, lineHeight: 1.5 }}>{p.preparationSequence?.[l]}</p>
@@ -251,12 +180,12 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
 
       {/* Style-specific notes */}
       {styleKey && STYLE_PREP_NOTES[styleKey] && (
-        <div style={{ margin: '0 0 16px', border: '1px solid #E8E0D5', borderRadius: '16px', overflow: 'hidden' }}>
-          <div style={{ background: '#2B2420', color: 'white', padding: '8px 16px', fontSize: '11px', fontFamily: 'var(--font-ui)', letterSpacing: '1px', textTransform: 'uppercase' }}>
+        <div style={{ margin: '0 0 16px' }}>
+          <div className="bh-shop-heading">
             {styleKey === 'pan' ? (l === 'fr' ? 'Pizza en moule' : 'Pan pizza') : (l === 'fr' ? 'Pizza sur plaque' : 'Tray pizza')}
           </div>
           {STYLE_PREP_NOTES[styleKey]!.map((note, i) => (
-            <div key={i} style={{ padding: '12px 16px', borderBottom: i < STYLE_PREP_NOTES[styleKey]!.length - 1 ? '1px solid #E8E0D5' : 'none', fontSize: '13px', color: '#3D3530', fontFamily: 'var(--font-ui)', lineHeight: 1.5 }}>
+            <div key={i} style={{ padding: '6px 0', fontSize: '15px', color: '#3D3530', fontFamily: 'var(--font-ui)', lineHeight: 1.5 }}>
               {l === 'fr' ? note.fr : note.en}
             </div>
           ))}
@@ -272,9 +201,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
           {/* Phase 1 — Get ahead */}
           {hasEarly && (
             <div style={{ marginBottom: '20px' }}>
-              <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 600, color: '#2B2420', marginBottom: '2px' }}>
-                {l === 'fr' ? 'Commencez par là' : 'Get ahead'}
-              </div>
+              <h2 className="bh-shop-heading">{l === 'fr' ? 'Commencez par là' : 'Get ahead'}</h2>
               <div style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--smoke)', marginBottom: '12px' }}>
                 {l === 'fr'
                   ? 'Ces préparations demandent du temps. Gardez les ingrédients périssables au froid jusqu’à leur utilisation.'
@@ -284,16 +211,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
             </div>
           )}
 
-          {/* Divider */}
-          {hasEarly && hasFlex && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '4px 0 16px' }}>
-              <div style={{ flex: 1, height: '1px', background: '#E8E0D5' }} />
-              <div style={{ fontSize: '11px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', fontStyle: 'italic', whiteSpace: 'nowrap' }}>
-                {l === 'fr' ? 'quand vous voulez' : 'whenever you\'re ready'}
-              </div>
-              <div style={{ flex: 1, height: '1px', background: '#E8E0D5' }} />
-            </div>
-          )}
+          {hasEarly && hasFlex && <h2 className="bh-shop-heading">{l === 'fr' ? 'Quand vous voulez' : 'Whenever you’re ready'}</h2>}
 
           {/* Phase 2 — Flexible */}
           {hasFlex && (
@@ -310,7 +228,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
       )}
 
       {/* The standard bottom bar (round 20, item 8): back to the shopping list, on to Baking & serving. */}
-      {(() => { const next = oneLineCta(continueLabel ?? (l === 'fr' ? 'Cuisson & service' : 'Baking & serving')); return <BottomActions>
+      {bar ? <BottomActions>{bar}</BottomActions> : (() => { const next = oneLineCta(continueLabel ?? (l === 'fr' ? 'Cuisson & service' : 'Baking & serving')); return <BottomActions>
         <button type="button" className="bh-back-action" onClick={onGoToShopping}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button>
         <button type="button" data-prep-to-oven className={next.className} aria-label={next['aria-label']} onClick={onGoToBake} style={{ ...NEXT_CTA, minHeight: 48 }}>{next.children}</button>
       </BottomActions>; })()}

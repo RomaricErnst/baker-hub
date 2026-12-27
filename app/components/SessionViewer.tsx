@@ -19,6 +19,7 @@ import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
 import { normalizeSandwichSnapshot, getSandwichRecipe, estimatedSandwichKcal, effectiveIngredients } from '@/app/lib/sandwich';
 import { SANDWICH_INGREDIENTS } from '@/app/lib/sandwichCatalog';
 import ShareCard from '@/app/components/ShareCard';
+import { ringPhases } from '@/app/utils/bakeRing';
 
 interface SessionViewerProps {
   event: BakeEvent | null;
@@ -829,7 +830,7 @@ export default function SessionViewer({
                   weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
                 })
               : null}
-            protocolLines={protocolLines}
+            protocolLines={protocolLines} phases={ringPhases(snap)}
             onClose={() => setShowShareModal(false)}
           />
         )}

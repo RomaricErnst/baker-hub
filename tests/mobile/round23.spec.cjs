@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // Round 23 (26 Nov 2026), EN and FR, from the round-22 live pass:
@@ -163,9 +164,10 @@ for(const fr of [false,true]){
    console.log('R23-JAR shared feed:',!!shared);
    const text=await stages.innerText();
    // The ratio said is the ratio the grams are built at: flour ÷ seed.
-   const m=text.match(fr?/(?:même poids de levain, farine et eau|(\d+) fois plus de farine et d’eau que de levain)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Farine[^\n]*\n\s*(\d+)\s*g/:/(?:equal weights of starter, flour and water|(\d+) times as much flour and water as starter)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Flour[^\n]*\n\s*(\d+)\s*g/);
+   // Round 114: an amount stands over its name: the seed, its name with the ratio, then the flour.
+   const m=text.match(fr?/(\d+)\s*g\s*\n(?:(?!\d+\s*g)[\s\S])*?(?:même poids de levain, farine et eau|(\d+) fois plus de farine et d’eau que de levain)[^\n]*\s*(\d+)\s*g/:/(\d+)\s*g\s*\n(?:(?!\d+\s*g)[\s\S])*?(?:equal weights of starter, flour and water|(\d+) times as much flour and water as starter)[^\n]*\s*(\d+)\s*g/);
    expect(m,text).toBeTruthy();
-   expect(Math.round(+m[3]/+m[2])).toBe(+(m[1]??1));
+   expect(Math.round(+m[3]/+m[1])).toBe(+(m[2]??1));
    if(shared)await expect(stages).toContainText(L(/After both bakes, \d+\s?g stays in the jar/,/Après les deux fournées, il reste \d+\s?g dans le bocal/));
    // No step of this bake sits on the pizza night (the other bake's hands-on time is busy for it).
    const s2=await stored(page);
@@ -264,7 +266,7 @@ for(const fr of [false,true]){
    // Round 47 (6c): Baking & serving opens on the step the bar names (here the first, the preheat): go to the bake.
    // Round 81: one oven step per page; the Bake page's way on (the bar) is the bake order.
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Preheat the oven','Préchauffer le four'));
-   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await nextStep(page);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Bake the pizzas/,/^Cuire les pizzas/));
    const startCook=page.locator('.bh-direct-bar [data-cook-pizzas]');
    // Round 95: the button names the page it opens, "My pizzas" (it read "Bake order"); the page's title is that name.

@@ -139,7 +139,7 @@ test('E: the salt row, the rebake button and the fillings\' temperatures',()=>{
   const shop=read('app/lib/doughShopping.ts');
   a.match(shop,/name: fr \? 'Sel fin' : 'Table salt'/);
   const journal=read('app/components/BakeJournal.tsx');
-  a.match(journal,/whiteSpace: 'nowrap' \}\} aria-label=\{t\('rebake', \{ date: nextWeekLabel \}\)/);
+  a.match(journal,/data-journal-rebake style=\{NEXT_CTA\} onClick=\{rebake\} aria-label=\{t\('rebake', \{ date: nextWeekLabel \}\)/);
   const RT=require('../app/utils/readerText.ts');
   a.equal(RT.readerText('Bake at 180°C for about 10–15 minutes. Keep at 4°C or below.','en','imperial'),'Bake at 355°F for about 10–15 minutes. Keep at 39°F or below.');
   a.equal(RT.readerText('Bake at 180°C.','en','metric'),'Bake at 180°C.');

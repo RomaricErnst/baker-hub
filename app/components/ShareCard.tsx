@@ -1,6 +1,8 @@
 'use client';
+import { Tick } from './Chevron';
 import { useRef, useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
+import type { RingPhase } from '@/app/utils/bakeRing';
 import type { BakePhoto } from '@/app/lib/supabase/fetchBakeEvents';
 
 /* next/font generates an obfuscated family name, so the canvas cannot ask for
@@ -25,6 +27,9 @@ function displayFontFamily(): string {
   }
 }
 
+
+/** The page titles' serif, as on every screen. */
+const TITLE_FONT = 'Georgia, Gelasio, serif';
 
 interface ShareCardProps {
   styleName: string;
@@ -54,6 +59,8 @@ interface ShareCardProps {
   yeastGrams?: number | null;
   bakeDate?: string | null;
   protocolLines?: string[] | null;
+  /** The dough's time from the mix to the bake, for the ring (round 114); [] when the bake was saved without it. */
+  phases?: RingPhase[];
   onClose: () => void;
 }
 
@@ -104,7 +111,7 @@ export default function ShareCard({
   styleName, sessionName, numItems, itemWeight, hydration, prefLabel, flourLine,
   recipeFlour, recipeWater, recipeSalt, enrichment, coldH, rtH,
   bakedQtys, localSlots, sessionPhotos, locale, status, bakeType,
-  ovenType, mixerType, manualOil, manualSugar, yeastType, yeastGrams, bakeDate, protocolLines, onClose,
+  ovenType, mixerType, manualOil, manualSugar, yeastType, yeastGrams, bakeDate, protocolLines, phases = [], onClose,
 }: ShareCardProps) {
   const l = locale === 'fr' ? 'fr' : 'en';
   // "Caputo Nuvola" reads as a mystery word off-app — say flour/farine
@@ -188,8 +195,8 @@ export default function ShareCard({
 
   // ── Content lines ──
   const specLine = [
-    `${numItems} × ${itemWeight}g`,
-    hydration != null ? `${hydration}%` : null,
+    `${numItems} × ${itemWeight}\u00a0g`,
+    hydration != null ? (l === 'fr' ? `${hydration}\u00a0% d’eau` : `${hydration}% water`) : null,
     prefLabel,
   ].filter(Boolean).join(' · ');
 
@@ -231,7 +238,7 @@ export default function ShareCard({
   ].filter(Boolean).join(' · ');
 
   const gearLine = [
-    ovenType ? (l === 'fr' ? ({ pizza_oven: 'Four à pizza', home_oven_steel: 'Four domestique + pierre', home_oven_standard: 'Four domestique', electric_pizza: 'Four à pizza électrique', wood_fired: 'Four à bois', dutch_oven: 'Cocotte', home_oven_bread: 'Four domestique', combo_cooker: 'Cocotte combinée' } as Record<string, string>)[ovenType] ?? ovenType : OVEN_LABEL[ovenType] ?? ovenType) : null,
+    ovenType ? (l === 'fr' ? ({ pizza_oven: 'Four à pizza', home_oven_steel: 'Four domestique + pierre', home_oven_standard: 'Four domestique', electric_pizza: 'Four à pizza électrique', wood_fired: 'Four à bois', dutch_oven: 'Cocotte', home_oven_bread: 'Four domestique', combo_cooker: 'Cocotte combinée', home_oven_stone_bread: 'Four domestique + pierre', steam_oven: 'Four vapeur', standard_bread: 'Four domestique' } as Record<string, string>)[ovenType] ?? ovenType : OVEN_LABEL[ovenType] ?? ovenType) : null,
     mixerType ? (l === 'fr' ? ({hand: 'À la main', stand: 'Robot pâtissier', no_knead: 'Sans pétrissage', spiral: 'Pétrin à spirale'} as Record<string, string>)[mixerType] ?? mixerType : MIXER_LABEL[mixerType] ?? mixerType) : null,
   ].filter(Boolean).join(' · ') || null;
 
@@ -314,7 +321,8 @@ export default function ShareCard({
   // Default: recipe on, schedule off. Anything new defaults to its group's
   // rule rather than silently appearing.
   const isOn = (groupKey: string, lineKey: string) =>
-    lineOn[lineKey] ?? (groupKey !== 'schedule');
+    // Round 114: the ingredient amounts and the flour are off until chosen: the card says what was made and how long it took.
+    lineOn[lineKey] ?? (groupKey !== 'schedule' && lineKey !== 'weights' && lineKey !== 'flour');
 
   const liveGroups = LINE_GROUPS
     .map(g => ({ ...g, lines: g.lines.filter(li => isOn(g.key, li.key)) }))
@@ -330,17 +338,21 @@ export default function ShareCard({
   // letting type fall below readable.
   const PHOTO_ZONE_RATIO: Record<number, number> =
     { 0: 0, 1: 0.55, 2: 0.42, 3: 0.52, 4: 0.50 };
-  const BODY_MIN = 18;
-  const BODY_MAX = 27;
+  const BODY_MIN = 20;
+  const BODY_MAX = 40;
+  const TITLE_SIZE = 84;
   const LEADING = 14;
   const baseH = format === 'story' ? 1920 : format === 'square' ? 1080 : 1350;
-  const photoZoneHeight = Math.round(baseH * (PHOTO_ZONE_RATIO[photoCount] ?? 0));
+  // Round 114: without a photo the ring stands where the photos would: the dough's time, one turn from mix to bake.
+  const showRing = phases.length > 0;
+  const ringSize = format === 'square' ? Math.round(1080 * 0.44) : Math.round(1080 * 0.58);
+  const photoZoneHeight = photoCount > 0 ? Math.round(baseH * (PHOTO_ZONE_RATIO[photoCount] ?? 0)) : showRing ? ringSize + (format === 'square' ? 88 : 128) : 0;
 
   // Fixed chrome inside the panel: pad, date, title, rule, branding. The date
   // has to be in this budget — it is drawn above the title and counted in the
   // block that gets centred, so leaving it out made every dated card overrun
   // its branding line by exactly 34px worth of slack.
-  const PANEL_CHROME = 28 + (bakeDate ? 34 : 0) + 44 + 20 + 18 + 18 + 60;
+  const PANEL_CHROME = 28 + (bakeDate ? 50 : 0) + TITLE_SIZE + 30 + 72;
   const basePanelH = baseH - photoZoneHeight;
   const availBody = Math.max(80, basePanelH - PANEL_CHROME);
   const capacity = Math.max(2, Math.floor(availBody / (BODY_MIN + LEADING)));
@@ -526,14 +538,34 @@ export default function ShareCard({
     const ctx = ctxOrNull;
     const page = pages[Math.min(pageIdx, pages.length - 1)] ?? { name: null, lines: [] };
     const showPhotos = pageIdx === 0 && photoCount > 0;
-    const zoneH = showPhotos ? photoZoneHeight : 0;
+    const ringLead = pageIdx === 0 && photoCount === 0 && showRing;
+    const zoneH = showPhotos || ringLead ? photoZoneHeight : 0;
     const panelH = EXPORT_H - zoneH;
 
     canvas.width = 1080;
     canvas.height = zoneH + panelH;
 
-    ctx.fillStyle = '#2B2420';
+    // Round 114: cream without a photo; with the baker's photo, a solid dark panel under it (never a gradient over it).
+    const dark = photoCount > 0, paper = dark ? '#2B2420' : '#F0EBE0', ink = dark ? '#FFFFFF' : '#2B2420', soft = dark ? 'rgba(255,255,255,0.78)' : '#4A413B';
+    ctx.fillStyle = paper;
     ctx.fillRect(0, 0, 1080, zoneH + panelH);
+
+    // The ring: clockwise from the top, room temperature in crust brown, the fridge light.
+    function drawRing(cx: number, cy: number, size: number, label: boolean) {
+      const w = size * 0.085, radius = (size - w) / 2, gap = phases.length > 1 ? 0.012 : 0;
+      ctx.lineWidth = w; ctx.lineCap = 'butt';
+      for (const phase of phases) {
+        const from = phase.from + gap / 2, to = Math.max(from + 0.002, phase.to - gap / 2);
+        ctx.beginPath(); ctx.arc(cx, cy, radius, (from - 0.25) * 2 * Math.PI, (to - 0.25) * 2 * Math.PI);
+        ctx.strokeStyle = phase.cold ? (dark ? '#8E857C' : '#CFC5B4') : (dark ? '#C88A52' : '#6B4423'); ctx.stroke();
+      }
+      const total = formatH(coldH + rtH, l);
+      if (!label || !(coldH + rtH > 0)) return;
+      ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `bold ${Math.round(size * 0.2)}px ${TITLE_FONT}`;
+      ctx.fillText(total, cx, cy + size * 0.01);
+      ctx.textBaseline = 'alphabetic';
+    }
 
     const imgCache = imgCacheRef.current;
     async function loadImg(url: string): Promise<HTMLImageElement | null> {
@@ -614,113 +646,81 @@ export default function ShareCard({
           await paint(i, (i % 2) * (w + G), Math.floor(i / 2) * (h + G), w, h);
         }
       }
-      const grad = ctx.createLinearGradient(0, zoneH * 0.6, 0, zoneH);
-      grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.66)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, zoneH);
     }
 
-    // Dark panel
-    ctx.fillStyle = '#2B2420';
+    ctx.fillStyle = paper;
     ctx.fillRect(0, zoneH, 1080, panelH);
+    if (ringLead) drawRing(540, zoneH - ringSize / 2 - 16, ringSize, true);
 
     // ── Panel content ───────────────────────────────────
+    const smallRing = pageIdx === 0 && showPhotos && showRing ? 190 : 0;
     const CONTENT_W  = 1080 - 144; // 936px
+    const TITLE_W = CONTENT_W - (smallRing ? smallRing + 32 : 0);
     // Type sizes itself to the panel: a four-line card sets large, a twelve
     // line one sets small, and below BODY_MIN the content paginates instead
     // of shrinking into fine print.
     const BODY_SIZE  = bodySizeFor(page.lines.length);
     const LINE_H     = BODY_SIZE + 14;
+    const hasDate = pageIdx === 0 && !!bakeDate && page.lines.some(li => li.key === 'date');
 
     let y = zoneH + 28;
-
-    // Type stops growing at BODY_MAX, so a short card leaves slack — a
-    // no-photo protocol card has room for 36 lines and may carry six. Top
-    // aligning it stranded the text under the title with a third of the card
-    // empty beneath. Centre the block in the space it actually has; the
-    // branding stays pinned to the bottom either way.
+    // Centre the block in the space it has; the branding stays pinned to the bottom either way.
     {
       const bodyCount = page.lines.filter(li => li.key !== 'date').length;
-      const hasDate = pageIdx === 0 && !!bakeDate && page.lines.some(li => li.key === 'date');
-      const contentH = (hasDate ? 34 : 0) + 44 + 20 + 18 + 18 + bodyCount * LINE_H;
-      const slack = (panelH - 60) - contentH;
-      if (slack > 0) y = zoneH + 28 + Math.floor(slack / 2);
+      const contentH = (hasDate ? 50 : 0) + TITLE_SIZE + 30 + bodyCount * LINE_H;
+      const slack = (panelH - 72) - contentH;
+      if (slack > 0) y = zoneH + (ringLead ? 12 : 28) + Math.floor(slack / 2);
+    }
+    if (smallRing) drawRing(1080 - 72 - smallRing / 2, zoneH + 36 + smallRing / 2, smallRing, true);
+    ctx.textAlign = 'left';
+
+    // The bake date, on page one only: it belongs to the bake, not to every card the bake produced.
+    if (hasDate) {
+      ctx.font = `400 34px ${displayFontFamily()}`;
+      ctx.fillStyle = soft;
+      ctx.fillText(bakeDate!, 72, y + 30);
+      y += 50;
     }
 
-    // Bake date — gold, subtle. Page one only; it belongs to the bake, not
-    // to every card the bake produced.
-    if (bakeDate && pageIdx === 0 && page.lines.some(li => li.key === 'date')) {
-      ctx.font      = '400 26px "DM Mono", monospace';
-      ctx.fillStyle = 'rgba(156, 130, 72,0.70)';
-      ctx.textAlign = 'left';
-      ctx.fillText(bakeDate, 72, y);
-      y += 34;
-    }
-
-    // Title — display face, single line, shrink to fit; ellipsis when even the
-    // floor size overflows (long titles used to clip off the card edge)
+    // Title: the page titles' serif, one line, shrunk to fit; an ellipsis when even the floor size overflows.
     {
-      // Page two is named by what it holds, never "continued". A schedule
-      // card that gets forwarded on its own has to read as a schedule.
-      const pageTitle = pageIdx === 0 || !page.name
-        ? displayTitle
-        : `${displayTitle} · ${page.name}`;
-      let titleSize = 44;
-      ctx.font = `bold ${titleSize}px ${displayFontFamily()}`;
-      while (ctx.measureText(pageTitle).width > CONTENT_W && titleSize > 26) {
+      // Page two is named by what it holds, never "continued".
+      const pageTitle = pageIdx === 0 || !page.name ? displayTitle : `${displayTitle} · ${page.name}`;
+      let titleSize = TITLE_SIZE;
+      ctx.font = `bold ${titleSize}px ${TITLE_FONT}`;
+      while (ctx.measureText(pageTitle).width > TITLE_W && titleSize > 34) {
         titleSize--;
-        ctx.font = `bold ${titleSize}px ${displayFontFamily()}`;
+        ctx.font = `bold ${titleSize}px ${TITLE_FONT}`;
       }
       let shownTitle = pageTitle;
-      while (shownTitle.length > 4 && ctx.measureText(shownTitle === pageTitle ? shownTitle : `${shownTitle}…`).width > CONTENT_W) {
-        shownTitle = shownTitle.slice(0, -1).trimEnd();
-      }
+      while (shownTitle.length > 4 && ctx.measureText(shownTitle === pageTitle ? shownTitle : `${shownTitle}…`).width > TITLE_W) shownTitle = shownTitle.slice(0, -1).trimEnd();
       if (shownTitle !== pageTitle) shownTitle = `${shownTitle}…`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'left';
-      ctx.fillText(shownTitle, 72, y + titleSize);
-      y += titleSize + 20;
+      ctx.fillStyle = ink;
+      ctx.fillText(shownTitle, 72, y + titleSize * 0.82);
+      y += titleSize + 30;
     }
 
-    // Gold divider
-    ctx.strokeStyle = 'rgba(156, 130, 72,0.25)';
-    ctx.lineWidth   = 1;
-    ctx.beginPath();
-    ctx.moveTo(72, y);
-    ctx.lineTo(1080 - 72, y);
-    ctx.stroke();
-    y += 18;
-
-    // Body lines — all same font, no italic. Shrink-to-fit like the title:
-    // long ingredient lines (oil/sugar suffixes) used to run off the card
-    // edge ("2g oi…"). Line height stays constant so the panel math holds.
-    function drawBodyLine(text: string, opacity: number) {
+    // Body lines, shrunk to fit like the title; the line height stays constant so the panel's sums hold.
+    for (const li of page.lines) {
+      if (li.key === 'date') continue; // already drawn above the title
       let size = BODY_SIZE;
-      ctx.font = `400 ${size}px "DM Mono", monospace`;
-      while (ctx.measureText(text).width > CONTENT_W && size > 15) {
+      ctx.font = `400 ${size}px ${displayFontFamily()}`;
+      while (ctx.measureText(li.text).width > CONTENT_W && size > 16) {
         size--;
-        ctx.font = `400 ${size}px "DM Mono", monospace`;
+        ctx.font = `400 ${size}px ${displayFontFamily()}`;
       }
-      ctx.fillStyle = `rgba(255,255,255,${opacity})`;
-      ctx.textAlign = 'left';
-      ctx.fillText(text, 72, y);
+      ctx.fillStyle = li.dim ? soft : ink;
+      ctx.fillText(li.text, 72, y + BODY_SIZE * 0.4);
       y += LINE_H;
     }
 
-    for (const li of page.lines) {
-      if (li.key === 'date') continue; // already drawn above the title
-      drawBodyLine(li.text, li.dim ? 0.60 : 0.85);
-    }
-
-    // Branding — pinned to bottom of panel
-    const brandY = zoneH + panelH - 36;
-    ctx.font      = '400 22px "DM Mono", monospace';
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.textAlign = 'left';
-    if (bakerName) ctx.fillText(l === 'fr' ? `Préparé par ${bakerName}` : `Baked by ${bakerName}`, 72, brandY);
-    ctx.textAlign = 'right';
-    ctx.fillText(l === 'fr' ? 'Préparé avec bakerhub.app' : 'Planned with bakerhub.app', 1080 - 72, brandY);
+    // Branding, pinned to the bottom of the panel.
+    const brandY = zoneH + panelH - 40;
+    ctx.font = `500 30px ${displayFontFamily()}`;
+    ctx.fillStyle = soft;
+    if (bakerName) { ctx.textAlign = 'left'; ctx.fillText(l === 'fr' ? `Préparé par ${bakerName}` : `Baked by ${bakerName}`, 72, brandY); }
+    ctx.textAlign = bakerName ? 'right' : 'left';
+    ctx.fillText('bakerhub.app', bakerName ? 1080 - 72 : 72, brandY);
 
     return canvas;
   }
@@ -1069,7 +1069,7 @@ export default function ShareCard({
               {l === 'fr' ? 'Photos' : 'Photos'}
               <span style={{ opacity: 0.5, marginLeft: '6px', textTransform: 'none' as const, letterSpacing: 0 }}>
                 {photoCount === 0
-                  ? (l === 'fr' ? '(aucune — carte protocole)' : '(none — protocol card)')
+                  ? (l === 'fr' ? '(aucune)' : '(none)')
                   : (l === 'fr' ? `(${photoCount} sur ${maxPhotos})` : `(${photoCount} of ${maxPhotos})`)}
               </span>
             </div>
@@ -1174,7 +1174,7 @@ export default function ShareCard({
 
         {/* Caption is optional; the image preview remains the main task. */}
         <details>
-          <summary style={{ minHeight: '44px', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>{l === 'fr' ? 'Ajouter une légende' : 'Add a caption'}</summary>
+          <summary className="bh-chevron" style={{ minHeight: '44px', display: 'flex', alignItems: 'center', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>{l === 'fr' ? 'Ajouter une légende' : 'Add a caption'}</summary>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
             <div style={{ ...sectionLbl, marginBottom: 0 }}>{l === 'fr' ? 'Légende' : 'Caption'}</div>
             <span style={{
@@ -1213,7 +1213,7 @@ export default function ShareCard({
               cursor: 'pointer', transition: 'all 0.15s ease',
             }}
           >
-            {copied ? (l === 'fr' ? 'Copié ! ✓' : 'Copied! ✓') : (l === 'fr' ? 'Copier la légende' : 'Copy caption')}
+            {copied ? (l === 'fr' ? 'Copié' : 'Copied') : (l === 'fr' ? 'Copier la légende' : 'Copy caption')}
           </button>
         </details>
 
@@ -1246,7 +1246,7 @@ export default function ShareCard({
             : (l === 'fr' ? (pageCount > 1 ? 'Partager les images' : 'Partager l’image') : (pageCount > 1 ? 'Share images' : 'Share image'))}
         </button>
         <details style={{ marginTop: '8px' }}>
-          <summary style={{ minHeight: '44px', display: 'list-item', cursor: 'pointer', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', fontSize: '13px' }}>{l === 'fr' ? 'Télécharger ou copier' : 'Download or copy'}</summary>
+          <summary className="bh-chevron" style={{ minHeight: '44px', display: 'flex', alignItems: 'center', cursor: 'pointer', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', fontSize: '13px' }}>{l === 'fr' ? 'Télécharger ou copier' : 'Download or copy'}</summary>
           <button disabled={generating} onClick={() => handleShare(true)} style={{ width: '100%', minHeight: '44px', border: '1px solid var(--border)', borderRadius: '12px', background: 'transparent', color: 'var(--char)', cursor: 'pointer' }}>{l === 'fr' ? (pageCount > 1 ? 'Télécharger les images' : 'Télécharger l’image') : (pageCount > 1 ? 'Download images' : 'Download image')}</button>
         {canCopyImage && (
           <button
@@ -1264,7 +1264,7 @@ export default function ShareCard({
             }}
           >
             {imgCopied
-              ? (l === 'fr' ? 'Image copiée ✓ — collez-la où vous voulez' : 'Image copied ✓ — paste it anywhere')
+              ? (l === 'fr' ? 'Image copiée — collez-la où vous voulez' : 'Image copied — paste it anywhere')
               : copyingImg
               ? (l === 'fr' ? 'Copie…' : 'Copying…')
               : (l === 'fr' ? 'Copier l’image' : 'Copy image to clipboard')}
@@ -1394,7 +1394,7 @@ export default function ShareCard({
                             background: on ? 'var(--gold)' : 'transparent',
                             color: '#2B2420', fontSize: '11px', fontWeight: 700,
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          }}>{on ? '✓' : ''}</span>
+                          }}>{on ? <Tick size={12}/> : ''}</span>
                           <span style={{
                             flex: 1, fontSize: '12.5px', lineHeight: 1.35,
                             color: on ? '#fff' : 'rgba(255,255,255,0.22)',

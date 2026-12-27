@@ -5,11 +5,11 @@ const navigator=page=>page.locator('.bh-bake-navigator-trigger');
 async function anonymous(page){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
 }
-async function oneTitle(page,name,focus=true){
+async function oneTitle(page,name,focus=true,stepTitle=false){
  const h1=page.locator('h1:visible');
  await expect(h1).toHaveCount(1);
  if(name)await expect(h1).toHaveText(name);
- if(focus)await expect.poll(()=>page.evaluate(()=>document.activeElement?.tagName==='H1'&&document.activeElement.classList.contains('bh-page-title'))).toBe(true);
+ if(focus)await expect.poll(()=>page.evaluate(step=>(document.activeElement?.tagName==='H1'||step&&document.activeElement?.hasAttribute('data-direct-title'))&&document.activeElement.classList.contains('bh-page-title'),stepTitle)).toBe(true);
 }
 async function seed(page,{bread=false,mode='simple',locale='en',style}={}){
  await anonymous(page);
@@ -37,9 +37,9 @@ async function go(page,label,locale){
 for(const bread of [false,true])test(`generated ${bread?'bread':'pizza'} views each have one H1`,async({page})=>{
  await seed(page,{bread});
  // 14 Nov 2026: Preparation and Baking & serving open on their own visible title.
- await go(page,'Preparation','en');await oneTitle(page,'Preparation');
+ await go(page,'Preparation','en');await oneTitle(page,'Preparation',true,true); // round 114: the section opens on its next step, whose title is what is read
  await go(page,'Recipe','en');await oneTitle(page,'Heading audit');
- await go(page,'Baking & serving','en');await oneTitle(page,'Baking & serving');
+ await go(page,'Baking & serving','en');await oneTitle(page,'Baking & serving',true,true);
  await go(page,'Shopping list','en');await oneTitle(page,bread?'Heading audit':'Shopping list');
  await go(page,'My choices','en');await oneTitle(page,'What would you like to change?'); // round 76
 });
@@ -58,11 +58,12 @@ for(const locale of ['en','fr'])test(`${locale}: Simple setup steps start at one
  await expect(page.locator('[data-each-pizza]:visible')).toHaveText(fr?/^\d+\s?g de pâte par mouleAjuster$/:/^\d+ g of dough per panSet weight$/); // round 64: the pan's dough weight, from the tray size; round 67 (11): "Set weight" at the line's end, no separator
 });
 
+// Round 114: the Recipe's day and time, then what it makes, are two lines of one control.
 test('recipe card repeats the pan size, and follows imperial units',async({page})=>{
  await page.addInitScript(()=>{try{localStorage.setItem('bh_units','imperial');}catch{}});
  await seed(page,{style:'pan'});
  await go(page,'Recipe','en');
  // Round 7: one line led by the day, the weight of each in the units chosen; the times box is gone (the plan carries the times).
- await expect(page.locator('.bh-bake-context [data-bake-summary]')).toHaveText(/^\w{3} \d+ \w{3} · \d+:\d{2}(am|pm) · 2 × \d+(\.\d)? oz Pan$/);
+ await expect(page.locator('.bh-bake-context [data-bake-summary]')).toHaveText(/^\w{3} \d+ \w{3} · \d+:\d{2}(am|pm)2 × \d+(\.\d)? oz Pan$/);
  await expect(page.locator('.bh-bake-context [data-recipe-when]')).toHaveCount(0);
 });

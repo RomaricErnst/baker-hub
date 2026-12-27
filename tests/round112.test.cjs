@@ -162,6 +162,7 @@ test('C4: an answer to the question is not a tick: no more "Done?" holds than fo
 });
 test('C2: the Recipe\'s status card reads Home\'s question',()=>{
  assert.match(page,/return entry\?homeQuestion\(\{\.\.\.entry,eatTime:\+eatTime,session:\{\.\.\.entry\.session,execution,mixExecution\}\},executionClock,locale\):undefined;/);
- assert.match(page,/commercialMethod==='none'&&homeAsk!==undefined\?homeAsk!=='mix'/);
- assert.match(page,/superseded=\{!mixExecution&&homeAsk!==undefined\?homeAsk!=='mix'/);
+ // Round 114: the status card is gone; the bar and the forward buttons read the same question.
+ assert.match(page,/if\(homeAsk==='mix'\)return dueLine\(fr\?'Pétrir la pâte':'Start Dough'\);/);
+ // (as above)
 });

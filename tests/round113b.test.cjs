@@ -74,18 +74,18 @@ test('A3: planned bakes, the rating and a cooling loaf each keep their place on 
  const rye=J.homeLayout({rows:[live('a',now+H),live('rye',now+20*H,{cooling:{kind:'nextDay',slice:now+20*H}})],over:[],draft:false,now});
  assert.deepEqual([rye.soon.length,rye.more],[1,0]);
  // The page draws both rows: the rating no longer stands where the count was.
- assert.match(page,/if \(plan\.rateLast && plan\.rate && plan\.primary\) \{[^\n]+\}\n\s*if \(plan\.more > 0\) rows\.push/);
+ // Round 114: the rating is a link of its own beside "My bakes · 1 planned".
+ assert.match(page,/if \(plan\.rateLast && plan\.rate && p\)/);assert.match(page,/plan\.more > 0 \? \(fr \?/);
  assert.match(read('app/lib/localJournal.ts'),/dispatchEvent\(new Event\('bh-journal-changed'\)\)/);
 });
 
-test('A3: an unfinished plan set aside by another bake is kept once, shown, hidden, continued',()=>{
+test('A3: an unfinished plan set aside by another bake is kept once, shown, continued',()=>{
  const draft={version:1,savedAt:5,bakeType:'bread',styleKey:'focaccia',numItems:1,itemWeight:900,eatTime:null,recipeGenerated:false};
  assert.equal(Session.keptDraft(),null);
  assert.ok(Session.archiveLocalBake(draft));assert.equal(Session.keptDraft(),null); // "start a new bake": not kept (13 Nov 2026)
  assert.ok(Session.archiveLocalBake(draft,true));assert.ok(Session.archiveLocalBake({...draft,savedAt:6,kitchenTemp:22},true));
  assert.equal(Session.localBakes().filter(r=>r.home).length,1);
  const kept=Session.keptDraft();assert.equal(kept.session.styleKey,'focaccia');assert.equal(kept.home,'shown');
- Session.markKeptDraft(kept.id,'hidden');assert.equal(Session.keptDraft().home,'hidden');
  Session.dropKeptDraft(kept.session);assert.equal(Session.keptDraft(),null);
  // A made recipe, or a draft the baker hid, is never kept there.
  Session.archiveLocalBake({...draft,styleKey:'baguette',recipeGenerated:true},true);Session.archiveLocalBake({...draft,styleKey:'pita',hiddenFromHome:true},true);
@@ -183,7 +183,8 @@ test('B12: the strip keeps its words during a short step',()=>{
   assert.equal(words(L.stripLayout(segs,width,l=>l.length*6.5,2))<2,true); // what p3 saw at 9:45am
   assert.ok(words(L.stripLayoutFor(segs,width,l=>l.length*6.5,2))>=3);
  }
- assert.match(read('app/components/BakeLine.tsx'),/\$\{until\.slice\(1\)\} \$\{fr \? 'dans' : 'in'\} \$\{left\}/);
+ // Round 114: the strip's middle holds "All steps"; the time left is the step's own (no countdown on the strip).
+ assert.doesNotMatch(read('app/components/BakeLine.tsx'),/data-strip-left/);
 });
 
 test('B13: a poolish refused for too long says why; the flour estimate is for a direct dough',()=>{

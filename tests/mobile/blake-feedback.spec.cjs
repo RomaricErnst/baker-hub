@@ -1,5 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
-const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {HOME_RESUME,resumeBake}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 // 14 Nov 2026: the flour basis sits behind Adjust on Quantity, in Simple and Custom alike.
 for(const lang of ['fr','en'])test(`${lang}: Quantity asks only how many; the flour basis waits behind Adjust and survives reload`,async({page})=>{
  const fr=lang==='fr';
@@ -22,7 +22,7 @@ for(const lang of ['fr','en'])test(`${lang}: Quantity asks only how many; the fl
  const resume=page.locator(HOME_RESUME);
  // Round 94: home's rows come from an effect after the first paint; wait for the draft's row or the bake itself.
  await expect(resume.or(page.locator('[data-adjust-weight]')).first()).toBeVisible({timeout:20000});
- if(await resume.count())await resume.tap();
+ if(await resume.count())await resumeBake(page); // round 114: a draft waits in My bakes
  await page.locator('[data-adjust-weight]').tap();
  await expect(flour).toHaveValue('750');
  await expect(page.locator('[data-flour-basis="off"]')).toBeVisible();
@@ -61,7 +61,7 @@ test('compact navigation reaches every section above the footer and Custom keeps
  const last=summary.getByRole('button').last();
  await last.scrollIntoViewIfNeeded();
  await expect(last).toBeInViewport();
- await summary.getByRole('button',{name:'Terminé',exact:true}).tap();
+ await summary.getByRole('button',{name:'Fermer',exact:true}).tap();
  // Custom opens on its equipment page.
  await page.getByRole('button',{name:/^Four à bois \/ en briques/}).tap();
  await actions.locator('[data-bh-forward]:visible').tap();

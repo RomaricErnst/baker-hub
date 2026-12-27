@@ -44,7 +44,7 @@ test('1: Preparation ends before the oven; the oven steps are Baking & serving\'
   a.match(c,/const inList = \(n: number\) => \{ if \(!phase\) return false; const p = pageByKey\.get\(pageKeyOf\(n\)\); return p \? p\.phase === phase : stepRefs\.current\[n\]\?\.dataset\.guidePhase === phase; \};/);
   a.doesNotMatch(c,/prepCookSteps|ovenRowHere|const overviewAction =/);
   // Preparation's last page leads on with "Baking & serving →" (it starts nothing): the due oven step, else the landing.
-  a.match(c,/data-direct-oven className=\{oven\.className\}[^\n]*onClick=\{\(\) => \{ if \(guideMark\?\.cooking\) goToCookingStep\(guideMark\.step\); else onNavigateToCooking\?\.\(\); \}\}/);
+  a.match(c,/'data-direct-oven': ''[\s\S]{0,900}goToSectionStep\(nextPage\)/); // round 114: the button names the oven's first step
 });
 
 test('1: the green line and "All steps" read the whole day; a row of the other section opens that section on its step',()=>{
@@ -52,7 +52,8 @@ test('1: the green line and "All steps" read the whole day; a row of the other s
   // Round 82: the day is read page by page (one kitchen visit each), the oven's last; the sheet has one row per page.
   // Was: dayOrder = [...sectionSteps('preparation'), ...sectionSteps('cooking')]; nextOutstanding({ read: s, …; dayOrder.map(n => { const folds = foldsOf(n);
   a.match(c,/const dayOrder = directOn \? guidePages\.map\(p => p\.key\) : \[\];/);
-  a.match(c,/return nextOutstanding\(\{ read: key, order: dayOrder,/);
+  // Round 114: the green line is gone; the bar's button reads the same order (`nextPage`).
+  a.match(c,/dayOrder\[dayOrder\.indexOf\(readStep\) \+ 1\]/);
   a.match(c,/const rows: SheetRow\[\] = dayOrder\.map\(k => \{ const acts = pageActions\(k\);/);
   a.match(c,/onPick=\{n => \{ setSheetOpen\(false\); if \(inList\(n\)\) goDirect\(n\); else goToSectionStep\(n\); \}\}/);
   // A home row or reminder at an oven step's time opens Baking & serving on it (round 60's routing, kept).
@@ -78,7 +79,7 @@ test('2: Baking & serving opens on the due oven step, else the step last read, e
   a.match(c,/const readStep = !directOn \? 0 : arrivalOutcome\?\.kind === 'open' \? arrivalOutcome\.page : openKey > 0 && inList\(openKey\) \? openKey\n\s+: directDue \|\| \(rememberedKey > 0/);
   // The page's section title is for screen readers there too; the bar's "Next" gives way to the green line likewise.
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\) && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>/);
-  a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\)&&typeof guideClock\.readNext==='number'/);
+  // Round 114: the bar says the next step on every section (`barLine`).
 });
 
 test('2: the last oven page goes on to the rating once every step is done, else the bake order with pizzas, else nothing',()=>{
@@ -87,7 +88,7 @@ test('2: the last oven page goes on to the rating once every step is done, else 
   a.match(c,/if \(\(cookingAllDone \|\| pizzaBakePassed && !bakeOrderOnBar\) && onRate\) \{ const rate = oneLineCta\(fr \? 'Noter cette fournée' : 'Rate this bake'\);/);
   // Round 95: the button names the page it opens, the cards page "My pizzas" / « Mes pizzas » (it read "Bake order").
   a.match(c,/if \(bakeOrderOnBar\) \{ const order = oneLineCta\(fr \? 'Mes pizzas' : 'My pizzas'\);/);
-  a.match(c,/return <>\{back\}<span \/><\/>;/);
+  a.match(c,/return <>\{undo\}\{back\}<div ref=\{setDoneHost\} className="bh-done-host"\/><span \/><\/>;/);
   for(const [lang,label] of [['en','My pizzas →'],['fr','Mes pizzas →']]){
     const html=render(props({phase:'cooking',locale:lang,pizzasChosen:true,onNavigateToPizzaParty:()=>{}}),lang);
     a.ok(html.includes(`aria-label="${label}"`),lang);
@@ -109,7 +110,7 @@ test('3: one sentence per fact: the floor check is the Bake step\'s launch condi
     const pre=part(html,lang==='fr'?'Préchauffer le four':'Preheat the oven'),bake=part(html,lang==='fr'?'Cuire les pizzas':'Bake the pizzas');
     a.doesNotMatch(pre,/Allow 30–45 min|Comptez 30–45 min|Allow the full preheat|Respectez le préchauffage complet/,`${lang} ${construction}: the time line gives the duration`);
     a.doesNotMatch(pre,/infrared|infrarouge|Check the floor temperature|Contrôlez la température de la sole/,`${lang} ${construction}: the floor check is the Bake step's`);
-    a.match(bake,lang==='fr'?/Enfournez quand la sole affiche 400–450/:/Launch when the floor reads 400–450/);
+    a.match(bake.replace(/<\/?strong[^>]*>/g,''),lang==='fr'?/Enfournez quand la sole affiche 400–450/:/Launch when the floor reads 400–450/);
     if(construction==='masonry')a.match(bake,/let it recover between pizzas/);
   }
   // The reasons stay, under the preheat's time line (the direct page's detail).
@@ -118,7 +119,7 @@ test('3: one sentence per fact: the floor check is the Bake step\'s launch condi
   for(const s of ['The stone must heat through, not just its surface.','La pierre doit chauffer à cœur, pas seulement en surface.','Flame active throughout: the mass must saturate, not just the surface.','The cavity must be fully saturated with steam.','The tray must hold its heat through each pizza.'])a.ok(guide.includes(s),s);
   // Untimed preheat (no planned preheat): the duration line stays.
   const untimed=props({ovenType:'pizza_oven',ovenConstruction:'tabletop'});untimed.schedule={...untimed.schedule,preheatStart:undefined};
-  a.match(part(pager(untimed),'Preheat the oven'),/Allow 30–45 min to preheat/);
+  a.match(part(pager(untimed),'Preheat the oven').replace(/<\/?strong[^>]*>/g,''),/Allow 30–45 min to preheat/);
   // The steam oven's message list (breads with no bake profile of their own): "Allow full preheat" goes with a timed preheat.
   a.match(c,/\.filter\(\(_, index\) => !\(ovenType === 'steam_oven' && index === 1 && preheatTimed\)\)/);
   a.match(en.bakeGuide.preheat.steam.steps[1].bold,/^Allow full preheat/);

@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -40,8 +41,8 @@ async function keyTimesShape(page,fr){
  // Round 76: no link to Preparation in Key times; the Recipe's own button goes there.
  await expect(p.locator('[data-plan-all-prep]')).toHaveCount(0);
  const next=page.locator('[data-recipe-next]:visible');
- await expect(next).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
- expect(await lines(next)).toBe(1);
+ await expect(next).toHaveAccessibleName(fr?/^(Carte des pizzas|Liste de courses|Préparation)/:/^(Pizza menu|Shopping list|Preparation)/) /* round 114: the way on before the plan starts */;
+ expect(await lines(next.locator('.bh-step-cta-name'))).toBe(1);
  return p.locator('[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
 }
 /** Back from Preparation lands on the same Recipe scroll. */
@@ -119,7 +120,7 @@ for(const lang of ['en','fr']){
     const times=await plan(page).locator('[data-plan-time]').allInnerTexts();
     expect(times[0]).toMatch(L(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /,/^(lun|mar|mer|jeu|ven|sam|dim)\. /));
     await expect(plan(page).locator('[data-key-folds]').first()).toContainText(L(/fold/,/rabat/)) /* round 65: the folds are one row */;
-    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button
+    await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
     await expect(page.locator('body')).not.toContainText('Make your');
     if(!fr)await expect(page.getByText('Make Poolish').filter({visible:true}).first()).toBeVisible();
     await noOverflow(page);

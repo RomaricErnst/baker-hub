@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
@@ -147,17 +148,19 @@ for(const lang of ['en','fr']){
    await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
    const next=page.locator('.bh-direct-bar [data-step-next]');
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
-   await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
+   // Round 114: the poolish asks about itself, so the step after it is not the brown one.
+   await expect(next).toHaveAttribute('data-cta-tone','later');
    // Next step reads the next step; never a tick on the way: the poolish step is not done.
-   for(let i=0;i<6;i++){await next.tap();if(await openStep(page).locator('[data-not-yet]').count())break;}
+   for(let i=0;i<6;i++){await nextStep(page);if(await openStep(page).locator('[data-not-yet]').count())break;}
    await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
    await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
    // A step read early says so, and its tick is plain.
    // Round 81 (coordinator): on the step's time line, "· in 24 h 15" (its time is not said a second time).
    await expect(openStep(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(/^\s·\sin\s\d/,/^\s·\sdans\s\d/)); // Round 108: the countdown's spaces are no-break, so it never wraps; \s matches both.
-   await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);
+   // Round 114 (coordinator): the poolish is still to make, so a step after it offers no tick yet.
+   await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(0);
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
-   const line=page.locator('[data-navigator-line]:visible');
+   const line=page.locator('section[data-direct-step]:visible [data-all-steps]') /* round 114: the strip is on the step's page */;
    await expect(line.locator('[data-strip-seg="pref"]')).toContainText('Poolish');
    // Round 50 (9): widths in proportion to time; at 320 px the fridge keeps its length ("10 h 15"), its place word when it fits.
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
@@ -171,7 +174,7 @@ for(const lang of ['en','fr']){
    // Round 78: the page opens on the next thing to do (no word: it is not due yet), with what follows it in the green line.
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText('');
-   await expect(line.locator('[data-strip-left]')).toContainText(L(/ in \d/,/ dans /)); // round 48 (7); round 50 (9): Now said once; round 113 (B12): "… in 7 h 15"
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L(/ in \d/,/ dans /)); // round 48 (7); round 50 (9): Now said once; round 113 (B12): "… in 7 h 15"
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});
@@ -209,12 +212,12 @@ for(const lang of ['en','fr']){
      // app knows); answered "as planned", the clock leads again.
      await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).not.toContainText(L('Rising','En pousse'));
      await page.locator('[data-late-planned]').filter({visible:true}).first().tap();
-     await page.locator('.bh-direct-bar [data-step-next]:visible').tap();
+     await nextStep(page);
     }
     await expect(shown).not.toHaveAttribute('data-guide-action','true',{timeout:15000});
     await page.evaluate(()=>window.scrollTo(0,0));}
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
-   await expect(bar).toContainText(L('Rising · ','En pousse · '));
+   await expect(bar).toContainText(L('Now: at room temperature','Maintenant : à température ambiante')) /* round 114: the line shows the next step; where the dough is stays in its spoken text */;
    await expect(bar).not.toContainText(L(' · now',' · maintenant'));
    // Round 55 (Bangkok): a same-day plan shows its strip too.
    await expect(page.locator('[data-bake-strip]')).toHaveCount(1);

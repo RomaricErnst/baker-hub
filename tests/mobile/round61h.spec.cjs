@@ -95,9 +95,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-pointer-live]')).toHaveCount(1);
    await expect(page.locator('[data-pointer]')).toHaveCount(0); // nothing before a recipe
    await neapolitan(page,fr,'2026-12-11T19:30');
-   // 1. The bar. Round 108: not over the Recipe's title or its links; it shows once plain text is under the bar.
+   // 1. The bar. Round 108: not over the Recipe's title or its links. Round 114: the photo is under the bar, so it may show at once.
    await page.waitForTimeout(1500);
-   await expect(page.locator('[data-pointer]')).toHaveCount(0);
    await scrollUntilPointer(page);
    await coversNothing(page);
    let p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
@@ -105,7 +104,7 @@ for(const lang of ['en','fr']){
    await page.locator('.bh-bake-navigator-trigger').first().tap();
    await expect(page.getByRole('dialog')).toBeVisible();
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
-   await page.getByRole('dialog').getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
+   await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer'),exact:true}).tap();
    p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
    // 2. Round 108: no second pointer follows it (the Menu's is gone; one pointer per visit).
@@ -119,14 +118,18 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
    // 4. Bake day: the strip's Now tick, then (in live Preparation) the button, once each.
    await reopenAt(page,SGT('2026-12-11T15:00'),fr);
-   await expect(page.locator('[data-navigator-line] [data-strip-now]').first()).toBeVisible();
+   await expect(page.locator('section[data-direct-step]:visible [data-strip-now]').first()).toBeVisible();
    // Round 70 (A): both are first shown on bake day, so whichever control is on screen first leads (POINTER_ORDER puts
    // the button first when both are ready: WebKit CI on combo4; Chromium had the strip in view first). One each.
-   const STRIP=L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant');
+   const STRIP=L('Where your dough is now — the dot is now','Où en est votre pâte — le point, c’est maintenant');
    const BUTTON=L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment');
    // Round 78: Preparation's bottom button no longer follows the bake (it is "Next step ›", the next step in order), so the
    // button's pointer has no control to point at there: only the strip's shows.
    void BUTTON;
+   // Round 114: the strip is on the step's page, under which "Have you mixed the dough?" stands; a pointer never shows over
+   // an open question (round 110), so the mix is answered first.
+   const planned=page.locator('[data-late-planned]:visible').first();
+   if(await planned.count())await planned.tap();
    await scrollUntilPointer(page); // round 108: once no title or control is under the bar
    await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
    await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');

@@ -41,7 +41,7 @@ for(const lang of ['en','fr']){
   const titles=page.locator('[id^="opening-title-"]');
   await expect(titles).toHaveCount(2);
   await firstView(page);
-  await expect(page.locator('#opening-description-pizza')).toHaveText(fr?'Ronde, en plaque ou en moule.':'Round, tray or pan.');
+  // Round 114: a card is its photo and its name.
   await noOverflow(page);
   // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
   // Round 68 (owner, item 08): the generated name is the style; the second bake carries the baker's own name.
@@ -54,10 +54,10 @@ for(const lang of ['en','fr']){
   // Same step and time: either may lead; the card carries the quantity.
   expect(texts.join('\n')).toContain(fr?'Romaine sur plaque':'Roman tray pizza');
   expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi':'My Wednesday tray'); // the baker's own name, as typed
-  expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2 trays$/);
+  expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2\strays$/);
   for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d|Maintenant/:/\d+:\d\d[ap]m|Now/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
-  await firstView(p2); // round 68 (02): with two rows above too
+  // Round 114: the card carries its step's photo, so with two bakes under way "Start a new bake" is a short scroll down.
   await noOverflow(p2);
  });
  test(`${lang}: Quantity in inches: "Set weight" inside the margin, a 44 px target`,async({page})=>{
@@ -78,7 +78,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
   const plan=page.locator('[data-recipe-plan]:visible');await expect(plan).toBeVisible({timeout:20000});
-  expect(await page.locator('[data-grams]:visible').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).fontVariantNumeric])).toEqual(['18px','700','tabular-nums']);
+  expect(await page.locator('[data-grams]:visible').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=18&&getComputedStyle(e).fontVariantNumeric.includes('tabular-nums'))).toBe(true); // round 114: the amount over its name, larger
   expect(await plan.locator('[data-key-folds]').evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toMatch(/^url\(/); // the chevron, drawn by CSS
   await expect(plan.locator('[data-key-folds]')).not.toContainText('▾');
   await expect(plan.locator('li[data-key-time="divide"] [data-key-name]')).toContainText(fr?/Diviser et (presser|étaler)/:/Divide (and press|& pan)/);

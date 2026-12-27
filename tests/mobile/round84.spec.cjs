@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -43,7 +44,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T18:30'),lang,state:fixture('r73-neapolitan.json')});
   await toSection(page,fr?/^Préparation/:/^Preparation/);
   await open(page,L(/Start Dough/,/Pétrir/));
-  for(let i=0;i<12;i++){await noWhy(page);const nx=page.locator('.bh-direct-bar:visible [data-step-next]');if(!(await nx.count()))break;await nx.tap();await page.waitForTimeout(200);}
+  for(let i=0;i<12;i++){await noWhy(page);const nx=page.locator('.bh-direct-bar:visible [data-step-next]');if(!(await nx.count()))break;await nextStep(page);await page.waitForTimeout(200);}
   await open(page,L(/Shape the balls/,/Façonner/));
   const p=await tips(page,fr);
   await expect(p).toContainText(L('For 260 g balls, aim for roughly 250–270 g.','Pour des pâtons de 260 g, visez environ 250 à 270\u00a0g.'));

@@ -16,10 +16,11 @@ test('homeLayout: the most urgent bake is the card, late key steps first, then b
  const rows=[row('later',NOW+30*H),row('soon',NOW+5*H),row('now',NOW-10*60000),row('late',NOW-H,{ask:'mix'})];
  const home=J.homeLayout({rows,over:[],draft:true,now:NOW});
  assert.equal(home.primary.entry.id,'late');
- assert.deepEqual(home.soon.map(r=>r.entry.id),['now','soon']);
- assert.equal(home.more,1);assert.equal(home.again,null);assert.equal(home.draft,true);
- // Within 12 h earns a row; beyond, "N more scheduled".
- const edge=J.homeLayout({rows:[row('a',NOW+H),row('b',NOW+12*H),row('c',NOW+12*H+60000)],over:[],draft:false,now:NOW});
+ // Round 114: rows go up to the end of tomorrow (`homeSoonUntil`), then "My bakes · N planned" (it was 12 h).
+ assert.deepEqual(home.soon.map(r=>r.entry.id),['now','soon','later']);
+ assert.equal(home.more,0);assert.equal(home.again,null);assert.equal(home.draft,true);
+ const until=J.homeSoonUntil(NOW);
+ const edge=J.homeLayout({rows:[row('a',NOW+H),row('b',until),row('c',until+60000)],over:[],draft:false,now:NOW});
  assert.deepEqual([edge.primary.entry.id,edge.soon.map(r=>r.entry.id),edge.more],['a',['b'],1]);
  // Rate rows never reach home (ratings live in My bakes).
  const rate=J.homeLayout({rows:[{...row('r',NOW-3*H),rate:true}],over:[],draft:false,now:NOW});
@@ -48,7 +49,7 @@ test('homeLayout: after the bake, Bake again the last bake; "Rate your last bake
  home=J.homeLayout({rows:[row('next',NOW+3*H)],over:[last],draft:true,now:NOW});
  assert.equal(home.again,null);assert.equal(home.rateLast,true);assert.equal(home.rate.id,'last');
  // Round 110 (3.1): a bake whose dough exists keeps its row beyond 12 h; a plan not started is "more scheduled".
- home=J.homeLayout({rows:[row('a',NOW+H),{...row('loaf',NOW+18*H),started:true},row('plan',NOW+18*H)],over:[],draft:false,now:NOW});
+ home=J.homeLayout({rows:[row('a',NOW+H),{...row('loaf',NOW+60*H),started:true},row('plan',NOW+60*H)],over:[],draft:false,now:NOW});
  assert.deepEqual([home.soon.map(r=>r.entry.id),home.more],[['loaf'],1]);
 });
 test('missedMixStep: a mix late by more than 15 min, unticked, while the clock is still on it',()=>{
@@ -100,7 +101,7 @@ test('page: no mini timeline, no Rate rows, no "unfinished", no "more planned" o
  const page=fs.readFileSync('app/[locale]/page.tsx','utf8').replace(/\/\/.*$/gm,'').replace(/\/\*[\s\S]*?\*\//g,'');
  assert.doesNotMatch(page,/BakeLineMini/);assert.doesNotMatch(page,/data-live-line/);assert.doesNotMatch(page,/'unfinished'/);
  assert.doesNotMatch(page,/more planned/);assert.doesNotMatch(page,/data-live-rate/);
- assert.match(page,/Start a new bake/);assert.match(page,/Nouvelle fournée/);assert.match(page,/Reprendre mes choix/);
+ assert.match(page,/Start a new bake/);assert.match(page,/Nouvelle fournée/);/* round 114: the draft waits in My bakes, as "Draft" */ assert.match(fs.readFileSync('app/components/MyBakes.tsx','utf8'),/'Brouillon' : 'Draft'/);
  const session=fs.readFileSync('app/lib/session.ts','utf8');assert.match(session,/hiddenFromHome\?: boolean/);
 });
 
