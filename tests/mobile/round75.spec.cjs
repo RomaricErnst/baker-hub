@@ -34,14 +34,14 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T10:30'),store:contemporary,lang});
   await toSection(page,L(/^Recipe/,/^Recette/));
   const row=page.locator('[data-key-time="folds"]');
-  await expect(row.locator('[data-plan-time]')).toHaveText(L('4:53–5:06pm','16h53–17h06'));
+  await expect(row.locator('[data-plan-time]')).toHaveText(L('5:08–5:21pm','17h08–17h21'));
   const name=row.locator('[data-key-folds]');
   await expect(name).toHaveText(L('Fold both batches','Rabat par pétrissée'));
   const b=await name.boundingBox(),r=await row.boundingBox();
   expect(b.x+b.width).toBeLessThanOrEqual(r.x+r.width+0.5);
   await expect(page.locator('[data-key-times]')).not.toContainText(L('5:00pm','17h00'));
   await name.tap();
-  await expect(row.locator('[data-key-workload-list]')).toHaveText(L(/4:53pm\s*Batch 1 · Fold 1\s*5:06pm\s*Batch 2 · Fold 1/,/16h53\s*Pétrissée 1 · Rabat 1\s*17h06\s*Pétrissée 2 · Rabat 1/));
+  await expect(row.locator('[data-key-workload-list]')).toHaveText(L(/5:08pm\s*Batch 1 · Fold 1\s*5:21pm\s*Batch 2 · Fold 1/,/17h08\s*Pétrissée 1 · Rabat 1\s*17h21\s*Pétrissée 2 · Rabat 1/));
   await page.locator('[data-why-recipe] summary').tap();
   await expect(page.locator('[data-why-check]')).toHaveCount(1);
   await expect(page.locator('[data-why-check="fridge"]')).toHaveText(L('Fridges vary: the finger test decides, not the clock.','Chaque frigo est différent : fiez-vous au test du doigt.'));

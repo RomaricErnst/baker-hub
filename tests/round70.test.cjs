@@ -76,7 +76,7 @@ test('4: a tray or stone takes two loaves together; a Dutch oven one at a time, 
   a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'dutch_oven'),45,'without a weight, as before');
   a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'standard_bread',900),45);
   const tray=JSON.stringify(L.leanBreadBake('pain_campagne',900,'standard_bread',2).bake.en);
-  a.match(tray,/Score each loaf/);a.match(tray,/Slide both loaves together onto the hot tray/);
+  a.match(tray,/Turn each loaf out/);a.match(tray,/Slide both loaves together onto the hot tray/);
   a.match(read('app/[locale]/page.tsx'),/`Ready to slice ~\$\{shown\} · last loaf ~\$\{l\}`/); // round 76 wording
 });
 

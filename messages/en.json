@@ -1265,7 +1265,7 @@
         "steps": [
           {
             "bold": "Set both top and bottom elements to maximum",
-            "note": "most models reach temp in 15–20 min"
+            "note": "the air is hot in 15–20 min, the stone in about 30"
           },
           {
             "bold": "Do not open lid during preheat",
@@ -1278,7 +1278,7 @@
         ],
         "pitfalls": [
           "Opening lid mid-bake: electric ovens have a small cavity — every opening drops temp significantly",
-          "Under-preheating: stone needs 20–25 min — do not trust the oven's ready indicator alone"
+          "Under-preheating: the stone needs about 30 min — do not trust the oven's ready indicator alone"
         ]
       },
       "homeSteel": {
@@ -1555,7 +1555,7 @@
         ],
         "pitfalls": [
           "Opening lid mid-bake: small cavity loses heat very quickly",
-          "Under-preheating: stone needs 20–25 min — do not trust the oven's ready indicator alone",
+          "Under-preheating: the stone needs about 30 min — do not trust the oven's ready indicator alone",
           "Thick bases: electric pizza ovens suit thin Neapolitan and NY — thicker styles may under-bake the base"
         ]
       },

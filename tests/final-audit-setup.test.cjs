@@ -80,7 +80,7 @@ test('initial viennois recommendation reserves actual required cold time without
  const input={start:new Date(+bake-8*3600000),bake,from:new Date(+bake-12*3600000),to:new Date(+bake-4*3600000),now,blocks:[],kitchenTemp:22,preheatMin:45,mixerType:'stand',styleKey:'pain_viennois',numItems:1,mixingBatches:1};
  const result=schedule.findRequiredColdStart(input);
  assert.equal(result.found,true);assert.equal(+result.candidate.times.bake,+bake);
- assert.ok(+result.candidate.times.start < +input.start);
+ assert.ok(+result.candidate.times.start <= +input.start); // round 127: a shorter final rise leaves the 8 h plan its cold
  assert.ok(result.candidate.schedule.totalColdHours>=3);
  assert.ok(!result.candidate.schedule.preparationInvalid);
  const blocked=schedule.findRequiredColdStart({...input,blocks:[{from:input.from,to:bake,label:'Away'}]});

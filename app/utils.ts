@@ -2,7 +2,7 @@ import { formatClock, usReader } from './utils/units';
 import { formatDuration } from './utils/duration';
 import { comparableW } from './utils/flourStrength';
 import { starterBuild } from './utils/starterBuild';
-import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
+import { BREAD_FERMENTATION_DEFAULTS, ROLL_LATE_BREADS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
 import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, isDeepNight, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
@@ -616,6 +616,13 @@ function maxFinalProofHours(kitchenTemp: number, hasColdRetard: boolean): number
 /** Reference temperature of a style's `shapedProofH24` (°C). */
 const SHAPED_PROOF_REF_C = 24;
 
+/** Round 127 (Omar: a 3 h pita read "Bulk 5 min", then two hours shaped): a same-day dough at room temperature rises mostly
+ * in bulk; its shaped pieces proof at most this long at 24 °C (hours to the bake), as the recipes they follow: America's Test
+ * Kitchen, brioche sandwich loaves: about 1 h in bulk, about 1 h in the tin. Soft tins a little longer; thin breads less. */
+const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
+  batbout: 0.75, fougasse: 0.75, kebab_bread: 1, pan_bagnat: 1, panuozzo: 1,
+};
+
 /** Longest final proof (apprêt) of a style's shaped pieces in this kitchen (hours).
  * A style with `shapedProofH24` (baguette, 20 Nov 2026 round 7) proofs at most that many
  * hours at 24 °C, converted to the kitchen by the yeast model's activity and rounded to the
@@ -630,7 +637,7 @@ const SHAPED_PROOF_REF_C = 24;
  * proof (1 h before the preheat): at 20 °C with a 45 min preheat, 1.25 h + 0.75 h = 2 h to the bake. */
 export function styleMaxFinalProofHours(styleKey: string, kitchenTemp: number, hasColdRetard: boolean, isSourdough: boolean, preheatH = 0): number {
   const generic = maxFinalProofHours(kitchenTemp, hasColdRetard);
-  const ref = isSourdough ? undefined : STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24;
+  const ref = isSourdough ? undefined : STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24 ?? (hasColdRetard ? undefined : ROOM_SHAPED_PROOF_H24[styleKey]);
   if (!ref) return generic;
   const toBakeH = Math.round(ref * yeastActivity(SHAPED_PROOF_REF_C) / yeastActivity(kitchenTemp) * 4) / 4;
   return Math.min(generic, Math.max(1, toBakeH - Math.max(0, preheatH)));
@@ -900,9 +907,9 @@ const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHReq
   pain_au_seigle: { ...BREAD_FERMENTATION_DEFAULTS.pain_au_seigle, shapedProofH24: 1.25 },
   pain_seigle:   { coldH: 0,  rtH: 5 },                          // RT only: sweet 5h
   fougasse:      { coldH: 8,  rtH: 2 },                          // sweet: 10h
-  brioche:       { coldH: 8,  rtH: 2, coldHRequired: true },     // sweet: 10h
-  pain_mie:      { coldH: 8,  rtH: 2, coldHRequired: true },     // sweet: 10h
-  pain_viennois: { coldH: 6,  rtH: 2, coldHRequired: true },     // sweet: 8h
+  brioche:       { coldH: 8,  rtH: 2, coldHRequired: true, shapedProofH24: 2 },     // sweet: 10h
+  pain_mie:      { coldH: 8,  rtH: 2, coldHRequired: true, shapedProofH24: 1.75 },     // sweet: 10h
+  pain_viennois: { coldH: 6,  rtH: 2, coldHRequired: true, shapedProofH24: 1.5 },     // sweet: 8h
 };
 
 /** Lean shaped loaves that proof in the fridge and can bake straight from it
@@ -1909,7 +1916,7 @@ function buildScheduleOnce(
     if (+divisionEnd >= +fermentationEnd) schedule.preparationInvalid = true;
     if (!schedule.coldRetardStart) schedule.bulkFermHours = Math.max(0, (+schedule.divideBallTime - +schedule.bulkFermStart) / 3600000);
   }
-  if (styleKey === 'greek_pita') {
+  if (ROLL_LATE_BREADS.has(styleKey)) {
     // Greek pita is divided, relaxed, then rolled/docked immediately before
     // cooking. Keep the existing total fermentation window; allocate the
     // covered relaxation explicitly instead of a generic shaped proof.

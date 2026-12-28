@@ -406,8 +406,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
     ? `c’est cuit quand la croûte est brun foncé, que le dessous sonne creux et que le cœur atteint 96–${C(lang, 98)}`
     : `ready when the crust is deep brown, the base sounds hollow and the centre reaches 96–${C(lang, 98)}`;
   const score = (lang: Lang) => lang === 'fr'
-    ? s(many && !dutch ? 'Grignez chaque pain : une incision ou une croix' : 'Grignez le pain : une incision ou une croix', 'lame bien affûtée tenue à 30–45°, environ 1 cm de profondeur, d’un geste franc')
-    : s(many && !dutch ? 'Score each loaf: one slash or a cross' : 'Score the loaf: one slash or a cross', 'sharp blade held at 30–45°, about 1 cm deep, in one confident stroke');
+    ? s(many && !dutch ? 'Retournez chaque pain sur du papier cuisson, puis grignez : une incision ou une croix' : 'Retournez le pain sur du papier cuisson, puis grignez-le : une incision ou une croix', 'lame bien affûtée tenue à 30–45°, environ 1 cm de profondeur, d’un geste franc')
+    : s(many && !dutch ? 'Turn each loaf out onto baking paper, then score it: one slash or a cross' : 'Turn the loaf out onto baking paper, then score it: one slash or a cross', 'sharp blade held at 30–45°, about 1 cm deep, in one confident stroke');
   const rack = (lang: Lang) => lang === 'fr'
     // Round 84 (D8): why it cools before slicing is said once, on the Cool step.
     ? s('Posez le pain sur une grille', '')

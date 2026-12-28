@@ -4,7 +4,14 @@
 // answers once, the way a baker does, then goes on as before. Nothing here seeds storage: every answer is a tap.
 
 /** True while Home's card asks about the mix. */
-exports.mixAsked = page => page.locator('[data-home-primary][data-live-ask="mix"]').first().isVisible().catch(() => false);
+exports.mixAsked = page => page.locator('[data-home-primary][data-live-ask="mix"], [data-home-primary] [data-home-aside]').first().isVisible().catch(() => false);
+
+/** Round 126: once a later step is due the question is a small line on its page: go to the page that asks. */
+exports.toMixQuestion = async page => {
+  const aside = page.locator('[data-mix-aside]').filter({ visible: true }).first(), asks = page.locator('[data-late-not-yet]').filter({ visible: true }).first();
+  await aside.or(asks).first().waitFor({ timeout: 20000 });
+  if (await aside.isVisible()) await aside.tap();
+};
 
 /** On Home: the card that asks → the mix page → "Done at … (as planned)" → Home again (the card then names the step the
  *  clock is on). Does nothing, and returns false, when Home is not asking. */
@@ -47,6 +54,10 @@ exports.answerMixOnStep = async (page, timeout = 20000) => {
   const planned = page.locator('[data-late-question]').filter({ visible: true, hasText: /(?:mixed|started) the dough|(?:pétri|commencé) la pâte/ }).locator('[data-late-planned]').first();
   // A poolish or biga never recorded is asked about first on the mix page (round 110, 2.3): "Yes", then the mix's question.
   const pref = page.locator('[data-pref-ask-yes]').filter({ visible: true }).first();
+  // Round 126: once a later step is due, that step opens, with the question as a small line to its page (a poolish's first).
+  const aside = page.locator('[data-mix-aside]').filter({ visible: true }).first();
+  try { await planned.or(pref).or(aside).first().waitFor({ timeout }); } catch { return false; }
+  for (let i = 0; i < 2 && await aside.isVisible().catch(() => false); i++) { await aside.tap(); await answerPrefOnStep(page, 700); }
   try { await planned.or(pref).first().waitFor({ timeout }); } catch { return false; }
   if (await pref.isVisible().catch(() => false)) { await pref.tap(); try { await planned.waitFor({ timeout }); } catch { return false; } }
   await planned.tap();

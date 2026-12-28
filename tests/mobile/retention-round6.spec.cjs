@@ -59,7 +59,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // 7:05pm: the mix's 45 minutes and 15 more have passed (round 118; Home asked after 15 minutes, mid-rest).
  await reopen(page,'2026-11-20T11:05:00Z');
  // Round 94: late and nothing recorded, the card asks (as Preparation's late question does).
- await expect(page.locator('[data-home-step]')).toHaveText('Did you mix the dough?');
+ await expect(page.locator('[data-home-step], [data-home-aside]').filter({hasText:'Did you mix the dough?'})).toHaveCount(1); // round 126: beside a fold that is due
  await shot(page,'d1-home-now');
  // Round 111 (owner, 24 Dec 2026): Home asks until she answers, so Saturday's card would still ask; she answers here
  // ("as planned", `resume`), and the clock leads again: the bar says where the dough is (it read "Now: Start Dough").

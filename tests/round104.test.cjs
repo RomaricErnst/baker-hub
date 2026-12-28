@@ -32,7 +32,7 @@ test('"Not yet" answers in place: one card, never the bake-time page; Simple is 
   // Both "Not yet" handlers of a commercial dough open the card; only its no-plan fallback leads to the bake time.
   assert.match(page, /function requestRemainingMixPlan\(\) \{\s*if\(mixExecution\)return;\s*if\(yeastType==='sourdough'\)\{requestSourdoughMixReplan\(\);return;\}\s*openRescue\(/);
   assert.match(page, /if\(commercialMethod&&yeastType!=='sourdough'\)\{openRescue\(commercialMethod==='none'\?'mix':'preferment'\);return;\}/);
-  assert.match(page, /function rescueToBakeTime\(\)\{setRescue\(null\);setReplanRequested\(true\);editRecipeTiming\(\);\}/);
+  assert.match(page, /function rescueToBakeTime\(\)\{setRescue\(null\);setReplanRequested\(true\);editRecipeTiming\(true\);\}/);
   // Judged by round 72's start-now checks; nothing recorded before the button.
   assert.match(page, /check:\(mix,bake\)=>\{const r=startNowPlan\(at,mix,bake\);return r\|\|\+bake===\+eatTime\?\{ok:!!r\?\.valid\|\|\+bake===\+eatTime&&lateStartKeepsBake\(at\)/);
   // The late-start rule: the baker's yeast in band on the plan from now, no clash or night step the accepted plan lacked.
