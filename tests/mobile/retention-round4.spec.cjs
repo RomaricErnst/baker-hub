@@ -96,11 +96,11 @@ test.describe('item 3 · home rows',()=>{
   // Two baguette bakes (Sat and Sun); the guide was last shown in English; home on /fr at 320 px.
   await page.setViewportSize({width:320,height:700});
   const sun=loaf({startTime:Date.parse('2026-11-22T07:00:00Z'),eatTime:Date.parse('2026-11-22T12:00:00Z')});
-  await install(page,{bh_journal_v1:JSON.stringify([entryFor('sat',loaf()),entryFor('sun',sun)]),[planKey('sat')]:loafPlan(),[planKey('sun')]:loafPlan('2026-11-22')},'2026-11-21T09:45:00Z');
-  await reopen(page,'2026-11-21T09:45:00Z','/fr');
+  await install(page,{bh_journal_v1:JSON.stringify([entryFor('sat',loaf()),entryFor('sun',sun)]),[planKey('sat')]:loafPlan(),[planKey('sun')]:loafPlan('2026-11-22')},'2026-11-21T09:55:00Z');
+  await reopen(page,'2026-11-21T09:55:00Z','/fr');
   await shot(page,'rows-fr-320');
   const sat=page.locator('[data-live-bake="sat"]');
-  // Saturday 9:45: the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
+  // Saturday 9:55 (round 125: an unticked shaping stays 20 minutes into the rise after it): the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
   // Round 94 (owner design): the card leads with the time and the step, today's clock alone; Sunday's bake (21 h on) is
   // "Mes fournées · 1 autre prévue", so no twin day is needed.
   await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Sam. · Baguettes · 2 baguettes');

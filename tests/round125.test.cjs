@@ -32,3 +32,7 @@ test('an oven already on lets the bake move off the quarter hour',()=>{
   a.equal(pastBroken(old,[act('cold-out',16,15),act('preheat',17,55),act('bake',19,25)],done,at(16,18,30)),null);
   a.equal(pastBroken(old,[act('cold-out',16,30),act('preheat',18,0),act('bake',19,25)],done,at(16,18,30)),'done');
 });
+test('the first flour a baker names keeps the rye of a country loaf',()=>{
+  const picker=fs.readFileSync(path.join(__dirname,'../app/components/FlourPicker.tsx'),'utf8');
+  a.match(picker,/flour2: own\.flour2, ratio1: own\.ratio1/);a.match(picker,/chosen \|\| !own\?\.flour2/);
+});

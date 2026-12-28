@@ -61,14 +61,14 @@ for(const lang of ['en','fr']){const fr=lang==='fr',step=()=>'section[data-direc
   await expect.poll(()=>page.evaluate(()=>new Date(JSON.parse(localStorage.getItem('bh_session_v1')).eatTime).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Singapore'}))).toBe('20:'+t.slice(-2));
  });
 }
-for(const lang of ['en','fr'])test(`${lang}: the dough mixed, "Edit choices" and the quantity open the bake time in place, never a plan from the start`,async({page})=>{
+for(const lang of ['en','fr'])test(`${lang}: the dough mixed, "Edit choices" opens the bake time and the quantity its division, in place, never a plan from the start`,async({page})=>{
  await open(page,lang,'2026-12-24T19:30',(s,e)=>{});
  await page.locator('[data-home-primary]').first().tap();await require('./answer-mix.cjs').answerMixOnStep(page,8000);await page.waitForTimeout(800);
  for(const button of ['[data-edit-choices]:visible','[data-summary-edit]:visible']){
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('navigation',{name:/^(Your bake|Votre fournée)$/}).locator('button').filter({hasText:/^(Recipe|Recette)/}).first().tap();await page.waitForTimeout(700);
   await page.locator(button).first().tap();
-  await expect(page.locator('[data-remaining-timing], [data-remaining-editor]').first()).toBeVisible();
+  await expect(page.locator(button.includes('summary')?'[data-redivide]':'[data-remaining-timing], [data-remaining-editor]').first())/* round 125: a mixed dough is divided differently */.toBeVisible();
   await expect(page.getByRole('heading',{level:1}).filter({hasText:/When will|Quand enfourner/})).toHaveCount(0);
  }
 });

@@ -34,6 +34,8 @@ async function simpleThomas(page,locale){
  for(let i=0;i<8&&!(await bake.isVisible());i++){
   const k=page.getByLabel(l.kitchen).filter({visible:true});
   if(await k.count()){await k.first().fill('20');await k.first().blur();}
+  // A slow page turn: the bake time has no such button, so wait for either (three flaky runs in French).
+  await expect(page.locator('[data-bh-forward]:visible').first().or(bake)).toBeVisible();if(await bake.isVisible())break;
   await page.locator('[data-bh-forward]:visible').first().tap();await page.waitForTimeout(300);
  }
  await bake.fill('2026-11-28T11:30');await bake.blur();

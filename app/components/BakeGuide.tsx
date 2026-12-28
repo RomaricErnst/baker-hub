@@ -3623,7 +3623,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {breadProtocol ? <Steps items={[
             ...(riseSetupOnMix ? [] : riseSetupItems),
-            ...(['ciabatta','focaccia'].includes(styleKey) ? [{bold:l === 'fr' ? 'Si la pâte s’étale, effectuez des rabats doux au début du pointage pour lui donner de la tenue. Préservez les bulles qui se forment ensuite.' : 'If the dough spreads, give it gentle folds early in bulk to build strength. Preserve bubbles as they develop.',note:''}] : []),
+            ...(['ciabatta','focaccia'].includes(styleKey) ? [{bold:l === 'fr' ? 'Si la pâte s’étale, faites un rabat environ 30 min après le pétrissage : mains humides, étirez chaque côté et repliez-le sur le centre. Encore un 30 min plus tard si besoin, puis laissez les bulles.' : 'If the dough spreads, fold it about 30 min after mixing: with wet hands, stretch each side up and over the middle. Once more 30 min later if needed, then leave the bubbles.',note:''}] : []),
           ]} /> : isRye ? (riseSetupOnMix ? null : <Steps items={riseSetupItems} />) : <Steps items={[
             // Round 82: the set-up (container, level mark) is on the mix's page in the direct guide (`riseSetupItems`).
             ...(riseSetupOnMix ? [] : riseSetupItems),
@@ -4164,6 +4164,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {/* Round 82: the proof's readiness sign, on the page of the action that ends the proof ("Before baking: …"); the
             bagels' proof ends at their poach, so theirs is on the poach. */}
         {!hasPoachStep && proofReady}
+        {/* Round 125 (Élise): the oven's heat was only on the preheat page. */}
+        {breadProtocol?.cooking === 'oven' && breadProtocol.ovenTempC && <p data-bake-heat style={{margin:'0 0 8px',fontSize:17,color:D.char}}>{l === 'fr' ? 'Four à ' : 'Oven at '}{guideUnitText(`${breadProtocol.ovenTempC}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)}</p>}
         {/* Round 125 (Mei: the oven on at 6:22pm for a 7:00pm bake, "Full 60 min preheat" beside "in 40 min"). */}
         {(() => { const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), on = tickedAt[String(from)], full = bake - from;
           if (!Number.isFinite(on) || !(full >= 20 * 60000) || on - from < 10 * 60000 || on - from > full / 2 || stepIsDone(lastStep) || Date.now() > on + full) return null;
