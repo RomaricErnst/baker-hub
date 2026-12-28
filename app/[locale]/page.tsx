@@ -108,7 +108,7 @@ import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { flourShoppingName, recommendedFlourName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
-import { clockMark, missedStepQuestion } from '../utils/guideProgress';
+import { clockMark, missedStepQuestion, openHandLine } from '../utils/guideProgress';
 import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { guideTickTimes, listJournal, breadCoolingNow, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
@@ -4504,14 +4504,14 @@ export default function Home() {
       {removal && removedRowIndex === 0 && removal}
       {p && pp && (() => { const photo = photoOf(p), began = startedAt(p); return <div className="bh-home-card" data-due={due(p) || undefined}>
         <button type="button" data-home-primary data-live-bake={p.entry.id} data-live-jar={p.jarWith?.length ? p.jarWith.map(entry => entry.id).join(' ') : undefined} data-live-ask={p.ask}
-          aria-label={[lead(p), ...(p.aside ? [missedStepQuestion(p.aside, fr)] : []), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
+          aria-label={[lead(p), ...(p.aside ? [missedStepQuestion(p.aside, fr)] : p.open ? [openHandLine(p.open, fr)] : []), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
           {photo && <span className="bh-photo bh-home-photo" data-home-photo><img src={photo} alt="" decoding="async" fetchPriority="high"/></span>}
           <span className="bh-home-panel">
             {p.ask || p.cooling ? <><span data-home-step className="bh-home-question">{p.ask ? lead(p) : p.label}</span>
               <span data-home-time className="bh-home-line">{p.ask ? (line => line[0].toUpperCase() + line.slice(1))(dueLine(p)) : sliceWords(p.cooling!.kind, p.cooling!.slice === null ? null : whenOf(p.cooling!.slice), fr)}</span></>
             : <><span data-home-time className={began ? 'bh-home-question' : 'bh-home-time'}>{began ? `${fr ? 'Début ' : 'Started '}${whenOf(began)}` : whenOf(p.at)}</span>
               <span data-home-step className="bh-home-line">{`${began ? '' : word(p)}${stepOf(p)}`}</span></>}
-            {p.aside && <span data-home-aside style={{ display: 'block', fontSize: 15, lineHeight: 1.4 }}>{missedStepQuestion(p.aside, fr)}</span>}
+            {(p.aside || p.open) && <span data-home-aside style={{ display: 'block', fontSize: 15, lineHeight: 1.4 }}>{p.aside ? missedStepQuestion(p.aside, fr) : openHandLine(p.open!, fr)}</span>}
             <span data-home-name className="bh-home-name">{[pp.name, pp.tail.replace(/(\d) /g, '$1\u00a0')].filter(Boolean).join(' · ')}</span>
           </span>
         </button>

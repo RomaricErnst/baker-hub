@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -2654,6 +2654,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const mixAsideLine = (key: number): ReactNode => { const aside = guideMark?.mixAside, page = aside ? pageKeyOf(aside.step) || aside.step : 0;
     return !aside || !page || page === key || !inList(page) ? null
       : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
+  /** Round 130: beside the oven, the hands-on step before it that was never ticked; its page holds the tick. */
+  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null;
+    return hand && <button type="button" className="bh-act" data-hand-aside onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
   /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
    *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
   const [ballsNotOut, setBallsNotOut] = useState(false);
@@ -2807,7 +2810,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine()}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;

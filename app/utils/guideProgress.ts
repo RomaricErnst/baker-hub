@@ -171,6 +171,17 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
   return mark ? { step: mark.step, current: mark.kind === 'now' } : null;
 }
 
+/** Round 130 (Marc, Mei: the balls still in the fridge, the brioche unshaped, and Home and the oven said only "Preheat the
+ *  oven"): once the oven's time has come, the last hands-on step before it that a ticking baker never ticked, more than 15
+ *  minutes after its time. Asked in one small line beside the oven, never a gate; a later tick, or the bake's, ends it. */
+export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
+  const oven = steps.filter(s => s.phase === 'cooking').sort((a, b) => a.at - b.at), last = oven[oven.length - 1];
+  if (!oven.length || now < oven[0].at - lateMs || last.done || !steps.some(s => s.done)) return null;
+  const hand = steps.filter(s => s.action && s.phase !== 'cooking' && s.at <= oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();
+  return hand && !hand.done && !hand.mix && !hand.asks && now - hand.at > lateMs ? hand : null;
+}
+export const openHandLine = (title: string, fr: boolean): string => fr ? `${title}\u00a0: fait\u00a0?` : `${title}: done?`;
+
 /** Round 77 (B): home's question for a missed step the plan depends on; `short` where the full one does not fit one line
  *  ("Poolish made?" / « Poolish préparé ? »). */
 export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed' | 'mix', fr: boolean, short = false): string {
