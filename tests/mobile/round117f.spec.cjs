@@ -28,7 +28,7 @@ async function enter(page){
 for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.describe(lang,()=>{
  test.describe('pizza',()=>{
   test.use({locale:L('en-GB','fr-FR'),timezoneId:'Europe/Brussels'});
-  const notYet=async page=>{await page.getByRole('button',{name:L('Not yet','Pas encore'),exact:true}).first().tap();const card=page.locator('[data-rescue]:visible');await expect(card).toBeVisible();return card;};
+  const notYet=async page=>{await require('./answer-mix.cjs').toMixQuestion(page);await page.getByRole('button',{name:L('Not yet','Pas encore'),exact:true}).first().tap();const card=page.locator('[data-rescue]:visible');await expect(card).toBeVisible();return card;};
 
   test('F1: late again after a rescued poolish: a plan from now, dinner kept, applied',async({page})=>{
    await open(page,P.pref18,'2027-01-16T08:35:00+01:00',fr);

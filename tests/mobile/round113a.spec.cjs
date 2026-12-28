@@ -141,7 +141,7 @@ for(const lang of ['en','fr']){
   });
   test(`${lang}: started at 7:10pm the knead step lasts what it says`,async({page})=>{
    await install(page,simple,CET('2027-01-15T19:10'));await openAt(page,lang);await enter(page);
-   await page.locator('[data-late-not-yet]').filter({visible:true}).tap();await page.locator('[data-rescue-start]').filter({visible:true}).tap();
+   await require('./answer-mix.cjs').toMixQuestion(page);await page.locator('[data-late-not-yet]').filter({visible:true}).tap();await page.locator('[data-rescue-start]').filter({visible:true}).tap();
    await expect(step(page).locator('[data-direct-when]').first()).toContainText(L('7:15pm · 45 min','19h15 · 45 min'),{timeout:20000});
    await expect(step(page)).toContainText(L('until 7:45pm','jusqu’à 19h45'));await noOverflow(page);await shot(page,`honest-knead-${lang}`);
    expect(await rows(page)).toMatch(L(/8:30pm[\s\S]*Fold|Fold/,/Rabat/));await closeRows(page);

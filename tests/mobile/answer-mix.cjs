@@ -6,6 +6,13 @@
 /** True while Home's card asks about the mix. */
 exports.mixAsked = page => page.locator('[data-home-primary][data-live-ask="mix"], [data-home-primary] [data-home-aside]').first().isVisible().catch(() => false);
 
+/** Round 126: once a later step is due the question is a small line on its page: go to the page that asks. */
+exports.toMixQuestion = async page => {
+  const aside = page.locator('[data-mix-aside]').filter({ visible: true }).first(), asks = page.locator('[data-late-not-yet]').filter({ visible: true }).first();
+  await aside.or(asks).first().waitFor({ timeout: 20000 });
+  if (await aside.isVisible()) await aside.tap();
+};
+
 /** On Home: the card that asks → the mix page → "Done at … (as planned)" → Home again (the card then names the step the
  *  clock is on). Does nothing, and returns false, when Home is not asking. */
 exports.answerMixFromHome = async (page, timeout = 20000) => {
