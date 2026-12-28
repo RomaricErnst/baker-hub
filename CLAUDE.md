@@ -884,6 +884,27 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (4) Home, the bar and the Recipe ask "Did you mix the dough?" after the mix's shown length plus 15 minutes (`ClockStep.askAfterMs`); until then the mark stays on the mix. The step itself still offers "Yes · Not yet" from 15 minutes in (R6).
   (5) New York toppings checked, unchanged: 311–554 g a pie against 305 g (Ooni, 14 in) to 425 g for sauce and cheese alone (Pizza Today, 14 in).
 
+- Round 121 (28 Dec 2026, sixth run of the eight bakers; tests `tests/round121.test.cjs`, phone spec `tests/mobile/round120c.spec.cjs`):
+  (1) An estimated W lifts a weak white-wheat type (`flourTolerance`, source 'typical': bread, all-purpose) to at most pizza 00's 1.0, never down and never above; a stated W is read as before. A US or UK strong bread flour (W about 230–310) read as a W 200 bread flour and got less fridge time than the weaker 00 beside it. Plans on those bags lengthen; hydration is unchanged.
+  (2) Stone and steel have their own bake times (5–7 min on steel, 8–10 on a stone; Baking Steel: 4–6 and 8–10 at 500 °F); the service is counted at 10 min a pizza (steel, reheating included), the pace line says 12 for a stone.
+  (3) By hand, after "Starter and salt in" the kneading that follows the rest is a moment of its own (`mixAdd.knead`, from the `mix-finish` action: "Knead · 12:45pm", "Kneading done") on the button, the bar and Home; one batch only.
+  (4) The strip shows a mix of 45 min or more as its own stretch before the bulk; a loaf's out and slice times are on the 5-minute grid; a drizzle is never scaled.
+  (5) The levain build on the Recipe is the plan's own final feed (`finalFeedRatio` in starterBuild.ts), never the picker's current ratio. In a kitchen up to `OVERNIGHT_RISE_MAX_C` the sheet no longer promises "a little more levain": the overnight rise may use less.
+  (6) A chilled bulk shaped late came out when it was shaped (`withRecordedShaping` moves `cold-out`); a take-out ticked more than 15 min late reads its own time in the list and strip (`takenOutLate`, display only: the plan's times, and the ticks keyed on them, stay). "Yes" to "Balls out?" is the plan's time, "Bake at …" after "Not yet" is now.
+  (7) The bake step keeps "put the last balls back in the fridge meanwhile" when the last pizza is past the balls' limit; the late-mix card names a shaping that moves to another day.
+  (8) The shopping lists hold what the steps ask for: baking paper (home oven's tray, round pizzas), fine semolina (stone, steel, pizza oven), the water line's ice (`doughIceG`, the Recipe's own split). US readers read "parchment paper".
+  (9) While the mix's own time runs, its late question is "Have you started the dough?"; "mixed" once that time is over. "Plan updated" calls a stated finish "Dough mixed 6:25pm". After a mix answered hours late the button goes to the page due now, past folds aside. During the service Home reads "5 of 10 baked".
+
+- Round 122 (28 Dec 2026, seventh run): one plan rule for a direct dough or a levain, Simple or Custom (`planLadder` 'all'): the same choices gave one fridge trip after Generate then Customize, and two with a 10:15pm shaping when Customize came first. A poolish or biga in Custom keeps the hot-kitchen ladder. `simplePlanKept` is gone.
+  - "Yes" to "Have you started the dough?" records a start (`recordGuideMix(true, true)`, `started`), never a finished mix.
+  - Balls out and dinner moved past their time out: `ballsBackFor` offers the fridge now and a second take-out at their shortest time before the new bake; applying it unticks the take-out (`bh-untick`).
+  - One "last pizza" time: `ovenBusyMinutes` for pizza is `minutesPerPizza` × pizzas and `bakeEndAt` sits on the 5-minute grid, as `lastPizzaOut`. The bake step keeps "Put the last balls back in the fridge until their turn" while the pizzas bake.
+  - Folds all forgotten: the shaping page says once that it is fine (`data-missed-folds`).
+  - The auth listener's `setProtocolStale(false)` is gone: it wiped "You changed your choices" on every page load, so a bake time moved and never applied reopened with two plans. `planUnaccepted` also covers a pending bake time (the journal keeps the accepted plan), and `keepAcceptedBakeTime` restores the whole accepted bake, starter steps included. Phone spec `round122.spec.cjs`.
+  - Change times on a sourdough opens the accepted plan (`sessionRestored` and a fresh planner), as after a reload.
+  - Knead is Now on its quarter hour and stays until the first fold (`mixAdd`).
+  - A suggested bake its levers plan gets the cool-kitchen preference too (`withCoolBulk` in `leverAt`). Home says "Update your plan" while a starter recovery waits.
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local
@@ -936,6 +957,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
 - Minified prod stacks: install window error listener BEFORE reproducing; check console timestamps for staleness.
 - Sweep matrices via React-fiber injection (window.__audit pattern), then visual spot-check 3–5 scenarios.
 - Phone suite locally (20 Nov 2026; 25 sandbox failures that CI never had, none an app bug): run it as CI does — `npm run build`, `next start`, the curated list (the default since then; `BAKER_NAV_V2=0` selects the legacy bottom-nav specs, kept only for the old prototype branch). A dev server fails journey-route and nav-v2 (the dev overlay takes taps, compile pauses). WebKit cannot be downloaded in remote sandboxes; Chromium is a fallback, and a scripted scroll there is undone by `usePageTop` until the test marks the reader's first interaction (a real finger scroll does) — see `custom-equipment.spec.cjs`. A failure only on Chromium is checked on WebKit CI before it is called a bug.
+
+- Release check (28 Dec 2026, owner): `iphone-fast.yml` runs the whole phone suite in WebKit on Linux (ubuntu-24.04), 8 shards × 320 and 390 px, plus the unit tests, on every pull request and on main (about 15 min). A pull request also runs the main journeys on a Mac (`iphone-webkit.yml`: journey-route, bake-execution, round101, round122, simple-custom at 390); the whole suite runs on a Mac each night and on demand. "div intercepts pointer events" on a visible control means the page is `inert` (the stale card), a real fault: look for what set `protocolStale`.
 
 ## Session-End Checklist
 - [ ] `npx tsc --noEmit` — zero errors

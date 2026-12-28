@@ -305,7 +305,10 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
     const shapedFrom = model.shapeEnd && model.shapeEnd > shapeAt && model.shapeEnd < s.to ? model.shapeEnd : shapeAt;
     const bulk = { ...s, to: shapeAt, label: `${s.label.replace(/\s\d.*$/, '')} ${durationWords(shapeAt - bulkFrom, locale)}` };
     const shaped: StripSegment = { key: `${s.key}-shaped`, kind: 'room', place: 'shaped', from: shapeAt, to: s.to, label: `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - shapedFrom, locale)}` };
-    segs.splice(i, 1, bulk, shaped);
+    // Round 121 (p8: "Bulk 3 h 30" on a loaf mixed at 11:45am and shaped at 4:15pm): a long mix (its rests included) is a
+    // stretch of its own, so the strip adds up to the plan and the bulk keeps its card's length.
+    if (bulkFrom - s.from >= 45 * 60000) segs.splice(i, 1, { ...s, key: `${s.key}-mix`, place: 'mix', to: bulkFrom, label: `${fr ? 'Pétrissage' : 'Mixing'} ${durationWords(bulkFrom - s.from, locale)}` }, { ...bulk, from: bulkFrom }, shaped);
+    else segs.splice(i, 1, bulk, shaped);
   }
   // The oven has its word too ("Oven" / « Four »), the first to give way when the strip is narrow.
   for (const s of segs) if (s.kind === 'oven' && !s.label) s.label = fr ? 'Four' : 'Oven';

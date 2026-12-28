@@ -270,7 +270,7 @@ const US_SPELLING: [RegExp, string][] = [
   [/\brocket\b/g, 'arugula'], [/\bRocket\b/g, 'Arugula'],
   // Round 110 (4): the flour list's title, the oven's top heat and a pizzaiolo's word, for an American reader.
   [/\bCatalogue\b/g, 'Catalog'], [/\bcatalogue\b/g, 'catalog'], [/\btop element\b/g, 'broiler'], [/\bleoparding\b/g, 'char spots'], [/\bcolours\b/g, 'colors'], [/\bColour/g, 'Color'],
-  [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],
+  [/\bBaking paper\b/g, 'Parchment paper'], [/\bbaking paper\b/g, 'parchment paper'], [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],
 ];
 /** English text in American spelling and names (Dana, Chicago: "courgette, aubergine", "chilli", "centre",
  *  "America's favourite"). French text and other readers' English are returned as is. */

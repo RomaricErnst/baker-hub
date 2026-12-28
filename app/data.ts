@@ -1292,6 +1292,11 @@ export function flourTolerance(key: FlourKey, w: number | undefined, source: WSo
   if (wIsStated(source) && W_TOLERANCE_FLOURS.has(key) && typeof w === 'number' && Number.isFinite(w) && w > 0) {
     return Math.round(ftmFromW(w) * 100) / 100;
   }
+  // Round 121 (p5): a product's estimated W lifts a weak type, never above pizza 00 and never down. A US bread flour at
+  // 12.7 % protein (W about 260) read as a W 200 bread flour, and got less fridge time than the weaker 00 beside it.
+  if (source === 'typical' && W_TOLERANCE_FLOURS.has(key) && typeof w === 'number' && w > FLOUR_DATA[key].w) {
+    return Math.max(FLOUR_DATA[key].fermTolerance, Math.min(1, Math.round(ftmFromW(w) * 100) / 100));
+  }
   return FLOUR_DATA[key].fermTolerance;
 }
 

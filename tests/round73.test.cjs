@@ -116,7 +116,7 @@ test('6: the Neapolitan reference shows only what differs, from the app\'s own f
   // A pizza oven at 60 % over 12 h at room temperature: nothing to adapt.
   a.deepEqual(W.neapolitanAdaptations({locale:'en',ovenType:'pizza_oven',ovenName:'Pizza oven',hydration:60,bakeMinutes:null,planH:12,fridgeH:0,temp}),[]);
   const P=require('../app/utils/partyPacing.ts');
-  a.equal(P.homeOvenBakeMinutes('home_oven_standard'),'8–10');a.equal(P.homeOvenBakeMinutes('home_oven_steel'),'5–7');a.equal(P.homeOvenBakeMinutes('pizza_oven'),null);
+  a.equal(P.homeOvenBakeMinutes('home_oven_standard'),'8–10');a.equal(P.homeOvenBakeMinutes('home_oven_steel'),'5–10');a.equal(P.homeOvenBakeMinutes('pizza_oven'),null);
   for(const s of [W.neapolitanAdaptations,W.recipeWhyRows].map(String))a.doesNotMatch(s,/AVPN[- ]?(certified|compliant)|conforme|certifi/i);
 });
 

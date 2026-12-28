@@ -59,6 +59,6 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`round
    times.push((await row.innerText()).match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0]);await ctx.close();
   }
   const min=x=>{const k=x.match(/(\d{1,2})[:h](\d\d)\s*([ap]m)?/);return (Number(k[1])%(k[3]?12:24)+(k[3]==='pm'?12:0))*60+Number(k[2]);};
-  expect((min(times[1])-min(times[0])+1440)%1440,times.join(' → ')).toBeGreaterThan(60);
+  expect((min(times[1])-min(times[0])+1440)%1440,times.join(' → ')).toBeGreaterThanOrEqual(60); // round 122: one fridge trip, 12:15am → 1:15am
  });
 });

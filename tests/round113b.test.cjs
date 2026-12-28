@@ -30,8 +30,7 @@ test('A2: one flour on the recipe, My choices and the shopping list; the same pl
  assert.match(recipe,/const showSelectedFlour = explicitFlour \|\| \(mode === 'custom' && \(\(result\.flourParts\?\.length \?\? 0\) > 1 \|\| !!flourBlend\?\.flour2\)\);/);
  assert.match(page,/!flourChosen && !flourBlend\.flour2 && styleKey \? recommendedFlourName\(styleKey, locale, prefersBroiler\(\)\) : flourSummary\(\)/);
  assert.equal(page.match(/explicitFlour=\{flourChosen\}/g).length,2); // Simple's and Custom's recipe: a chosen flour keeps its name
- assert.match(page,/tab === 'simple' \|\| adjustOpen \|\| \(simplePlanKept && \(prefermentType === 'none' \|\| prefermentType === 'levain'\)\) \? 'all' : 'hot'/);
- assert.match(page,/chooseMode\('custom'\); if\(recipeGenerated\)\{ setSimplePlanKept\(true\);/);
+ assert.match(page,/tab === 'simple' \|\| adjustOpen \|\| !prefermentType \|\| prefermentType === 'none' \|\| prefermentType === 'levain' \? 'all' : 'hot'/);
 });
 
 test('A2: a start that moves with the flour alone says so, once',()=>{
@@ -51,11 +50,11 @@ test('A3: a loaf on its rack keeps its row until it can be cut, then it is to ra
  // Untouched: in the oven until 9:15pm, cooling to 10:15pm, then the rating.
  assert.equal(row(BAKE+30*MIN).cooling,undefined);
  const cooling=row(BAKE+65*MIN);
- assert.deepEqual([cooling.label,cooling.cooling.kind,cooling.cooling.slice,cooling.rate],['Cool the bread','warm',BAKE+2*H,undefined]);
+ assert.deepEqual([cooling.label,cooling.cooling.kind,cooling.cooling.slice,cooling.rate],['Cool the bread','warm',BAKE+110*MIN,undefined]);
  assert.equal(J.journalBakeOver(e,BAKE+65*MIN),false);
  assert.equal(row(BAKE+2*H).rate,true);assert.equal(J.journalBakeOver(e,BAKE+2*H),true);
  // The bake ticked as the loaf went in: cooling from the tick, never "Bake again".
- plan('loaf',true);assert.equal(row(BAKE+MIN).cooling.slice,BAKE+2*H);
+ plan('loaf',true);assert.equal(row(BAKE+MIN).cooling.slice,BAKE+110*MIN);
  assert.equal(J.liveBakeRows([e],BAKE+MIN,'fr')[0].label,'Laisser refroidir le pain');
  // Rated early: over. A pizza has nothing to cool.
  assert.equal(J.breadCoolingNow({...e,rating:5},BAKE+70*MIN),null);

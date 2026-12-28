@@ -159,8 +159,6 @@ export interface SessionData {
   fridgeTimeH?: number;
   /** Round 41 (2): a Simple bake whose dough was fine-tuned through the Recipe's "Adjust %". */
   fineTunedSimple?: boolean;
-  /** Round 113: Customize was opened from a Simple recipe, whose plan rules (one trip to the fridge) stay. */
-  simplePlanKept?: boolean;
   /** Round 9 (owner, 22 Nov 2026): the entered amounts whose night steps the baker chose to keep ("keep night steps for this
    * amount", never a plan). */
   entryNightKept?: { yeast?: number; pref?: { type: 'poolish' | 'biga'; pct: number } };

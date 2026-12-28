@@ -57,7 +57,7 @@ async function sectionsReachable(page,fr=false){
 // mix alone reads as done).
 async function noPrompts(page,mixAsked=false,answered=false){
  // Nothing asks before letting her continue: no unanswered question, no held line, nothing ticked for her.
- await expect(page.getByText(/^(Have you mixed the dough\?|Have you made the|Avez-vous)/)).toHaveCount(mixAsked?1:0);
+ await expect(page.getByText(/^(Have you (?:mixed|started) the dough\?|Have you made the|Avez-vous)/)).toHaveCount(mixAsked?1:0);
  // After her answer (a tick), an unticked action step holds Now with its quiet "Done?" line (the tick rule).
  if(!answered){await expect(page.locator('[data-held-step]')).toHaveCount(0);await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(0);}
 }
@@ -67,7 +67,8 @@ async function answerMix(page,text){
  await noPrompts(page,true);
  await sectionsReachable(page);
  await page.locator('[data-late-planned]').filter({visible:true}).first().tap();
- await expect(bar(page)).toContainText(text,{timeout:20000});
+ // Round 122: inside the mix's own time the answer is a start ("Started 6:00pm"), never a finished mix; the clock drives the rest.
+ await expect(bar(page)).toContainText(new RegExp(`Started \\d|${text}`),{timeout:20000});
 }
 
 test.describe('Maya, zero ticks',()=>{

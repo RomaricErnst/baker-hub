@@ -48,7 +48,7 @@ test('3: a tick whose step left the list is dropped, never moved onto the step t
 
 test('4: while the choices are edited and the recipe is not updated, nothing is written to the journal or the plan snapshot',()=>{
  const page=read('app/[locale]/page.tsx');
- assert.match(page,/const planUnaccepted = recipeGenerated && protocolStale && !starterRecoveryPending;/);
+ assert.match(page,/const planUnaccepted = recipeGenerated && \(protocolStale \|\| !!acceptedPlan\?\.bakeAt && !!eatTime && \+eatTime !== acceptedPlan\.bakeAt && !mixExecution && !execution\) && !starterRecoveryPending;/);
  assert.match(page,/const refreshAcceptedJournal = \(\) => planUnaccepted \? false : refreshCurrentJournalSnapshot\(buildSessionPayload\(\)\);/);
  assert.equal((page.match(/refreshCurrentJournalSnapshot\(/g)||[]).length,1,'every refresh goes through the accepted-plan guard');
  const guide=read('app/components/BakeGuide.tsx');

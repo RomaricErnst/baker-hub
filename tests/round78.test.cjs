@@ -57,7 +57,7 @@ test('Arrows never record: the bar\'s Previous/Next only move the page (goDirect
   const c=code(guide);
   const goDirect=c.match(/function goDirect\(n: number\) \{([^\n]*)\}/)[1];
   a.doesNotMatch(goDirect,/setDoneSteps|onMixComplete|onPreparationComplete|onStarterFed|saveProgress|record/);
-  a.match(c,/'data-step-next': String\(next\)[^\n]*\n[^\n]*onClick=\{\(\) => next \? goDirect\(next\) : goToSectionStep\(nextPage\)\}/); // round 114: one button names the next step, the oven's first included
+  a.match(c,/'data-step-next': String\(nextPage\)[^\n]*\n[^\n]*onClick=\{\(\) => next \? goDirect\(nextPage\) : goToSectionStep\(nextPage\)\}/); // round 114: one button names the next step, the oven's first included
   a.match(c,/data-step-prev=\{String\(prev\)\}[^\n]*onClick=\{\(\) => goDirect\(prev\)\}/);
   // The last step: Baking & serving, which opens it and starts nothing.
   a.match(c,/'data-direct-oven': ''/);

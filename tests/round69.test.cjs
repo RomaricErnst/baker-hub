@@ -13,7 +13,7 @@ const {pizzaAdvanceLead}=require('../app/lib/toppingTypes.ts');
 
 test('0: a home row always names its quantity; at 320 px the weekday goes first, never the quantity', () => {
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
+  a.match(page,/let count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
   // Round 77 (C): same name, time and quantity add their order.
   // Round 94 (owner design): the card's second line is the name and the quantity; the name shortens, the quantity stays whole.
   // Round 114: the name line may wrap instead of shortening; the quantity is always in it.

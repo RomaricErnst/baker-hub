@@ -55,7 +55,7 @@ for(const lang of ['en','fr']){
   // The saved fixture predates the guide's own snapshot of the mix: the card opens the next action; one step back.
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   if(!await late.count())await page.getByRole('button',{name:L(/Previous step/,/Étape précédente|Précédente/)}).filter({visible:true}).last().tap();
-  await expect(late).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte'),{timeout:20000});
+  await expect(late).toContainText(L('Have you started the dough?','Avez-vous commencé la pâte'),{timeout:20000});
   const before=await stored(page);
   await shot(page,`104-question-${lang}`);
   await late.locator('[data-late-not-yet]').tap();
@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
   await expect(rescue(page).locator('p')).toHaveCount(1);
   await expect(late).toHaveCount(0);
-  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\. This plan has a fold at 10:30pm, the dough into the fridge at 11:00pm\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\. Ce planning a un rabat à 22h30, la pâte au frigo à 23h00\.$/)); // round 117 (F6): the night steps, before the tap
+  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\. This plan has a fold at 10:30pm, the dough into the fridge at 11:00pm\. Shaping moves to Fri 18 Dec · 3:15pm\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\. Ce planning a un rabat à 22h30, la pâte au frigo à 23h00\. Façonnage ven\. 18 déc\. · 15h15\.$/)); // round 117 (F6): the night steps, before the tap
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
@@ -149,9 +149,9 @@ for(const lang of ['en','fr']){
  });
 
  test(`${lang}: 104 a day late, the bake cannot hold: "Not yet" gives the nearest later bake, never an earlier one`,async({page})=>{
-  // The same dough reopened Tue 9:00am, 10 h 30 before its bake, nothing mixed: no dough of this style is ready that
-  // fast (12 h at least), so the card moves the bake later and says so; nothing changes before its button.
-  await install(page,journal(direct()),SGT('2026-12-22T09:00'));
+  // The same dough reopened Tue 10:15am, 9 h 15 before its bake, nothing mixed: no dough of this style is ready that fast, so the card
+  // moves the bake later and says so; nothing changes before its button. (Round 122: from 9:00am the bake holds.)
+  await install(page,journal(direct()),SGT('2026-12-22T10:15'));
   await home(page,lang);await resume(page);
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   const late=page.locator('[data-late-question]').filter({visible:true});

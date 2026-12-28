@@ -68,7 +68,9 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await expect.poll(async()=>(await session(page)).activeTab,{timeout:30000}).not.toBe('setup');
   await page.waitForTimeout(1500);
   await expect(page.locator('[data-stale-card]')).toHaveCount(0);
-  const s=await session(page);expect(s.protocolStale??false).toBe(false);expect(s.lastFedAge).toBe('days45');
+  // The save follows the page (a busy machine writes it later than 1.5 s).
+  await expect.poll(async()=>(await session(page)).protocolStale??false,{timeout:15000}).toBe(false);
+  expect((await session(page)).lastFedAge).toBe('days45');
   await noOverflow(page);await shot(page,`a3-updated-${lang}`);
  });
 

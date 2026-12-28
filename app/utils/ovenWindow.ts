@@ -1,6 +1,7 @@
 // How long a bake keeps the oven busy, and two bakes on one device that need the same oven at once
 // (18 Nov 2026 retention round 3). Planning allowances, not measurements.
 import { breadActiveCookMinutes } from './breadProfiles';
+import { minutesPerPizza } from './partyPacing';
 import { breadOvenLoads, leanBreadMinutes, nextLoadMinutes } from './leanBreadBake';
 
 const QUARTER = 15 * 60000;
@@ -16,9 +17,8 @@ export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: s
   const griddle = breadActiveCookMinutes(styleKey ?? '', count);
   if (griddle) return griddle;
   if (bakeType === 'pizza') {
-    if (ovenType === 'pizza_oven' || ovenType === 'electric_pizza') return count * 2;
-    const each = ovenType === 'home_oven_steel' ? 7 : 12;
-    return count * each + (count - 1) * 3;
+    // Round 122 (p4, p7: the last pizza at 22h00 in the editor, 22h10 on the bake step): one sum, the pace line's own.
+    return count * minutesPerPizza(ovenType);
   }
   // Round 70 (4): one loaf per load in a Dutch oven: each load's longest bake and the pot's reheat between them.
   const next = itemWeightG && styleKey ? nextLoadMinutes(styleKey, itemWeightG, ovenType, count) : null;
@@ -26,10 +26,10 @@ export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: s
   return 45;
 }
 
-/** When the last piece comes out, on the plan's 15-minute grid; null when it is one short bake. */
+/** When the last pizza comes out, on the 5-minute grid of `lastPizzaOut`; null when it is one short bake. */
 export function bakeEndAt(bakeAt: number, busyMinutes: number): number | null {
   if (busyMinutes < 30) return null;
-  return roundUpToQuarter(bakeAt + busyMinutes * 60000);
+  return Math.round((bakeAt + busyMinutes * 60000) / 300000) * 300000;
 }
 
 /** When this bake frees the oven: the last piece out, on the plan's 15-minute grid (round 9 S6: "in the oven

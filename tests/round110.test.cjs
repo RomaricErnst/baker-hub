@@ -120,7 +120,7 @@ test('1.8 the mix card ticked during its autolyse: the starter and salt stay nam
  // Without the early tick the guide saves no such moment: Home is as before.
  assert.deepEqual(J.homeTarget(e,{steps,folds:folds.slice(0,1)},NOW+5*MIN,'en'),{at:NOW+H,label:'Fold 1',current:false});
  // The guide: only for a tick before the starter's time, with nothing ticked after it.
- assert.match(guide,/if \(ticked === undefined \|\| ticked >= \+mixAct\.at - 60000\) return null;/);
+ assert.match(guide,/const knead = ticked >= \+mixAct\.at - 60000;/);
  assert.match(guide,/\.\.\.\(mixAdd \? \[\{ id: MIX_ADD_ID, at: mixAdd\.at, title: mixAdd\.title, until: mixAdd\.end \}\] : \[\]\)/);
 });
 

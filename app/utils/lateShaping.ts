@@ -38,8 +38,11 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   const chilled = facts.chilled ?? Math.max(shaped, shaped + planIn - planShape);
   const at = (out: number): ScheduleResult => { const d = out - planOut, cold = (out - chilled - (planOut - planIn)) / H;
     const proof = Math.min(bake, +plan.finalProofStart + d);
+    // Round 121 (p7: shaped at 8:10 for 7:00, « Ambiante · 1 h 15 »): a chilled bulk comes out to be shaped, so its take-out
+    // moves with the shaping (the fermentation already reads it so).
+    const outToShape = (time: number) => planShape - time >= 0 && planShape - time <= 300000;
     const act = (id: string, time: number) => { const base = id.replace(/-batch-\d+$/, '');
-      return base === 'divide' ? shaped : base === 'cold-in-2' ? chilled : base === 'cold-out-2' ? out : time; };
+      return base === 'cold-out' && outToShape(time) ? shaped - (planShape - time) : base === 'divide' ? shaped : base === 'cold-in-2' ? chilled : base === 'cold-out-2' ? out : time; };
     return { ...plan, recorded: { shapedAt: new Date(shaped), chilledAt: new Date(chilled) },
       coldRetard2End: new Date(out), ...(plan.coldRetardEnd && +plan.coldRetardEnd === planOut ? { coldRetardEnd: new Date(out) } : {}),
       ...(plan.rtWarmupStart ? { rtWarmupStart: new Date(+plan.rtWarmupStart + d) } : {}), ...(plan.rtWarmupEnd ? { rtWarmupEnd: new Date(Math.min(bake, +plan.rtWarmupEnd + d)) } : {}),

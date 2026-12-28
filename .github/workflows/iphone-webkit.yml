@@ -12,6 +12,10 @@ on:
         default: false
   pull_request:
     branches: [main]
+  # 28 Dec 2026 (owner): the whole suite on a Mac once a night (1am in Bangkok); a pull request gets its main journeys
+  # there, and the whole suite in WebKit on Linux (iphone-fast.yml).
+  schedule:
+    - cron: '0 18 * * *'
 
 permissions:
   contents: read
@@ -34,9 +38,14 @@ jobs:
         env:
           FULL_MATRIX: ${{ inputs.full_matrix || 'false' }}
           COMPARE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/mobile-test-scope.cjs >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then echo 'widths=[320,390]' >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = pull_request ]; then echo 'widths=[390]' >> "$GITHUB_OUTPUT"
+          else node scripts/mobile-test-scope.cjs >> "$GITHUB_OUTPUT"; fi
   iphone:
     needs: scope
+    # A push to main was already checked as its pull request; the night runs everything.
+    if: github.event_name != 'push'
     runs-on: macos-15
     timeout-minutes: 110
     strategy:
@@ -67,7 +76,9 @@ jobs:
       - name: Install WebKit on macOS
         run: node .ci-tools/node_modules/playwright/cli.js install --with-deps webkit
       - run: npm test
+        if: github.event_name != 'pull_request'
       - name: Sourdough round trips with fixed clock and parent state
+        if: github.event_name != 'pull_request'
         env:
           TZ: Asia/Singapore
           PAGE: '1'
@@ -83,7 +94,7 @@ jobs:
       - name: Run iPhone rendering and interaction checks
         # The curated suite outgrew 50 min (round 95: ~920 of ~965 tests done at 50 min).
         timeout-minutes: 100
-        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }}
+        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }} ${{ github.event_name == 'pull_request' && 'journey-route bake-execution round101 round122 simple-custom' || '' }}
       - name: Upload screenshots, traces and report
         if: always()
         uses: actions/upload-artifact@v6

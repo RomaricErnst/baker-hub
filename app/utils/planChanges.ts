@@ -74,7 +74,9 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   const sm = after.statedMix;
   const shown = (a: PlanSnapshotStep) => sm && /^(mix|start)/.test(a.key) && a.at >= sm.from - 60000 && a.at <= sm.to + 60000 ? sm.to : q(a.at);
   const stepText = ([b, a]: [PlanSnapshotStep, PlanSnapshotStep]): PlanChange =>
-    ({ kind: 'step', key: a.key, text: `${a.label} ${when(shown(a), null, locale)} (${was} ${when(q(b.at), shown(a), locale)})${a === reasonFor ? reasonText : a === flourMoved ? flourText : ''}` });
+    // Round 121 (p3: "Start Dough 6:25pm" for a mix finished at 6:25, started at 5:45 in the plan): a finish is called one.
+    sm && sm.to - sm.from > 5 * 60000 && shown(a) === sm.to ? { kind: 'step', key: a.key, text: `${fr ? 'Pâte pétrie' : 'Dough mixed'} ${when(sm.to, null, locale)}` }
+    : ({ kind: 'step', key: a.key, text: `${a.label} ${when(shown(a), null, locale)} (${was} ${when(q(b.at), shown(a), locale)})${a === reasonFor ? reasonText : a === flourMoved ? flourText : ''}` });
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {

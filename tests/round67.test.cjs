@@ -73,7 +73,7 @@ test('13: a home row names the bake and its quantity; generated step names trans
   a.equal(G.translateGuideTitle('Mix and knead','fr'),'Frasage et pétrissage');
   const page=read('app/[locale]/page.tsx');
   // Round 69 (0, owner): twin rows keep the quantity too.
-  a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
+  a.match(page,/let count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
   // Round 77 (B): a missed step the plan depends on is asked about first.
   // Round 94 (owner design): the card leads with the question, else the time and the step (no Rate rows on home).
   a.match(page,/const lead = \(row: LiveJournalBake, short = false\) => row\.ask \? missedStepQuestion\(row\.ask, fr, short\)/);

@@ -4890,7 +4890,8 @@ export function pizzaStory(pizza: { story?: { en: string; fr: string } }, l: 'en
 
 /** One topping's amount factor for the style (round 61, item 3: the oven sheet read the 30 cm amounts while Shopping bought
  *  the New York ×1.35): the ingredient's own style multiplier, else the New York area, else 1. Every list reads it. */
-export function toppingMultiplier(ing: { qtyMultiplierByStyle?: Partial<Record<string, number>> }, styleKey: string | null | undefined): number {
-  if (!styleKey) return 1;
+export function toppingMultiplier(ing: { qtyMultiplierByStyle?: Partial<Record<string, number>>; qtyPerPizza?: { unit?: string } }, styleKey: string | null | undefined): number {
+  // Round 121 (p5): a drizzle is a drizzle on any size ("1 drizzle" in the menu, "1.5 drizzle" at the oven).
+  if (!styleKey || ing.qtyPerPizza?.unit === 'drizzle') return 1;
   return ing.qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1);
 }

@@ -92,6 +92,23 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await expect(page.getByText(L(/the dough is fine/,/la pâte va bien/))).toHaveCount(0);
    await noOverflow(page);await shot(page,`f3-moved-${lang}`);
   });
+
+  // Round 122: later still than the balls can stay out: they go back in the fridge now, and out again before the new bake.
+  test('122: balls out and dinner later still: back in the fridge, out again, applied',async({page})=>{
+   await open(page,P.ballsout,'2027-01-16T19:12:00+01:00',fr,false);
+   await page.getByRole('button',{name:L(/All steps/,/Toutes les étapes/)}).last().tap();
+   await page.getByRole('button',{name:L(/Adjust timing/,/Ajuster les horaires/)}).last().tap();
+   const time=page.locator('input[type="datetime-local"]:visible').first();
+   await time.fill('2027-01-16T21:30');await time.blur();
+   await expect(page.locator('[data-remaining-line]:visible')).toHaveText(L(/^Bake at (?:today )?9:30pm: put the balls back in the fridge now, and take them out again at 8:15pm\.$/,/^Cuisson à 21h30.: remettez les pâtons au frigo maintenant, et ressortez-les à 20h15\.$/));
+   await noOverflow(page);await shot(page,`122-back-${lang}`);
+   await page.locator('[data-remaining-apply]:visible').tap();
+   await expect.poll(async()=>(await session(page)).eatTime).toBe(Date.parse('2027-01-16T21:30:00+01:00'));
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('8:15pm','20h15'));
+   await page.reload();await enter(page);
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('8:15pm','20h15'));
+   await noOverflow(page);await shot(page,`122-after-${lang}`);
+  });
  });
 
  test.describe('loaf',()=>{
@@ -110,6 +127,9 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    const mix=(await session(page)).mixExecution.actualAt;
    await add.tap();await expect(add).toHaveCount(0);
    expect((await session(page)).mixExecution.actualAt).toBe(mix);
+   // Round 121: the kneading after the rest comes first, then the fold.
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('Knead','Pétrir'));
+   await page.locator('[data-step-mix-add]:visible').tap();await add.tap();
    await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('Fold 1','Rabat 1'));
   });
  });

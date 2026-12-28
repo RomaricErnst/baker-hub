@@ -151,7 +151,7 @@ test('one path: the page issues one arrival, the guide consumes it once; the old
  assert.match(page,/arrival=\{guideArrival\} onArrived=\{arrived\}/);
  // Home always opens the dough view and always issues the arrival (no early return when the section is already open).
  assert.equal(/if\(destination===\(oven\?'service':'protocol'\)\)return;/.test(page),false);
- assert.match(page,/if\(section==='service'\)setServiceView\('dough'\);else setProtocolView\('dough'\);\s*openDestination\(section/);
+ assert.match(page,/if\(section==='service'\)setServiceView\(midService\?'fillings':'dough'\);else setProtocolView\('dough'\);\s*openDestination\(section/);
 });
 
 // The label and the landing are one step, a display-only step included: home reads the starter's take-out as the guide

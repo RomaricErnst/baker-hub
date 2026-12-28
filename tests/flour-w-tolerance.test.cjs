@@ -33,7 +33,8 @@ test('only a stated W counts: typical, missing source and a legacy wOverride kee
   for(const k of Object.keys(FLOUR_DATA)){
     const typ=FLOUR_DATA[k].fermTolerance;
     a.equal(tol({flour1:k,flour2:null,ratio1:100}),typ,`${k} bare`);
-    a.equal(tol(single(k,380,'typical')),typ,`${k} typical`);
+    // Round 121: an estimated W lifts a weak white-wheat type to at most pizza 00's 1.0, never down.
+    a.equal(tol(single(k,380,'typical')),W_TOLERANCE_FLOURS.has(k)?Math.max(typ,1):typ,`${k} typical`);a.equal(tol(single(k,130,'typical')),typ,`${k} typical, low`);
     a.equal(tol(single(k,380,undefined)),typ,`${k} no source`);
     // Legacy: the blended W lived in wOverride; it is never flour 1's stated W.
     a.equal(tol({flour1:k,flour2:null,ratio1:100,wOverride:380,w1Source:'manual'}),typ,`${k} legacy wOverride`);
@@ -106,8 +107,8 @@ test('reference flours: tolerance and hydration correction by source',()=>{
     ['caputo_bio','pizza00',1.0,0],        // W ~250 estimated: the type
     ['polselli_manitoba','manitoba',1.35,3],
     ['francine_t65','bread',0.9,1],
-    ['ka_bread','bread',0.9,1],            // US bread flour, W estimated
-    ['ka_ap','allpurpose',0.75,-2],
+    ['ka_bread','bread',1,1],              // US bread flour, W estimated at 260: as pizza 00, no longer below it (round 121)
+    ['ka_ap','allpurpose',0.9,-2],          // 11.7 % protein, W estimated at 200
   ];
   for(const [id,tile,t,h] of rows){const b=fromDb(id),p=computeBlendProfile(b);a.equal(b.flour1,tile,id);a.equal(p.fermToleranceMultiplier,t,id);a.equal(p.hydrationDelta,h,id);}
   // Manual entry: the typed W sets tolerance only.
