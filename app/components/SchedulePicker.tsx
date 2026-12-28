@@ -8669,6 +8669,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   }
   // Simple: keep the chosen bake time and take on every clashing step at once.
   function coverAllActions(actions:AvailabilityAction[]) {
+    console.log('ZZ COVER');
     let next=repairBlocks.filter(block=>+block.from<=+pendingEatTime);
     let fridge=false;
     for(const action of actions){
@@ -8747,6 +8748,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   // Round 56 (owner: the search never freezes the page): a sourdough replan runs in slices (runSearchJob): its first slice
   // at once, the rest between frames, a newer replan cancelling it; `onDone` runs once its plan is applied.
   function replanCurrentSchedule(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false,onDone?:()=>void) {
+    console.log('ZZ replan',schedulerSection,resetRecommendation,'ratio',nextFeedRatio);
     const work=(function*():SearchWork<void>{
       const outer=searchDeadlineRef.current==null;
       if(outer){const lifted=typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs;searchDeadlineRef.current=performance.now()+(lifted||REPLAN_SEARCH_BUDGET_MS);}
@@ -8967,7 +8969,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
         manualMixRef.current=committedOverrides.mix??null;manualFeed2Ref.current=committedOverrides.feed??null;manualRefreshRef.current=committedOverrides.refresh??null;
         // Round 123: the planner that asked has left the page (starter page → bake time): the feed ratio its plan is made for goes with it.
         {const rec=checked.probe.result?.recommendedNextFeedRatio;if(!onPageRef.current&&ratioMode==='recommend'&&nextFeedRatioOverride===null&&rec!=null&&rec!==nextFeedRatio){setNextFeedRatio(rec);onNextFeedRatioChange?.(rec);}}
-        setPendingStart(checked.probe.start);
+        console.log('ZZ plan',new Date(+(checked.probe.start??0)).toISOString().slice(5,16),'onpage',onPageRef.current,'ratio',checked.probe.result?.recommendedNextFeedRatio,nextFeedRatio,'sec',schedulerSection);setPendingStart(checked.probe.start);
         onChange(checked.probe.start,pendingEatTime,candidateBlocks,{preservePlan:true,timingOverrides:committedOverrides,starterRecoveryResolved:recoveryResolved,starterPlan:{events:result.starterEvents,fridgeOutTime:result.fridgeOutTime,usingPeak2:result.usingPeak2,feed2Time:result.feed2Time,starterFridgeInTime:result.starterFridgeInTime}});
       }else{
         // An unsuccessful solve must clear the old plan's future timestamps.
@@ -8977,7 +8979,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
         const pinStays=overrides.mix!=null&&overrides.mix>Date.now()&&overrides.mix<+pendingEatTime&&completedMixAt===undefined&&!execution;
         const unresolvedStart=pinStays?new Date(overrides.mix!):new Date((Math.floor(Date.now()/900000)+1)*900000);
         if(pinStays){const nearest=yield* nearestKeptMixG(overrides.mix!,candidateBlocks);setUnkeptPin({mix:overrides.mix!,nearest});}
-        setPendingStart(unresolvedStart);
+        console.log('ZZ unresolved onpage',onPageRef.current,schedulerSection);setPendingStart(unresolvedStart);
         setSolverResult(null);
         onFeedTimeChange?.(null);onFeed2TimeChange?.(null);
         onFridgeOutTimeChange?.(null);onStarterFridgeInTimeChange?.(null);
@@ -9840,6 +9842,8 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   const customDecision=mode==='custom'&&simpleConflicts.length>0&&!simpleOnlyFridgeClash;
   // The bake-time question (Simple, and Custom before the recipe or from My bake) asks one
   // card for every clash; the full Custom editor keeps its own fridge arrangement card.
+  useEffect(()=>{console.log('ZZ mount',schedulerSection,new Date(+(startTime)).toISOString().slice(5,16),'ratio',nextFeedRatio);return()=>console.log('ZZ unmount',schedulerSection);},[]);
+  useEffect(()=>{console.log('ZZ render',schedulerSection,'start',new Date(+(pendingStart)).toISOString().slice(5,16),'divide',committedSchedule?.divideBallTime?.toISOString().slice(5,16),'conf',simpleConflicts.length,'searching',planSearching,'settled',planSettled,'ratio',nextFeedRatio);},[+pendingStart,simpleConflicts.length,planSearching,planSettled,nextFeedRatio]);
   const simpleDecision=eatTimeSet&&starterDescribed&&!currentCandidateValid&&(mode==='simple'||inputsOnly?(simpleSuggestion||simpleOnlyFridgeClash||customDecision||simpleConflicts.length>0):customDecision)
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
         {clashHeading?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{clashHeading}</p>

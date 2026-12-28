@@ -1428,6 +1428,7 @@ export default function Home() {
   /** Round 123: the planner section whose search is running (the starter page's goes on when the baker moves on). */
   const searchingSection = useRef<'all'|'starter'|'plan'>('all');
   planSearchingRef.current = planSearching;
+  useEffect(()=>{console.log('ZZ page searching',planSearching);},[planSearching]);
   const generateQueued = useRef<boolean | null>(null);
   // Simple's timing step: a single decision card is waiting for the baker.
   const [simpleDecisionPending, setSimpleDecisionPending] = useState(false);
