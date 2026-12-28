@@ -58,7 +58,7 @@ test('Preparation after a recorded mix: the button and its handler share remaini
  const page=read('app/[locale]/page.tsx');
  assert.match(page,/const check=remainingBakeCheck\(value,mixAt,shownAt,fr\);/);
  assert.match(page,/runApply\('remaining-timing',true,\(\)=>remainingBakeCheck\(value,mixAt,Date\.now\(\),fr\)/);
- assert.match(page,/function moveBakeAfterMix\(bake:Date\):boolean \{\n\s+if\(recordedMixAt===undefined\|\|!recipe\|\|!remainingBakeCheck\(bake,recordedMixAt,Date\.now\(\),locale==='fr'\)\.valid\)\{warnRefusedApply/);
+ assert.match(page,/function moveBakeAfterMix\(bake:Date\):boolean \{\n\s+if\(moveMixAt===undefined\|\|!recipe\|\|!remainingBakeCheck\(bake,moveMixAt,Date\.now\(\),locale==='fr'\)\.valid\)\{warnRefusedApply/);
  assert.match(page,/onApply=\{bake=>\{const applied=afterMix\.onApply\(bake\);if\(applied\)setEditing\(false\);return applied;\}\}/);
  assert.doesNotMatch(page,/if\(valid&&\+chosen>Date\.now\(\)\)onApply\(chosen\)/,'the old handler had a second, different check');
 });

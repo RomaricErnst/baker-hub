@@ -140,6 +140,13 @@ export interface PanPizzaGuide {
 const s = (bold: string, note = ''): GuideStep => ({ bold, note });
 const both = <T,>(build: (lang: Lang) => T): Both<T> => ({ en: build('en'), fr: build('fr') });
 
+/** Round 129 (Élise: "low rack, 12–15 min" in the guide, "8–10 min, upper-middle rack, paper off" on the pizza's card): the
+ *  one pan bake, as the card says it. */
+export function panBakeLines(ovenType: string | null | undefined, fr: boolean): string[] {
+  const oven = ovenType === 'pizza_oven', stone = ovenType === 'home_oven_steel', range = oven ? [8, 12] : [12, 15];
+  return fr ? [`Dans son moule, ${range[0]} à ${range[1]} min, ${oven ? 'loin de la flamme' : stone ? 'sur la pierre chaude, en bas du four' : 'grille basse'}`, 'Cuit quand les bords sont brun foncé et le dessous doré.']
+    : [`In its pan, ${range[0]}–${range[1]} min, ${oven ? 'away from the flame' : stone ? 'on the hot stone, low in the oven' : 'on the lowest rack'}`, 'Ready when the edges are deep brown and the base is golden.'];
+}
 export function panPizzaGuide(input: {
   styleKey: string; pieceWeightG: number; count: number; ovenType?: string;
   units: UnitSystem; chilledAfterShaping?: boolean;
@@ -209,7 +216,7 @@ export function panPizzaGuide(input: {
   ] : [
     lang === 'fr' ? s('Placez une grille en position basse', 'la chaleur du bas saisit le dessous de la pizza') : s('Set a rack in the lowest position', 'bottom heat is what crisps the base'),
     homeOven(lang),
-    lang === 'fr' ? s('Comptez 20 à 30 min de préchauffage', 'rien d’autre à préchauffer : la pâte cuit dans son moule') : s('Allow 20–30 min of preheating', 'nothing else to preheat: the dough bakes in its own pan'),
+    lang === 'fr' ? s('Laissez le four atteindre sa température', 'rien d’autre à préchauffer : la pâte cuit dans son moule') : s('Let the oven reach temperature', 'nothing else to preheat: the dough bakes in its own pan'),
   ]);
 
   const minutes = ovenType === 'pizza_oven' ? [8, 12] : [12, 15];

@@ -117,7 +117,7 @@ test('3: the automatic name takes the bake hour (round 55: it follows a moved ba
 
 test('4: no scale: feeds, Use now and the shopping list carry cups; no "Weigh" when Cups is on', () => {
   assert.match(guide, /\+\(measure === 'noScale' \? feedCups\(eventSeed, eventPart\) : ''\)/);
-  assert.match(guide, /\['water','milk','salt','oil','sugar','flour','starter'\] as const/);
+  assert.match(guide, /\['water','milk','salt','oil','sugar','butter','flour','starter'\] as const/);
   assert.match(page, /row\.id === 'starter_feed_flour' \? 'flour'/);
   // Round 69 (04): the hint joins the cups and the shared feed's part.
   assert.match(page, /const hint = \[vol \? vol\.charAt\(0\)\.toLowerCase\(\) \+ vol\.slice\(1\) : null, share\]/);

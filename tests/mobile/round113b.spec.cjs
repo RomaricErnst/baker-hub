@@ -261,6 +261,7 @@ for(const lang of ['en','fr']){
   await page.goto(url);await card(page).tap();
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
   await page.reload();
+  await expect(card(page).or(page.locator('.bh-bake-navigator-trigger').first()).first()).toBeVisible({timeout:20000}); // a slow phone: neither is there at once
   if(await card(page).isVisible().catch(()=>false))await card(page).tap();
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
   await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();

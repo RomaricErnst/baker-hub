@@ -72,6 +72,8 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en;test.describe(L('en','fr')
   // Round 120 (A2): "Already falling" records a new feed now; the bake time is changed from the Recipe.
   await nav(page,L(/^Recipe/,/^Recette/));
   await page.locator('[data-summary-time]:visible').first().tap();
+  // Round 128: the starter is ready, so the bake alone moves; the planner is one tap further.
+  await page.locator('[data-remaining-more]:visible').tap();
   await expect(page.locator('[data-plan-still-fits]')).toHaveText(L('Your plan still fits: starter in at 7:15pm.','Votre planning tient toujours\u00a0: levain à 19h15.'),{timeout:20000});
   await expect(page.getByText(L(/too late for/,/trop tard pour/))).toHaveCount(0);
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);

@@ -25,6 +25,7 @@ import { AskMaestro } from '../BakeGuide';
 import SelectionCoverage from './SelectionCoverage';
 import { partyPacing, pacingLine, pacingHours, longServiceTip, lastPizzaOut, lastOutLine } from '../../utils/partyPacing';
 import { formatDuration } from '../../utils/duration';
+import { isPanPizzaStyle, panBakeLines } from '../../utils/panPizza';
 import { bakedCountLabel, partialMenuLine, chooseRestLabel } from '../../utils/bakeCards';
 
 // Word units need a space and a FR translation — raw join produced "5leaves".
@@ -794,7 +795,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
 
               {/* AU FOUR / IN THE OVEN section */}
               {(() => {
-                const lines = getOvenGuidance(ovenType, pizza.ovenTemp, l);
+                const lines = isPanPizzaStyle(styleKey ?? '') ? panBakeLines(ovenType, l === 'fr') : getOvenGuidance(ovenType, pizza.ovenTemp, l);
                 return (
                   <>
                     {sheetHeading(t('section.oven'))}
@@ -861,7 +862,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                             fr: "Léopardage sur le cornicione (taches sombres) = fermentation et chaleur correctes. Fromage fondu et légèrement doré = cuit.",
                           },
                         },
-                      ] as const).map(({ key, fr: frKey, body }) => (
+                      ] as const).filter(({ key }) => !isPanPizzaStyle(styleKey ?? '') || key === 'Top').map(({ key, fr: frKey, body }) => (
                         <div key={key} style={{ padding: '12px 0 0' }}>
                           <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: 'var(--char)', fontWeight: 600, marginBottom: '2px' }}>
                             {l === 'fr' ? frKey : key}

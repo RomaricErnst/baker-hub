@@ -80,6 +80,8 @@ export const ENRICHED_FIXED_SUGAR_PCT = 10;
  *  Suppers: 9 g instant for 794 g flour, refrigerated), and 0.4 % only for a whole night at room temperature (Alexandra's
  *  Kitchen: 2 g for 500 g, 8–10 h then 2–3 h): milk, butter and sugar slow the yeast about threefold. */
 const ENRICHED_FIXED_STYLES: ReadonlySet<string> = new Set(['pain_mie', 'pain_viennois']);
+/** A rich dough whose commercial yeast is the fixed classic dose, whatever the kitchen (round 129: named once). */
+export const fixedYeastDough = (styleKey: string, sugarPct: number): boolean => sugarPct >= ENRICHED_FIXED_SUGAR_PCT || ENRICHED_FIXED_STYLES.has(styleKey);
 /** Fixed enriched dose, instant yeast % of flour (3 % fresh, 1.33 % active dry). */
 export const ENRICHED_FIXED_IDY_PCT = 1;    // minimum weighable on 0.1g scale
 const YEAST_RT_MAX_H  = 8;      // max RT hours before poolish recommended
@@ -2931,7 +2933,7 @@ export function calculateRecipe(
       // amount changes; the schedule stays the engine's. A baker-entered amount
       // in Custom still wins. The budget comparison measures the model dose,
       // so its "ready early" note does not apply here.
-      if (yeast && (sugar >= ENRICHED_FIXED_SUGAR_PCT || ENRICHED_FIXED_STYLES.has(styleKey)) && yeastPctOverride === undefined) {
+      if (yeast && fixedYeastDough(styleKey, sugar) && yeastPctOverride === undefined) {
         const conversion = YEAST_TYPES[yeastType]?.conversion ?? 1;
         const pct = ENRICHED_FIXED_IDY_PCT;
         const convertedPct = Math.round(pct * conversion * 10000) / 10000;

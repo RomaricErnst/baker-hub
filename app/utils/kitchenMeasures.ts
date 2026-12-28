@@ -227,7 +227,7 @@ export function guardSpoonAmounts(answer: string, measures: KitchenMeasure[], lo
   return { text: out.join(' '), replaced };
 }
 
-export type VolumeKind = 'flour' | 'water' | 'milk' | 'salt' | 'oil' | 'sugar' | 'starter';
+export type VolumeKind = 'flour' | 'water' | 'milk' | 'salt' | 'oil' | 'sugar' | 'starter' | 'butter';
 /** The volume beside (or, without a scale in Simple, instead of) a weight on the Recipe (design pass B):
  *  "750 ml", "4 ⅝ tsp table salt", "1 ½ tbsp", "About 9 ½ cups", "About ½ cup, stirred down". */
 export function volumeText(kind: VolumeKind, g: number, units: UnitSystem, locale: string): string | null {
@@ -239,6 +239,8 @@ export function volumeText(kind: VolumeKind, g: number, units: UnitSystem, local
     case 'salt': return f ? `${saltSpoons(g, locale)} de sel fin` : `${saltSpoons(g, locale)} table salt`;
     case 'oil': return tbspFor(g, OIL_G_PER_TBSP, locale);
     case 'sugar': return tbspFor(g, SUGAR_G_PER_TBSP, locale);
+    // Round 128 (Élise, Camille: cups chosen, 113 g of butter with no spoon on any screen).
+    case 'butter': return tbspFor(g, BUTTER_G_PER_US_TBSP, locale);
     case 'flour': return f ? `Environ ${flourCups(g, units, locale)}` : `About ${flourCups(g, units, locale)}`;
     case 'starter': return f ? `Environ ${starterCups(g, units, locale)}, remué` : `About ${starterCups(g, units, locale)}, stirred down`;
   }
@@ -251,7 +253,7 @@ export function volumeShown(kind: VolumeKind, o: { simple: boolean; measure: Mea
   // amount twice. Without a scale the volume stays (it is then the measure).
   if ((kind === 'water' || kind === 'milk') && o.units === 'metric' && o.measure !== 'noScale') return false;
   if (o.measure === 'noScale') return true;
-  return o.simple && kind !== 'flour' && kind !== 'starter';
+  return o.simple && kind !== 'flour' && kind !== 'starter' && kind !== 'butter';
 }
 
 // ── Round 41 (1): the Recipe's view chips, "+ %" and "+ Cups" ───────────────────────────────────────────────────

@@ -214,7 +214,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
    // Round 112 (C4): the mix answered at 8:00, late, is an answer, not a tick: the shaping holds nothing and the bar reads
    // as for a baker who never ticks (round 110 had it hold "Now: Divide and shape" here).
-   ['2026-11-21T10:50:00Z','Baking & serving','Now: at room temperature'],
+   ['2026-11-21T11:05:00Z','Baking & serving','Now: at room temperature'],
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
