@@ -55,7 +55,7 @@ test('5: one named Shopping list link, three states, no "Starts soon" sentence',
 test('6, 7: the summary line edits the choices; the choices screen asks what to change', () => {
   const c=code(page);
   // Round 114: two actions: the date and time change the bake time, the quantity its page.
-  a.match(c,/data-summary-time/);a.match(c,/data-summary-edit aria-label=\{fr\?`Modifier mes choix\\u00a0: \$\{what\}`:`Edit choices: \$\{what\}`\} onClick=\{editQuantity\}/);
+  a.match(c,/data-summary-time/);a.match(c,/data-summary-edit aria-label=\{fr\?`Modifier mes choix\\u00a0: \$\{what\}`:`Edit choices: \$\{what\}`\} onClick=\{\(\)=>editQuantity\(\)\}/);
   // (as above)
   a.match(c,/data-bake-rename aria-label=\{`\$\{value \|\| auto\} · \$\{fr \? 'Renommer la fournée' : 'Rename this bake'\}`\}/,'the title keeps its rename name');
   a.match(c,/flow\.recipeGenerated \? \(fr \? 'Que souhaitez-vous modifier\\u00a0\?' : 'What would you like to change\?'\) : \(fr \? 'Revoir mes choix' : 'Review my choices'\)/);

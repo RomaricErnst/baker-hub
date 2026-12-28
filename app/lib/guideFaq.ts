@@ -135,8 +135,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "J’ai raté l’heure du rafraîchi — que faire ?"
       },
       "a": {
-        "en": "Feed it now. Your mix time shifts by roughly the same delay. If the dough window gets too tight, push the bake time back rather than mixing with a weak starter.",
-        "fr": "Rafraîchissez-le maintenant. Le pétrissage se décale d’environ le même retard. Si la fenêtre devient trop courte, repoussez la cuisson plutôt que de pétrir avec un levain faible."
+        "en": "Feed it now and tick it: the plan moves the mix if the starter needs the time. If the dough window gets too tight, push the bake time back rather than mixing with a weak starter.",
+        "fr": "Rafraîchissez-le maintenant et cochez-le : le planning décale le pétrissage si le levain en a besoin. Si la fenêtre devient trop courte, repoussez la cuisson plutôt que de pétrir avec un levain faible."
       }
     },
     {
@@ -283,8 +283,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "Le test du doigt dit sur-levée — récupérable ?"
       },
       "a": {
-        "en": "Reshape gently, proof 20–30 min and bake; expect a denser crumb.",
-        "fr": "Refaçonnez délicatement, laissez 20–30 min et cuisez ; la mie sera plus dense."
+        "en": "Bake it at once if the oven is hot. If not, reshape gently, proof 20–30 min, then bake; expect a denser crumb.",
+        "fr": "Enfournez aussitôt si le four est chaud. Sinon, refaçonnez délicatement, laissez 20–30 min, puis cuisez ; la mie sera plus dense."
       }
     },
     {

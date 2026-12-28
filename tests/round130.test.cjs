@@ -17,3 +17,14 @@ test('a step in the night is said on the bake time, before the recipe',()=>{
   a.match(handsOnLine(sum,o).variants[0],/un la nuit, à 4h$/);a.match(handsOnLine(sum,{...o,locale:'en',deepNight:[steps[1].at,steps[1].at]}).variants[0],/2 at night, from 4am$/);
   a.match(handsOnLine(sum,{...o,deepNight:[]}).variants[0],/ce soir jusqu’à 22h45$/);
 });
+const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('late steps: a bake is offered only when the plan takes it, the count asks about the mix, an unready starter is not kept',()=>{
+  const page=read('app/[locale]/page.tsx'),guide=read('app/components/BakeGuide.tsx'),picker=read('app/components/SchedulePicker.tsx');
+  a.equal((page.match(/canMoveBake=\{moveMixAt!==undefined\?/g)||[]).length,2);
+  a.match(guide,/!canMoveBake\(new Date\(next\)\)\) next -= 900000/);
+  a.match(page,/if\(!sure&&mixUnanswered\(\)\)\{openDestination\('recipe'\)[^}]*setMixAsk\('count'\)/);
+  a.match(page,/own\.move\.why==='past'/);
+  a.match(picker,/!\(starterLateLine&&simpleSuggestion\)&&<button type="button" className="bh-plan-option" data-simple-keep-all/);
+  a.match(guide,/!\(ballsGoBack && spell === 2\)/);
+  a.match(page,/cr\.enrichment\) return 0/);
+});

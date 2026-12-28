@@ -13,7 +13,7 @@ import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
-import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, openHandStep, type ClockStep } from '../utils/guideProgress';
+import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, openHandStep, openHandLine, type ClockStep } from '../utils/guideProgress';
 import { onTimeMs } from '../utils/remainingPlan';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
@@ -275,7 +275,7 @@ export interface LiveJournalBake {
   ask?: 'poolish' | 'biga' | 'feed' | 'mix';
   /** Round 126 (owner): the same question, small, beside the step that is due (`openMixQuestion`, `aside`). */
   aside?: 'poolish' | 'biga' | 'mix';
-  /** Round 130: a hands-on step never ticked before the oven (`openHandStep`), by its title. */
+  /** Round 130: one small line: a hands-on step never ticked before the oven (`openHandStep`), or the balls to keep cold. */
   open?: string;
   /** Round 104: the row comes from a bake saved without its hands-on steps (only its preferment, mix and bake are known
    *  here), so the step it shows may not be the guide's due step: its tap resumes (the guide opens the due step, which
@@ -424,7 +424,10 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const open = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null
     : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at) });
   const hand = open ? null : openHandStep(steps, now), handStep = hand ? steps.find(s => s.step === hand.step) : undefined, handTitle = handStep?.page ?? handStep?.title;
-  const beside = open?.aside ? { aside: open.ask } : handTitle ? { open: handTitle } : {};
+  // Round 130 (Linh twice, Somchai: dinner moved, the balls to put back, Home said only "Next: Take the dough out").
+  const out = [...steps].filter(s => s.phase !== 'cooking' && /^(?:Take the dough out|Sortir)/.test(s.title)).pop();
+  const ballsBack = (entry.session?.remaining as { backLead?: unknown } | null | undefined)?.backLead !== undefined && !!out && !out.done && out.at > now;
+  const beside = open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
   if (open && openStep) return { ...(open.ask === 'mix' && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
