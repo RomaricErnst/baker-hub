@@ -190,12 +190,16 @@ const PIZZA_WEIGHT_TABLE: Record<string, [number, number, number, number][]> = {
     [35, 278, 288, 295],
   ],
   pizza_romana: [
-    [24, 175, 185, 195],
-    [26, 185, 195, 205],
-    [28, 195, 205, 215],
-    [30, 205, 215, 225],
-    [32, 215, 223, 231],
-    [35, 225, 233, 240],
+    // Round 125 (Tom, Chicago: a small "thin" came out thicker than a large "generous"): the same thickness at every size,
+    // about 0.23 g/cm²: 200 g at 33 cm (Modernist Cuisine, thin crust), 166 g at 30 cm (King Arthur, tavern style), 150 g
+    // at 28–30 cm (Baking Steel, thin crust); thin 10 % under, generous 15 % over.
+    [24, 95, 105, 120],
+    [26, 110, 125, 145],
+    [28, 130, 145, 165],
+    [30, 150, 165, 190],
+    [32, 170, 190, 215],
+    [33, 180, 200, 230],
+    [35, 200, 225, 260],
   ],
 };
 const STYLE_HAS_DIAMETER = ['neapolitan', 'contemporary', 'newyork', 'sourdough', 'pizza_romana'];
@@ -204,7 +208,7 @@ const STYLE_DEFAULT_DIAMETER: Record<string, number> = { neapolitan: 30, contemp
 // Pizza (cm): AVPN allows 22–35 cm for Neapolitan, with 280 g balls at 28–35 cm; home
 // Neapolitan is usually 30–33 cm, so Large is 33. New York is 14–16 in at home (35–40 cm).
 const PIZZA_SIZE_CHOICES: Record<string, number[]> = {
-  neapolitan: [26, 30, 33], contemporary: [26, 30, 32], sourdough: [26, 30, 33], pizza_romana: [26, 30, 33], newyork: [30, 35, 40],
+  neapolitan: [26, 30, 33], contemporary: [26, 30, 32], sourdough: [26, 30, 33], pizza_romana: [26, 30, 35], newyork: [30, 35, 40],
 };
 // Bread (dough per piece). The middle choice is the style's default weight. A baguette
 // bakes to about 250 g (France.fr), from about 320 g of dough; a ficelle is about half.
@@ -2809,7 +2813,9 @@ export default function Home() {
   const shapingPlan = useMemo(() => plannedSchedule ? withShaping(plannedSchedule) : null,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [plannedSchedule, shapingTicks]);
-  const schedule = shapingPlan?.plan ?? null, shapingNote = shapingPlan?.note ?? null;
+  // Round 125: a dry rolled dough gets no stretch and folds (`dryRolledDough`): it would tear, and it is rolled out anyway.
+  const dryRolled = dryRolledDough(styleKey, manualHydration ?? 100);
+  const schedule = React.useMemo(() => { const plan = shapingPlan?.plan ?? null; return plan && dryRolled ? { ...plan, availabilityActions: (plan.availabilityActions ?? []).filter(a => !a.id.startsWith('fold-')) } : plan; }, [shapingPlan, dryRolled]), shapingNote = shapingPlan?.note ?? null;
 
   // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
   // visit; the plan's own preheat lead (bake time minus preheat start), else the oven's shown preheat.

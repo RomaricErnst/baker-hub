@@ -64,7 +64,7 @@ export const PIZZA_STYLES = {
     descFr: 'Ultra-fine, croustillante, étalée au rouleau.',
     hydration: 57, salt: 2.5, yeast: 0.3,
     oil: 2, sugar: 0,
-    pref: 'none', bulkH: 2, ballW: 260,
+    pref: 'none', bulkH: 2, ballW: 165,
     ovenNote: 'Roll very thin with a rolling pin — do NOT hand-stretch.',
     ovenNoteFr: 'Étaler très finement au rouleau — ne pas étirer à la main.',
     flourNote: 'Medium-strong flour W250-280. Low hydration = easy to handle.',

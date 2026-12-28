@@ -12,6 +12,6 @@ test('diameter presets preserve style-specific dough weights', () => {
   assert.equal(context.weight('neapolitan', 30, 1), 260);
   assert.equal(context.weight('newyork', 35, 1), 320);
   assert.equal(context.weight('newyork', 40, 2), 405);
-  assert.equal(context.weight('pizza_romana', 24, 0), 175);
+  assert.equal(context.weight('pizza_romana', 24, 0), 95);
   assert.equal(context.weight('sourdough', 35, 2), 295);
 });
