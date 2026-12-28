@@ -20,7 +20,10 @@ const SHORT: [RegExp, string][] = [
   [/^Let the shaped dough rise$/, 'Final rise'],
   [/^Make your (Poolish|Biga)$/, 'Make $1'],
   [/^Mix and knead$/, 'Start Dough'], // round 68: the timeline's own name on a home row
+  [/^Take the rest of the balls out$/, 'Rest of the balls'],
   // French
+  [/^Sortir le reste des pâtons$/, 'Reste des pâtons'],
+  [/^Sortir les pâtons(?: du réfrigérateur)?(?: · .*)?$/, 'Sortir les pâtons'],
   [/^Rafraîchir avant le pétrissage$/, 'Rafraîchir'],
   [/^Rafraîchir le levain$/, 'Rafraîchir'],
   [/^Autolyse puis pétrissage$/, 'Autolyse'],

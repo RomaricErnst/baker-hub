@@ -243,7 +243,7 @@ export function gasMark(c: number): number {
 /** A single oven temperature written in a step ("230 °C"), for a British reader: "230 °C (210 °C fan, gas mark 8)";
  *  ranges, values under 140 °C and temperatures already followed by a bracket or "fan" are left as written. */
 export function ukOvenText(text: string): string {
-  return text.replace(/(^|[^\d–-])(\d{3})([\s\u00a0\u202f]?)°C(?![\s\u00a0]*(?:\(|fan|\/|–))/g, (whole, pre: string, a: string, gap: string) => {
+  return text.replace(/(^|[^\d–-])(\d{3})([\s\u00a0\u202f]?)°C(?![\s\u00a0]*(?:\(|fan|\/|–|static))/g, (whole, pre: string, a: string, gap: string) => {
     const c = Number(a);
     if (c < 140 || c > 260) return whole;
     return `${pre}${a}${gap}°C (${c - 20}${gap}°C fan, gas mark ${gasMark(c)})`;

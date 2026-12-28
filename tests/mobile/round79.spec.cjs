@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
    await expect(preps.first()).toBeVisible();
    for(const t of await preps.allTextContents())expect(t).not.toMatch(L(/30 min ahead|drain/,/30 min avant|égoutter/));
    // The octopus's 1 h pre-cook starts before the preheat visit: its badge stays.
-   const search=page.getByPlaceholder(L(/^Search \d+ pizzas or an ingredient/,/^Rechercher parmi \d+ pizzas ou un ingrédient/)).first();
+   const search=page.getByPlaceholder(L(/^Pizza or ingredient/,/^Pizza ou ingrédient/)).first();
    await search.fill(L('Pulpo','Poulpe'));
    const pulpo=page.locator('[data-pizza-card]:visible').filter({hasText:L('Pulpo a la Gallega','Poulpe à la Galicienne')}).first();
    await expect(pulpo.locator('[data-pizza-prep]')).toContainText(L('60 min ahead','60 min avant'));

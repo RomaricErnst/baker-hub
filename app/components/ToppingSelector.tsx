@@ -1637,8 +1637,6 @@ export default function ToppingSelector({ calmForward, bakeLine, doughMixed, for
     return matchesSearch ? base.filter(matchesSearch) : base;
   }, [filter, styleKey, matchesSearch, pizzaCourse]);
 
-  // The size of the list before any chip or search: named once, in the search field.
-  const stylePoolCount = useMemo(() => filterPizzas(pizzaCourse === 'sweet' ? DESSERT_PIZZAS : CATALOGUE_PIZZAS, { ...DEFAULT_FILTER, styleKey: (styleKey as import('../lib/toppingTypes').StyleKey) ?? undefined } as Parameters<typeof filterPizzas>[1]).length, [styleKey, pizzaCourse]);
   const pizzaPageCount = Math.max(1, Math.ceil(filtered.length / PIZZAS_PER_PAGE));
   const visibleFiltered = filtered.slice(
     pizzaPage * PIZZAS_PER_PAGE,
@@ -1830,7 +1828,7 @@ export default function ToppingSelector({ calmForward, bakeLine, doughMixed, for
               type="search"
               value={nameSearch}
               onChange={e => setNameSearch(e.target.value)}
-              placeholder={l === 'fr' ? `Rechercher parmi ${stylePoolCount} pizzas ou un ingrédient…` : `Search ${stylePoolCount} pizzas or an ingredient…`}
+              placeholder={l === 'fr' ? 'Pizza ou ingrédient…' : 'Pizza or ingredient…'}
               style={{
                 width: '100%', boxSizing: 'border-box',
                 padding: '8px 12px',

@@ -31,7 +31,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
  await expect(page.getByText(L(/^Pizzas suited to/,/^Pizzas adaptées à/))).toHaveCount(0);
  await expect(page.locator('[data-results-count]')).toHaveCount(0);
  await expect(page.locator('[data-pizza-count]')).toHaveCount(0); // round 68 (06): the heading says it until a pizza is picked
- await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder',L(/^Search \d+ pizzas or an ingredient…$/,/^Rechercher parmi \d+ pizzas ou un ingrédient…$/));
+ await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder',L(/^Pizza or ingredient…$/,/^Pizza ou ingrédient…$/));
  await expect(page.locator('[data-style-chip]')).toHaveText(L(/^Neapolitan\s*$/,/^Napolitaine\s*$/));
  await expect(page.locator('[data-create-pizza]')).toHaveText(L('+ Create','+ Créer')); // round 68 (06): in the heading row
  await expect(page.locator('[data-create-pizza]')).toHaveAccessibleName(L('Create my own pizza','Créer ma pizza'));

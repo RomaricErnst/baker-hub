@@ -80,7 +80,7 @@ test('3: changes are named, before → after: the moved steps, the fridge and th
   assert.match(list[0].text, /^Start Dough Sat 8:15am \(was 10:30am\)$/);
   assert.equal(list[1].text, 'fridge 19¾ h (was 21¾ h)');
   assert.equal(list[2].text, 'yeast 1.3 g (was 1.2 g)');
-  assert.equal(PLAN_CHANGES_SHOWN, 3);
+  assert.equal(PLAN_CHANGES_SHOWN, 2); // round 124: two, the rest one tap away
   const fr = planChanges(before, after, 'fr');
   assert.match(fr[0].text, /^Start Dough sam\. 8h15 \(au lieu de 10h30\)$/);
   assert.equal(fr[1].text, 'frigo 19¾ h (au lieu de 21¾ h)');

@@ -2,7 +2,7 @@
 import { coolKitchenLine, overnightRiseLine } from '../utils/readinessSigns';
 import { busyRowTag, busyKind } from '../utils/busyWords';
 import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
-import { minutesPerPizza } from '../utils/partyPacing';
+import { minutesPerPizza, finishMinutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
@@ -157,7 +157,7 @@ import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext, maestroBakerFacts, maestroPhases } from '../utils/maestroContext';
-import { STYLE_HYDRATION_ZONES, FALLBACK_ZONE } from '../utils/hydrationZones';
+import { STYLE_HYDRATION_ZONES, FALLBACK_ZONE, dryRolledDough, DRY_DOUGH_OIL_FROM, DRY_DOUGH_OIL, ROLLED_OIL_MAX } from '../utils/hydrationZones';
 import { hydrationWhySentence, hydrationWhyRows } from '../utils/hydrationWhy';
 import { volumeText, measureOf, readRecipeView, writeRecipeView, type MeasureMode, type RecipeView } from '../utils/kitchenMeasures';
 import { shortestHours } from '../utils/styleSpeed';
@@ -7200,7 +7200,7 @@ export default function Home() {
   // minutes, `minutesPerPizza`), on the 5-minute grid.
   const pizzaEatAt = eatTime&&bakeType==='pizza'&&!isUnleavened ? new Date(Math.ceil((+eatTime+minutesPerPizza(ovenType)*60000)/300000)*300000) : null;
   // Round 70 (3): one oven, one pizza at a time: the last pizza out, as the guide's pace line gives it (`lastPizzaOut`).
-  const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1 ? new Date(Math.round((+eatTime+numItems*minutesPerPizza(ovenType)*60000)/300000)*300000) : null;
+  const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1 ? new Date(Math.round((+eatTime+numItems*finishMinutesPerPizza(ovenType)*60000)/300000)*300000) : null;
   // Round 72 (9): when a bake at another time is eaten, for the clash sheet's options: a bread's slice time, a party's last pizza.
   const servedAtFor = (bakeMs:number):string|null => {
     if(isUnleavened||!styleKey)return null;
@@ -7209,7 +7209,7 @@ export default function Home() {
       if(times?.kind==='nextDay')return sliceWords('nextDay',null,fr);
       return times?.slice?`${fr?'tranches':'Slice'} ~${formatClock(times.slice,locale)}`:null;
     }
-    if(bakeType==='pizza'&&numItems>1)return `${fr?'dernière':'last'} ~${formatClock(new Date(Math.round((bakeMs+numItems*minutesPerPizza(ovenType)*60000)/300000)*300000),locale)}`;
+    if(bakeType==='pizza'&&numItems>1)return `${fr?'dernière':'last'} ~${formatClock(new Date(Math.round((bakeMs+numItems*finishMinutesPerPizza(ovenType)*60000)/300000)*300000),locale)}`;
     return null;
   };
   // The busy-clash sheet's options say a large party's last pizza only (from 6, round 27's party size); the oven sheet says both.
@@ -8134,7 +8134,7 @@ export default function Home() {
   const named=changeBase!==null;
   if(named?!planChangeList.length&&!calendarOutdated&&!qty:!parts.length&&!yeast&&!flour&&!calendarOutdated&&!qty)return null;
   // Round 108 (Daniel: "a dense Plan updated box"): a quiet line with a rule on its left, no box.
-  return <div data-plan-moved role="status" style={{margin:'12px 0 0',padding:'2px 0 2px 12px',borderLeft:'2px solid var(--border)',fontSize:14,lineHeight:1.5,color:'var(--ash)',display:'flex',gap:12,alignItems:'flex-start'}}>
+  return <div data-plan-moved role="status" style={{margin:'12px 0 16px',padding:'2px 0 2px 12px',borderLeft:'2px solid var(--border)',fontSize:14,lineHeight:1.5,color:'var(--ash)',display:'flex',gap:12,alignItems:'flex-start'}}>
     <span style={{flex:1}}>
       {named?<><strong>{planChangeList.length||!qty?(fr?'Plan mis à jour':'Plan updated'):(fr?'Recette mise à jour':'Recipe updated')}</strong>{qty&&<>{' · '}{qty}</>}{planChangeList.length>0&&<>{fr?' : ':': '}<PlanChangesText changes={planChangeList} fr={fr}/></>}</>
       :<><strong>{parts.length||!qty?(fr?'Plan mis à jour':'Plan updated'):(fr?'Recette mise à jour':'Recipe updated')}</strong>{qty&&<>{' · '}{qty}</>}{parts.length>0&&<>{' · '}{parts.join(' · ')}</>}</>}
@@ -9181,9 +9181,9 @@ export default function Home() {
                         const list=why.length>1?`${why.slice(0,-1).join(', ')} ${fr?'et':'and'} ${why.at(-1)}`:why[0];
                         return fr?`Classique pour ce style : ${range} %.${outside&&list?` ${formatPercent(recommendedHyd,locale)} ici pour ${list}.`:''}`:`Classic for this style: ${range}%.${outside&&list?` ${formatPercent(recommendedHyd,locale)} here for ${list}.`:''}`;})()},
                     {group:'ingredient',label:fr?'Sel':'Salt',aria:fr?'Sel, % de farine':'Salt, % of flour',unit:'%',value:manualSalt ?? style?.salt ?? 2.5,rec:style?.salt ?? 2.5,min:1.5,max:3.5,step:0.1,set:setManualSalt},
-                    ...(!showOil ? [] : [{group:'ingredient',label:fr?'Huile':'Oil',aria:fr?'Huile, % de farine':'Oil, % of flour',unit:'%',value:manualOil ?? style?.oil ?? 0,rec:style?.oil ?? 0,min:0,max:10,step:0.5,set:setManualOil,
+                    ...(!showOil ? [] : [{group:'ingredient',label:fr?'Huile':'Oil',aria:fr?'Huile, % de farine':'Oil, % of flour',unit:'%',value:manualOil ?? style?.oil ?? 0,rec:style?.oil ?? 0,min:0,max:styleKey==='pizza_romana'?ROLLED_OIL_MAX:10,step:0.5,set:setManualOil,
                       // Nothing to say about none; an amount gets what it does (and burning in a very hot oven).
-                      hint:(manualOil ?? style?.oil ?? 0)>0?unitText(oilGuidance(manualOil ?? style?.oil ?? 0,ovenType ?? '',styleKey ?? '',t),units):undefined}]),
+                      hint:dryRolledDough(styleKey,manualHydration ?? recommendedHyd)&&(manualOil ?? style?.oil ?? 0)>=DRY_DOUGH_OIL_FROM?(fr?'Dans la farine, avant l’eau.':'Into the flour, before the water.'):(manualOil ?? style?.oil ?? 0)>0?unitText(oilGuidance(manualOil ?? style?.oil ?? 0,ovenType ?? '',styleKey ?? '',t),units):undefined}]),
                     ...(!showSugar ? [] : [{group:'ingredient',label:fr?'Sucre':'Sugar',aria:fr?'Sucre, % de farine':'Sugar, % of flour',unit:'%',value:manualSugar ?? style?.sugar ?? 0,rec:style?.sugar ?? 0,min:0,max:10,step:0.5,set:setManualSugar,
                       hint:(manualSugar ?? style?.sugar ?? 0)>0?unitText(sugarGuidance(manualSugar ?? style?.sugar ?? 0,ovenType ?? '',t).note,units):undefined}]),
                   ] : []),
@@ -9200,6 +9200,7 @@ export default function Home() {
                     <UnitInput decimal suffix={field.unit} label={field.aria} key={`${field.aria}:${field.value}:${units}`} defaultValue={formatDecimal(shown(field.value),fr)} onBlur={e=>{const n=parseDecimal(e.target.value);const next=Math.min(field.max,Math.max(field.min,stored(n)));if(e.target.value!==''&&Number.isFinite(n)&&Math.abs(shown(next)-shown(field.value))>1e-9)field.set(temp?Math.round(next*10)/10:next);else e.target.value=formatDecimal(shown(field.value),fr);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/>
                   </label>
                   {'hint' in field&&field.hint&&<p data-field-hint style={{margin:'0 0 16px',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{field.hint}</p>}
+                  {field.set===setManualHydration&&dryRolledDough(styleKey,field.value)&&(manualOil ?? style?.oil ?? 0)<DRY_DOUGH_OIL_FROM&&<p data-dry-dough-oil style={{margin:'0 0 4px',fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>{fr?`Sous ${formatPercent(50,locale)}, il faut plus d’huile pour l’étaler. `:'Below 50%, it needs more oil to roll out. '}<button type="button" onClick={()=>setManualOil(DRY_DOUGH_OIL)} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:500,color:'var(--terra)',cursor:'pointer'}}>{fr?`Mettre ${formatPercent(DRY_DOUGH_OIL,locale)} d’huile`:`Use ${DRY_DOUGH_OIL}% oil`}</button></p>}
                   {field.set===setManualHydration&&<div style={{marginBottom:16,fontSize:14}}>{/* Round 65 (review 21): the typed value is the box; the suggestion sits beside its Restore. */}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<span data-hydration-suggested style={{color:'var(--ash)'}}>{fr?`Conseillé ${formatPercent(recommendedHyd,locale)} · `:`Recommended ${formatPercent(recommendedHyd,locale)} · `}</span>}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<button type="button" data-hydration-reset aria-label={fr?`Rétablir les ${formatPercent(recommendedHyd,locale)} conseillés`:`Restore the recommended ${formatPercent(recommendedHyd,locale)}`} onClick={()=>setManualHydration(undefined)} style={{minHeight:44}}>{/* Round 61 (item 13): the reset names the suggestion, so a typed 72 % reads as above the 70 % suggested, with no new line. */}{fr?'Rétablir':'Restore'}</button>}<details><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Pourquoi cette valeur ?':'Why this value?'}</summary>{(()=>{
                     // One line, as a sum: "Style 62% · oven +3 · flour +2 = 67%" (14 Nov 2026 audit), from the sum the recipe
                     // uses, with the flour the recipe uses (round 9 A: an unchosen flour added "+1" the recipe did not).

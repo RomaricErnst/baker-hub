@@ -88,7 +88,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await page.getByRole('button',{name:L(/Adjust timing/,/Ajuster les horaires/)}).last().tap();
    const time=page.locator('input[type="datetime-local"]:visible').first();
    await time.fill('2027-01-16T20:30');await time.blur();
-   await expect(page.getByText(L(/good to stretch until 9:00pm, last pizza around 9:30pm(?:; put the last ones back in the fridge meanwhile)?\.$/,/bons à étaler jusqu’à 21h00, dernière pizza vers 21h30(?: ; remettez les derniers au frigo en attendant)?\.$/)).first()).toBeVisible();
+   await expect(page.getByText(L(/good to stretch until 9:00pm, last pizza around 9:40pm(?:; put the last ones back in the fridge meanwhile)?\.$/,/bons à étaler jusqu’à 21h00, dernière pizza vers 21h40(?: ; remettez les derniers au frigo en attendant)?\.$/)).first()).toBeVisible();
    await expect(page.getByText(L(/the dough is fine/,/la pâte va bien/))).toHaveCount(0);
    await noOverflow(page);await shot(page,`f3-moved-${lang}`);
   });

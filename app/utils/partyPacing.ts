@@ -12,6 +12,12 @@ export function minutesPerPizza(ovenType: string | null | undefined): number {
   return ovenType === 'home_oven_steel' ? 10 : 15; // the pace on steel, reheating included; a stone takes about 12 (`pacingLine`)
 }
 
+/** Round 124 (p5, p7: "last pizza 10:45pm", at the steel's pace, on a stone): "stone or steel" is one oven here, so when the
+ *  last pizza comes out is read at the stone's pace, the slower one the pace line gives. */
+export function finishMinutesPerPizza(ovenType: string | null | undefined): number {
+  return minutesPerPizza(ovenType) + (ovenType === 'home_oven_steel' ? 2 : 0);
+}
+
 export interface PartyPacing {
   /** Pizzas per wave, served together. */
   wave: number;
@@ -19,6 +25,8 @@ export interface PartyPacing {
   waveMin: number;
   waves: number;
   totalMin: number;
+  /** Minutes a pizza for the last one's time (`finishMinutesPerPizza`). */
+  finishMin: number;
   /** The order to bake them in: hottest bakes first while the oven is at its hottest, the sweet ones last. */
   order: Array<{ pizza: Pizza; qty: number }>;
 }
@@ -39,7 +47,7 @@ export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenT
     Number(dessertIds.has(a.pizza.id)) - Number(dessertIds.has(b.pizza.id))
     || (HEAT[a.pizza.ovenTemp] ?? 1) - (HEAT[b.pizza.ovenTemp] ?? 1)
     || a.pizza.ingredients.length - b.pizza.ingredients.length);
-  return { wave, waveMin: wave * each, waves: Math.ceil(total / wave), totalMin: total * each, order };
+  return { wave, waveMin: wave * each, waves: Math.ceil(total / wave), totalMin: total * each, finishMin: wave * finishMinutesPerPizza(ovenType), order };
 }
 
 /** A pizza's minutes in a home oven, as the bake step says them (round 73: the Neapolitan style's adaptations read it). */
@@ -83,7 +91,7 @@ export function longServiceTip(p: PartyPacing, fr: boolean): string | null {
 export function lastPizzaOut(p: PartyPacing, bakeAt: Date | number, now: number, done = 0): Date {
   const left = Math.max(1, p.waves - Math.max(0, done));
   const from = Math.max(+bakeAt, now);
-  return new Date(Math.round((from + left * p.waveMin * 60000) / 300000) * 300000);
+  return new Date(Math.round((from + left * p.finishMin * 60000) / 300000) * 300000);
 }
 /** "8 pizzas, last one out about 9:10pm" / « 8 pizzas, la dernière sort vers 21h10 » (`clock` already formatted). */
 export function lastOutLine(p: PartyPacing, clock: string, fr: boolean): string {
