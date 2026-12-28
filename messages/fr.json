@@ -1295,8 +1295,14 @@
             "bold": "Les 10 dernières minutes",
             "note": "",
             "ask": [
-              ["Pierre :", "restez en cuisson. Elle chauffe la base plus lentement, le grill colorerait le dessus d’abord."],
-              ["Acier :", "passez en grill."]
+              [
+                "Pierre :",
+                "restez en cuisson. Elle chauffe la base plus lentement, le grill colorerait le dessus d’abord."
+              ],
+              [
+                "Acier :",
+                "passez en grill."
+              ]
             ]
           },
           {
@@ -1557,27 +1563,33 @@
         "steps": [
           {
             "bold": "Étalez sur une pelle avec semoule fine",
-            "note": "appuyez du centre vers l’extérieur pour pousser l’air vers le bord, sans toucher un bord de 1 à 2 cm ; la semoule fait glisser l’enfournement au lieu de coller"
+            "note": "appuyez du centre pour pousser l’air vers le bord, sans toucher les derniers 1 à 2 cm"
           },
           {
-            "bold": "Garnissez vite et enfournez sur la pierre",
-            "note": "geste unique assuré"
+            "bold": "Garnissez vite et enfournez sur la pierre ou l’acier",
+            "note": "d’un seul geste, sans hésiter"
           },
           {
             "bold": "Juste après l’enfournement",
             "note": "",
             "ask": [
-              ["Pierre :", "restez en cuisson ; grill seulement la dernière minute si le dessus est pâle."],
-              ["Acier :", "passez en grill."]
+              [
+                "Pierre :",
+                "restez en cuisson ; grill seulement la dernière minute si le dessus est pâle."
+              ],
+              [
+                "Acier :",
+                "passez en grill."
+              ]
             ]
           },
           {
             "bold": "Cuisez 5–7 min sur acier, 8–10 min sur pierre",
-            "note": "surveillez le fromage et le bord — le grill va vite"
+            "note": "surveillez le fromage : le grill va vite"
           },
           {
             "bold": "Vérifiez la base avec une spatule",
-            "note": "doit être dorée avec coloration, pas blanche"
+            "note": "dorée, avec un peu de couleur"
           }
         ],
         "watchFor": [
@@ -1595,29 +1607,30 @@
         "steps": [
           {
             "bold": "Étalez sur une surface farinée, puis posez la pâte sur du papier cuisson",
-            "note": "appuyez du bout des doigts du centre vers l’extérieur pour pousser l’air vers le bord, sans toucher un bord de 1 à 2 cm : c’est lui qui fera la croûte aérée. Seulement un papier qui supporte cette chaleur ; sinon, une planche ou une plaque retournée, bien farinée, d’où la pizza glissera"
+            "note": "appuyez du centre pour pousser l’air vers le bord, sans toucher les derniers 1 à 2 cm ; seulement un papier qui supporte la chaleur de votre four"
           },
           {
-            "bold": "Répartissez les garnitures sans surcharger la pâte",
-            "note": "égouttez les ingrédients humides ; si vous utilisez une sauce, étalez-la en couche fine, sans flaque"
+            "bold": "Garnissez légèrement",
+            "note": "égouttez les ingrédients humides ; étalez la sauce en couche fine"
           },
           {
-            "bold": "Glissez-la sur la plaque chaude avec son papier ; retirez le papier après 2 min",
-            "note": "tirez-le avec une pince dès que la base a pris ; grille médiane-haute, four à son maximum après un préchauffage complet (45 min ou plus) ; contrôlez dès 8 min"
+            "bold": "Glissez-la sur la plaque chaude avec son papier ; retirez le papier après 2 min",
+            "note": "avec une pince, dès que la base a pris"
           },
           {
-            "bold": "Tournez à mi-cuisson",
-            "note": "tous les fours ont des points chauds près de l’élément"
+            "bold": "Cuisez 8 à 10 min, en tournant à mi-cuisson",
+            "note": "four à son maximum, grille médiane-haute"
           },
           {
-            "bold": "Vérifiez la base : soulevez le bord avec une spatule",
-            "note": "dorée et ferme dessous ; si le bord reste pâle, papier retiré, 1 à 2 min sous le gril, en surveillant"
+            "bold": "Vérifiez la base : soulevez le bord avec une spatule",
+            "note": "dorée et ferme dessous ; si le bord reste pâle, papier retiré, 1 à 2 min sous le gril, en surveillant"
           }
         ],
         "watchFor": [
           "Base : soulevez le bord avec une spatule — dorée et ferme",
           "Fromage : fondu et commence à colorer sur les bords",
-          "Croûte : dorée et gonflée sur le rebord — croûte pâle = plus de temps ou température plus haute"
+          "Croûte : dorée et gonflée sur le rebord — croûte pâle = plus de temps ou température plus haute",
+          "Pas de papier qui supporte cette chaleur ? Faites glisser la pizza d’une planche ou d’une plaque retournée, bien farinée."
         ],
         "pitfalls": [
           "Une plaque fine stocke peu de chaleur : la base et le bord colorent moins vite que sur une pierre ou un acier. Le progrès le plus simple : une plaque épaisse retournée, ou un acier à pizza, chauffés 45 à 60 min en haut du four",

@@ -112,6 +112,10 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
     for (const s of due) {
       if (!s.action || s.phase === 'cooking' || !ticked && !s.started) continue;
       const nextAt = Math.min(sorted.find(o => o.at > s.at && o.action)?.at ?? Infinity, s.started ? s.holdUntil ?? Infinity : Infinity);
+      // Round 124 (p7): shape and into the fridge a quarter hour later are one job: the unticked shaping stays the one to do
+      // (its page opened while the header and Home already named the fridge), for the two hours the fridge step would.
+      const pair = sorted.find(o => o.action && !o.done && o.phase !== 'cooking' && o.at > s.at && o.at - s.at <= PAIR_MS);
+      if (pair && !s.started && pair.at <= now && now < pair.at + REST_GRACE_MS && now < (sorted.find(o => o.at > pair.at && o.action)?.at ?? Infinity)) return { step: s.step, kind: 'now', held: true };
       if (now < nextAt) return restOrNow(sorted, s, now) ?? { step: s.step, kind: 'now', held: !s.started && due.some(o => o !== s && o.at >= s.at) };
     }
   }
@@ -129,6 +133,7 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
  *  after its time; then the step after the rest is "Next". The earlier step is neither ticked nor marked missed. */
 export const REST_GRACE_MS = 2 * 3600000;
 export const LONG_REST_MS = 4 * 3600000;
+const PAIR_MS = 15 * 60000;
 function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): ClockMark | null {
   if (now - s.at < REST_GRACE_MS) return null;
   // The step after the rest, whatever its kind (the take-out can be the final rise's own step). Nothing is

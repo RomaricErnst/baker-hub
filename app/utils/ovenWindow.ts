@@ -1,7 +1,7 @@
 // How long a bake keeps the oven busy, and two bakes on one device that need the same oven at once
 // (18 Nov 2026 retention round 3). Planning allowances, not measurements.
 import { breadActiveCookMinutes } from './breadProfiles';
-import { minutesPerPizza } from './partyPacing';
+import { finishMinutesPerPizza } from './partyPacing';
 import { breadOvenLoads, leanBreadMinutes, nextLoadMinutes } from './leanBreadBake';
 
 const QUARTER = 15 * 60000;
@@ -18,7 +18,7 @@ export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: s
   if (griddle) return griddle;
   if (bakeType === 'pizza') {
     // Round 122 (p4, p7: the last pizza at 22h00 in the editor, 22h10 on the bake step): one sum, the pace line's own.
-    return count * minutesPerPizza(ovenType);
+    return count * finishMinutesPerPizza(ovenType);
   }
   // Round 70 (4): one loaf per load in a Dutch oven: each load's longest bake and the pot's reheat between them.
   const next = itemWeightG && styleKey ? nextLoadMinutes(styleKey, itemWeightG, ovenType, count) : null;

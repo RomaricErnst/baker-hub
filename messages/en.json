@@ -1295,8 +1295,14 @@
             "bold": "For the last 10 min",
             "note": "",
             "ask": [
-              ["Stone:", "stay on bake. It heats the base more slowly, and top heat would colour the top first."],
-              ["Steel:", "switch to grill/broil."]
+              [
+                "Stone:",
+                "stay on bake. It heats the base more slowly, and top heat would colour the top first."
+              ],
+              [
+                "Steel:",
+                "switch to grill/broil."
+              ]
             ]
           },
           {
@@ -1557,27 +1563,33 @@
         "steps": [
           {
             "bold": "Stretch on a peel dusted with fine semolina",
-            "note": "press from the centre outwards, pushing the air to the edge and leaving a 1–2 cm rim untouched; the semolina lets the launch slide instead of sticking"
+            "note": "press from the centre, pushing the air to the edge, and leave a 1–2 cm rim untouched"
           },
           {
-            "bold": "Top quickly and launch onto hot stone",
-            "note": "confident single forward motion"
+            "bold": "Top quickly and launch onto the hot stone or steel",
+            "note": "one quick forward push"
           },
           {
             "bold": "Right after launch",
             "note": "",
             "ask": [
-              ["Stone:", "stay on bake; grill only for the last minute if the top is pale."],
-              ["Steel:", "switch to grill/broil."]
+              [
+                "Stone:",
+                "stay on bake; grill only for the last minute if the top is pale."
+              ],
+              [
+                "Steel:",
+                "switch to grill/broil."
+              ]
             ]
           },
           {
             "bold": "Bake 5–7 min on steel, 8–10 min on a stone",
-            "note": "watch the cheese and cornicione — grill moves fast"
+            "note": "watch the cheese: the grill moves fast"
           },
           {
             "bold": "Check base with a palette knife or spatula",
-            "note": "should be golden with some colour, not white"
+            "note": "golden, with some colour"
           }
         ],
         "watchFor": [
@@ -1594,20 +1606,20 @@
       "homeStandard": {
         "steps": [
           {
-            "bold": "Stretch dough on a floured surface, then lay it on baking paper",
-            "note": "press from the centre outwards with your fingertips, pushing the air to the edge, and leave a 1–2 cm rim untouched: that rim is the airy crust. Only paper rated for this heat; otherwise a well-floured board or upside-down tray, and slide it off that"
+            "bold": "Stretch on a floured surface, then lay it on baking paper",
+            "note": "press from the centre, pushing the air to the edge, and leave a 1–2 cm rim untouched; only paper rated for your oven’s heat"
           },
           {
-            "bold": "Spread toppings lightly without overloading the dough",
-            "note": "drain wet ingredients; if using sauce, spread it thinly without pooling"
+            "bold": "Top it lightly",
+            "note": "drain wet ingredients; spread sauce thinly"
           },
           {
             "bold": "Slide it onto the hot tray on its paper; pull the paper out after 2 min",
-            "note": "tug it out with tongs once the base has set; upper-middle rack, the oven at its highest setting after a full preheat (45 min or more); check from 8 min"
+            "note": "with tongs, once the base has set"
           },
           {
-            "bold": "Rotate halfway through",
-            "note": "all home ovens have hot spots near the element"
+            "bold": "Bake 8–10 min, turning it halfway",
+            "note": "the oven at its highest setting, upper-middle rack"
           },
           {
             "bold": "Check base: lift edge with a spatula",
@@ -1617,7 +1629,8 @@
         "watchFor": [
           "Base: lift edge with a spatula — should be golden and set",
           "Cheese: melted and beginning to colour at edges",
-          "Crust: golden and puffed at the rim — pale crust means more time or higher heat needed"
+          "Crust: golden and puffed at the rim — pale crust means more time or higher heat needed",
+          "No baking paper rated for this heat? Slide the pizza off a well-floured board or upside-down tray."
         ],
         "pitfalls": [
           "A thin tray stores little heat: base and rim colour more slowly than on a stone or steel. The nearest step up is a heavy tray turned upside down, or a baking steel, heated 45–60 min near the top of the oven",

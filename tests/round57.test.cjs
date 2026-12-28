@@ -87,11 +87,11 @@ test('(6) home oven: the rim untouched with the air pushed to it, a full preheat
     const m=JSON.parse(read(`messages/${lang}.json`)).bakeGuide.bake;
     const std=JSON.stringify(m.homeStandard),steel=JSON.stringify(m.homeSteel);
     if(lang==='en'){
-      a.match(std,/pushing the air to the edge, and leave a 1–2 cm rim untouched/);a.match(std,/highest setting after a full preheat \(45 min or more\)/);
+      a.match(std,/pushing the air to the edge, and leave a 1–2 cm rim untouched/);a.match(std,/the oven at its highest setting/);
       a.match(std,/broiler\/grill/);a.match(std,/A thin tray stores little heat/);a.match(std,/baking steel/);
       a.match(steel,/pushing the air to the edge/);a.doesNotMatch(std,/Low temperature/);
     }else{
-      a.match(std,/pousser l’air vers le bord/);a.match(std,/four à son maximum après un préchauffage complet/);a.match(std,/sous le gril/);
+      a.match(std,/pousser l’air vers le bord/);a.match(std,/four à son maximum/);a.match(std,/sous le gril/);
       a.match(std,/Une plaque fine stocke peu de chaleur/);a.match(steel,/pousser l’air vers le bord/);
     }
   }

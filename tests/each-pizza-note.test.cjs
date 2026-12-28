@@ -19,8 +19,8 @@ test('a tray pizza says its dough weight and pan size, in both languages and uni
 });
 
 test('a round pizza names the diameter its ball weight assumes, and nothing without one',()=>{
- assert.equal(eachPizzaNote({styleKey:'neapolitan',itemWeight:260,diameter:30,units:'metric',locale:'en'}),'260 g each · about 30 cm');
- assert.match(eachPizzaNote({styleKey:'neapolitan',itemWeight:260,diameter:30,units:'metric',locale:'fr'}),/^260\s?g · environ 30\s?cm$/);
+ assert.equal(eachPizzaNote({styleKey:'neapolitan',itemWeight:260,diameter:30,units:'metric',locale:'en'}),'260 g each · about 30\u00a0cm · 12″');
+ assert.match(eachPizzaNote({styleKey:'neapolitan',itemWeight:260,diameter:30,units:'metric',locale:'fr'}),/^260\s?g · environ 30\s?cm · 12″$/);
  assert.match(eachPizzaNote({styleKey:'newyork',itemWeight:320,diameter:35,units:'imperial',locale:'en'}),/about 14 in/);
  assert.equal(eachPizzaNote({styleKey:'neapolitan',itemWeight:260,units:'metric',locale:'en'}),null);
  assert.equal(eachPizzaNote({styleKey:'pan',itemWeight:0,units:'metric',locale:'en'}),null);
@@ -31,10 +31,10 @@ const render=props=>renderToStaticMarkup(React.createElement(Picker,{count:2,ite
 test('the quantity screen shows the note under the count, and Custom shows it under the tray weight',()=>{
  assert.match(render({bakeType:'pizza',styleKey:'pan',roundView:'count'}),/data-each-pizza[^>]*><span>Each pizza: 600 g in a pan of about 25 × 35 cm/);
  assert.match(render({bakeType:'pizza',styleKey:'roman',roundView:'size',itemWeight:700,locale:'fr'}),/data-each-pizza[^>]*>Chaque pizza : 700/);
- assert.match(render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:260,diameter:30,calculatedWeight:260}),/260 g each · about 30 cm/);
+ assert.match(render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:260,diameter:30,calculatedWeight:260}),/260 g each · about 30\u00a0cm · 12″/);
  // A weight the baker typed no longer matches a diameter, so none is claimed; its line keeps "Adjust" (round 117).
  {const typed=render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:300,diameter:30,calculatedWeight:260});
-  assert.match(typed,/data-each-pizza[^>]*><span>300 g each<\/span><button[^>]*data-adjust-weight/);assert.doesNotMatch(typed,/about 30 cm/);}
+  assert.match(typed,/data-each-pizza[^>]*><span>300 g each<\/span><button[^>]*data-adjust-weight/);assert.doesNotMatch(typed,/about 30\scm/);}
  assert.doesNotMatch(render({bakeType:'bread',styleKey:'pain_campagne',roundView:'count'}),/data-each-pizza/);
 });
 

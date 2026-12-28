@@ -8930,14 +8930,16 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
       if(longNow&&!foundValid&&!checked?.valid&&completedMixAt===undefined){
         const plain=yield* plainBulkPlanG(candidateBlocks,overrides);
         if(plain){checked=plain;foundValid=true;unkept=null;longNow=false;}
-      }else if(!longNow&&foundValid&&checked?.valid&&!jarTaken&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
+      }else if(!longNow&&foundValid&&checked?.valid&&!jarTaken&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
+        // Round 124 (p2, two rounds): a plan asked for after a missed starter too: its sheet offered the whole night's rise,
+        // and the tap gave 3 h 15 at 19 °C with 27 % levain.
         const pins:StarterPins={mix:overrides.mix??null,feed:overrides.feed??null,refresh:overrides.refresh??null};
         const better=yield* coolBulkPreferenceG(checked,raisedPct!==null?starterBulkFactorFor(raisedPct,kitchenTemp):baseFactor,raisedPct,candidateBlocks,pins,Object.keys(overrides).length>0,pendingEatTime,canRaiseStarterPct?mayRaise:null);
         if(better){checked=better.checked;raisedPct=better.pct;longNow=better.long;}
       }
       // Round 120: still no plan, at the feed ratio the search settled on (another one is applied and searched again first):
       // the whole rise overnight, with less levain.
-      if(!foundValid&&((checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio||overnightAtRef.current===`${+pendingEatTime}/${nextFeedRatio}`)&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
+      if(!foundValid&&((checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio||overnightAtRef.current===`${+pendingEatTime}/${nextFeedRatio}`)&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
         const night=yield* coolBulkPreferenceG(null,1,null,candidateBlocks,{mix:null,feed:null,refresh:null},false,pendingEatTime,mayRaise);
         if(night){checked=night.checked;raisedPct=night.pct;longNow=night.long;foundValid=true;unkept=null;
           overnightAtRef.current=`${+pendingEatTime}/${night.checked.probe.result?.recommendedNextFeedRatio??nextFeedRatio}`;}

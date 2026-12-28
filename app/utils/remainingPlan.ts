@@ -30,6 +30,8 @@ export interface RemainingPlan {
   /** Round 123: the balls went back in the fridge for this bake, to come out this many minutes before it: a bake moved
    *  again keeps that time out (it went back to the first plan's, 45 minutes longer on balls already warmed once). */
   backLead?: number;
+  /** Round 124: hours those balls had already been out before going back: their limit out of the fridge is one, not a new one. */
+  backUsedH?: number;
   /** The bake time the baker chose since, if they moved it. */
   asked?: number;
 }
@@ -165,5 +167,6 @@ export function normalizeRemainingPlan(value: unknown): RemainingPlan | null {
   if (v.before !== undefined && !(v.before && point(v.before.pref) && point(v.before.mix))) return null;
   if (v.asked !== undefined && !Number.isFinite(v.asked)) return null;
   if (v.backLead !== undefined && !Number.isFinite(v.backLead)) return null;
+  if (v.backUsedH !== undefined && !Number.isFinite(v.backUsedH)) return null;
   return v;
 }

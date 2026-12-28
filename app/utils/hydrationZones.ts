@@ -8,6 +8,9 @@ export const STYLE_HYDRATION_ZONES: Record<string, {
   contemporary:  { min: 60, classicMin: 65, classicMax: 73, advancedMax: 78, max: 85, name: 'Contemporary Neapolitan' },
   newyork:       { min: 57, classicMin: 62, classicMax: 67, advancedMax: 72, max: 82, name: 'New York' },
   roman:         { min: 65, classicMin: 72, classicMax: 80, advancedMax: 85, max: 90, name: 'Roman Teglia' },
+  // Round 124: thin pizza rolled with a pin or a sheeter. Tonda romana about 55–57 %; US thin crust 50 % with oil, some
+  // pizzerias 40 % (Pizza Today, "Tackling the New Craze of Thin Crusted Pizzas"). It had no range: 40 % was refused.
+  pizza_romana:  { min: 40, classicMin: 52, classicMax: 60, advancedMax: 65, max: 72, name: 'Thin Roman' },
   pan:           { min: 60, classicMin: 65, classicMax: 72, advancedMax: 78, max: 85, name: 'Pan/Detroit' },
   sourdough:     { min: 60, classicMin: 68, classicMax: 76, advancedMax: 82, max: 88, name: 'Sourdough Pizza' },
   pain_campagne: { min: 60, classicMin: 68, classicMax: 75, advancedMax: 80, max: 85, name: 'Pain de Campagne' },
@@ -22,3 +25,8 @@ export const STYLE_HYDRATION_ZONES: Record<string, {
   pain_viennois: { min: 52, classicMin: 58, classicMax: 65, advancedMax: 70, max: 75, name: 'Pain Viennois' },
 };
 export const FALLBACK_ZONE = { min: 50, classicMin: 60, classicMax: 70, advancedMax: 78, max: 85, name: 'Custom' };
+
+/** Round 124: a rolled dough under half its flour in water does not come together or roll out on water alone; 8–15 % oil
+ *  does it (Pizza Today: 10–15 % in thin-crust dough, mixed in before the water; the owner's restaurant: 40 %, 10 % oil). */
+export function dryRolledDough(styleKey: string | null | undefined, hydration: number): boolean { return styleKey === 'pizza_romana' && hydration < 50; }
+export const DRY_DOUGH_OIL_FROM = 8, DRY_DOUGH_OIL = 10, ROLLED_OIL_MAX = 15;

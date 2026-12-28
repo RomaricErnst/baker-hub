@@ -60,6 +60,8 @@ export function YeastTypeSheet({ fr, current, names, amounts, onChoose, onClose 
           </button>;
         })}
       </div>
+      {/* Round 124 (p1): telling instant from active dry, by the packet. */}
+      <p data-yeast-packet style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.45, color: 'var(--ash)' }}>{fr ? 'Sur le sachet\u00a0: « à mélanger à la farine » = instantanée ; « à délayer dans l’eau » = sèche active.' : 'On the packet: “mix with the flour” = instant; “dissolve in water” = active dry.'}</p>
     </div>
   </dialog>;
 }

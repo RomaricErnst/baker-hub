@@ -66,8 +66,9 @@ test('2: a shared final feed reads the same destination list in Preparation as o
 });
 
 test('3: baking paper only if rated for the heat; bread: out after 5 min, never left in until the steam tray', () => {
-  a.match(en.bakeGuide.bake.homeStandard.steps[0].note,/Only paper rated for this heat; otherwise a well-floured board or upside-down tray/);
-  a.match(fr.bakeGuide.bake.homeStandard.steps[0].note,/Seulement un papier qui supporte cette chaleur ; sinon, une planche ou une plaque retournée/);
+  a.match(en.bakeGuide.bake.homeStandard.steps[0].note,/only paper rated for your oven’s heat/);
+  a.match(en.bakeGuide.bake.homeStandard.watchFor.at(-1),/well-floured board or upside-down tray/); // round 124: the way without paper is in Tips
+  a.match(fr.bakeGuide.bake.homeStandard.steps[0].note,/seulement un papier qui supporte la chaleur de votre four/);
   a.match(en.bakeGuide.bake.homeStandard.steps[4].note,/paper out, 1–2 min under the broiler\/grill/); // the grill only with the paper out (kept)
   const {leanBreadBake}=require('../app/utils/leanBreadBake.ts');
   for(const oven of ['standard_bread','home_oven_stone_bread']){

@@ -8,6 +8,13 @@ import Chevron from './Chevron';
 import { StepSign } from './StepSign';
 import { isPanPizzaStyle, panSizeLabel, TRAY_REFERENCE, TRAY_SIDE_CM, trayDoughG, traySizeInUse, traysForFour, traySide, trayWords } from '../utils/panPizza';
 
+/** Round 124 (owner, 28 Dec 2026): pizzerias name a pizza by its inches in most countries, metric ones included: a metric
+ *  reader sees both ("30 cm · 12″"); a reader in ounces and inches, inches alone. */
+export function pizzaAcross(cm: number, units: UnitSystem): string {
+  const inches = Math.round(cm / 2.54);
+  return units === 'imperial' ? `${inches} in` : `${Math.round(cm)}\u00a0cm · ${inches}″`;
+}
+
 /** One line saying what a single pizza is: dough weight and the pan or diameter it assumes.
  * Pan styles use the estimated pan from panPizza.ts; round styles the diameter the ball weight is for.
  * Returns null when the style carries no size. */
@@ -26,7 +33,7 @@ export function eachPizzaNote({ styleKey, itemWeight, diameter, units, locale }:
       : `Each pizza: ${weight} in a pan of about ${size}`;
   }
   if (diameter === undefined || !Number.isFinite(diameter) || diameter <= 0) return null;
-  const across = units === 'imperial' ? `${Math.round(diameter / 2.54)} in` : `${Math.round(diameter)} cm`;
+  const across = pizzaAcross(diameter, units);
   return fr
     ? `${weight} · environ ${across}`
     : `${weight} each · about ${across}`;
@@ -352,7 +359,7 @@ export default function PrototypeQuantityPicker({
                   const on = !usesManualWeight && Math.round(diameter) === choice.d;
                   return <button key={choice.d} type="button" aria-pressed={on} onClick={() => pickSize(choice.d)} style={chipStyle(on)}>
                     <span style={{ display: 'block', fontWeight: on ? 650 : 500 }}>{fr ? choice.fr : choice.en}</span>
-                    <span style={{ display: 'block', fontSize: 13, color: 'var(--smoke)' }}>{units === 'imperial' ? `${Math.round(choice.d / 2.54)} in` : `${choice.d} cm`}</span>
+                    <span style={{ display: 'block', fontSize: 13, color: 'var(--smoke)' }}>{pizzaAcross(choice.d, units)}</span>
                   </button>;
                 })}
               </div>

@@ -107,4 +107,4 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
 }
 
 /** At most three changes shown; the rest behind "and 2 more ▾". */
-export const PLAN_CHANGES_SHOWN = 3;
+export const PLAN_CHANGES_SHOWN = 2; // round 124 (p2, p7: four dense lines): the two that matter, the rest one tap away

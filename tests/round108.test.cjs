@@ -21,7 +21,7 @@ test('labels: strip durations on the quarter, the countdown unbroken, Save once 
 test('a disabled Update times looks disabled; white Oven on the strip; a lighter Plan updated line',()=>{
   a.match(page,/data-remaining-apply disabled=\{!valid\}[^>]*opacity:\.5/);
   /* Round 114: sand until the bake is due, then brown with white words */ a.match(line,/color: due \? '#fff' : 'var\(--char\)'/);
-  a.match(page,/data-plan-moved role="status" style=\{\{margin:'12px 0 0',padding:'2px 0 2px 12px',borderLeft:'2px solid var\(--border\)'/);
+  a.match(page,/data-plan-moved role="status" style=\{\{margin:'12px 0 16px',padding:'2px 0 2px 12px',borderLeft:'2px solid var\(--border\)'/);
 });
 test('flour filters: one option per mill, sorted by the name shown',()=>{
   const b=read('app/components/FlourCatalogueBrowser.tsx');
