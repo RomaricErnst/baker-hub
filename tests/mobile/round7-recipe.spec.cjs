@@ -114,7 +114,7 @@ for(const fr of [false,true]){
   expect(text.length,text.join('|')).toBeGreaterThan(3);
   expect(text[0]).toMatch(L(/Make Poolish/,/poolish/i));
   expect(text.some(t=>L(/Start Dough/,/Pétrir la pâte/).test(t))).toBe(true);
-  expect(text.at(-1)).toMatch(L(/Bake/,/Enfourner/));
+  expect(text.at(-1)).toMatch(L(/Bake/,/Cuisson/));
   await expect(plan.locator('[data-recipe-plan-steps]')).toContainText(L(/fridge/,/réfrigérateur/));
   // The poolish's storage note stays on its row; both chosen times stay tappable.
   await expect(plan.locator('[data-plan-row-note]')).toHaveCount(1);
