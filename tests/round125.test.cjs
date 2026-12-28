@@ -1,0 +1,22 @@
+// Round 125, 28 Dec 2026: eight fresh bakers who had never seen the app. CLAUDE.md, "Round 125".
+const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+require('./load-production.cjs');
+require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,filename);
+const J=require('../app/lib/localJournal.ts'),{ovenTopWord}=require('../app/utils/ovenWords.ts'),utils=require('../app/utils.ts');
+const H=3600000,at=(d,h,m=0)=>+new Date(2027,0,d,h,m);
+
+test('Home names the fridge step at its own time, never the start of the rise beside it',()=>{
+  const s=(step,when,title,action,done=false)=>({step,at:when,title,page:step>2?'Dough into the fridge':title,phase:'preparation',action,done});
+  const plan={steps:[s(1,at(16,21),'Start Dough',true,true),s(3,at(16,21,15),'Let the dough rise',false),s(4,at(16,22,45),'Dough into the fridge',true)],folds:[]};
+  const r=J.homeTarget({id:'x',session:{}},plan,at(16,22,50),'en');
+  a.equal(r.at,at(16,22,45));a.equal(r.label,'Dough into the fridge');
+});
+test('soft doughs shaped cold stay out of the fridge two hours at least below 28 °C',()=>{
+  for(const style of ['brioche','pain_mie','pain_viennois'])for(const t of [18,21,24]){
+    const bake=new Date(2027,0,17,10),p=utils.buildSchedule(new Date(2027,0,16,20,30),bake,[],t,30,'hand',style,1);
+    const out=p.coldRetard2End??p.coldRetard1End??p.coldRetardEnd;a.ok(out,`${style} ${t}`);a.ok((+bake-+out)/H>=2-1e-6,`${style} ${t}: ${(+bake-+out)/H}`);
+  }
+});
+test('one word for the top element',()=>{
+  a.equal(ovenTopWord('watch the cheese: the grill moves fast',true),'watch the cheese: the broiler moves fast');
+});

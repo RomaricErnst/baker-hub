@@ -206,8 +206,8 @@ test('pain de mie: half water, half milk, about 8 % butter and 5 % sugar', () =>
     assert.ok(Math.abs(e.milk - r.water) <= 1, 'equal parts water and milk');
     assert.ok(Math.abs(e.butter / r.flour * 100 - 8) < 0.6);
     assert.ok(Math.abs(r.sugar / r.flour * 100 - 5) < 0.3);
-    assert.ok(!r.yeast.fixedEnrichedDose, 'below the 10 % sugar threshold: model dose');
-    assert.ok(r.yeast.pct < 1);
+    assert.equal(r.yeast.fixedEnrichedDose, true, 'round 125: a soft dough chilled overnight takes the usual 1 %');
+    assert.equal(r.yeast.pct, 1);
     assert.ok(r.hydration > 61 && r.hydration < 65, `effective hydration ${r.hydration}`);
   }
   const { doughShoppingItems } = require('../app/lib/doughShopping.ts');

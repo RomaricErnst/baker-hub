@@ -413,9 +413,9 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const folds = pendingFolds;
   const mark = clockMark(steps, now);
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
-  // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's start.
+  // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's first action (never its rise: round 125).
   if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) { const label = name(marked);
-    return { at: label === marked.page ? Math.min(...steps.filter(s => s.page === marked.page && s.phase === marked.phase && marked.at - s.at < 2 * 3600000).map(s => s.at)) : marked.at, label, current: true }; }
+    return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
   const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true };

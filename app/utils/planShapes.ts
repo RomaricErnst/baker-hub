@@ -84,7 +84,7 @@ export const OVERNIGHT_FROM_H = 27;
 /** Styles the evening-before reach leaves out: rye shortens the useful fermentation. */
 export const OVERNIGHT_EXCLUDED: ReadonlySet<string> = new Set(['pain_au_seigle', 'pain_seigle']);
 /** Least time a shaped dough spends out of the fridge before the bake, by style (round 28, H3; see buildSchedule). */
-export const TRAY_PROOF_AFTER_COLD_H: Record<string, number> = { focaccia: 2 };
+export const TRAY_PROOF_AFTER_COLD_H: Record<string, number> = { focaccia: 2, brioche: 2, pain_mie: 2, pain_viennois: 2 };
 /** Styles whose own apprêt keeps round 7's rule exactly: the round-39 final-plan guard is not applied to them
  *  (it would re-time 44 of 3,840 swept Simple baguette plans: an owner question, not part of round 39). */
 export const ROUND7_APPRET_STYLES: ReadonlySet<string> = new Set(['baguette']);
@@ -195,7 +195,7 @@ export const PLAN_SHAPES: readonly ShapeRow[] = [
     source: 'A lean loaf\'s own apprêt at 24 °C (baguette 1.5 h, country, wholemeal and rye loaves 1.25 h): Hamelman; Grands Moulins de Paris; Bouabsa; King Arthur Pro.' },
   { id: 'trayProof', stage: 'proof',
     when: c => !hot(c) && !!TRAY_PROOF_AFTER_COLD_H[c.styleKey],
-    source: 'A focaccia out of the fridge proofs in its tray at least 2 h (Alexandra Stafford, overnight refrigerator focaccia: 2–4 h in the pan after the fridge).' },
+    source: 'A focaccia out of the fridge proofs in its tray at least 2 h (Alexandra Stafford, overnight refrigerator focaccia: 2–4 h in the pan after the fridge); so do the soft doughs shaped cold (America\'s Test Kitchen, no-knead brioche: 1½–2 h; King Arthur, brioche: 2½–3 h).' },
   // ── The sourdough solver ──
   { id: 'levainOneTripMix', stage: 'mix',
     when: c => c.scope === 'all',

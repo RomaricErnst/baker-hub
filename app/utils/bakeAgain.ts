@@ -74,8 +74,8 @@ export function bakeAgainOffer(outcome: BakeOutcome | null, o: {
   const next = Math.round(o.kitchenTemp) + (outcome === 'under' ? -PROOF_TEMP_STEP_C : PROOF_TEMP_STEP_C);
   if (next < 14 || next > 36) return null;
   return { outcome, kitchenTemp: next, apply: outcome === 'under'
-    ? (o.fr ? `Appliquer : prévoir une cuisine plus fraîche (${o.temp(next)})` : `Apply: plan for a cooler kitchen (${o.temp(next)})`)
-    : (o.fr ? `Appliquer : prévoir une cuisine plus chaude (${o.temp(next)})` : `Apply: plan for a warmer kitchen (${o.temp(next)})`) };
+    ? (o.fr ? `Appliquer : laisser lever davantage (plan pour ${o.temp(next)})` : `Apply: let it rise more (plan for ${o.temp(next)})`)
+    : (o.fr ? `Appliquer : laisser lever moins (plan pour ${o.temp(next)})` : `Apply: let it rise less (plan for ${o.temp(next)})`) };
 }
 
 /** "Repeat exactly" / « Refaire à l’identique ». */

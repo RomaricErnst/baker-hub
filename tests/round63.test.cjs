@@ -62,13 +62,13 @@ test('3 · Bake again that learns: last rating and note, one sourced change, nev
   a.equal(B.bakeOutcome('Great crust, more salt next time'),null);
   a.equal(B.bakeOutcome(''),null);
   const o={fr:false,kitchenTemp:24,hydration:70,hydrationMin:65,temp:c=>`${c}°C`,pct:v=>`${v}%`};
-  a.deepEqual(B.bakeAgainOffer('under',o),{outcome:'under',kitchenTemp:22,apply:'Apply: plan for a cooler kitchen (22°C)'});
-  a.deepEqual(B.bakeAgainOffer('over',o),{outcome:'over',kitchenTemp:26,apply:'Apply: plan for a warmer kitchen (26°C)'});
+  a.deepEqual(B.bakeAgainOffer('under',o),{outcome:'under',kitchenTemp:22,apply:'Apply: let it rise more (plan for 22°C)'});
+  a.deepEqual(B.bakeAgainOffer('over',o),{outcome:'over',kitchenTemp:26,apply:'Apply: let it rise less (plan for 26°C)'});
   a.deepEqual(B.bakeAgainOffer('sticky',o),{outcome:'sticky',hydration:67,apply:'Apply: less water, 67% instead of 70%'});
   a.equal(B.bakeAgainOffer('sticky',{...o,hydration:65}),null); // already at the bottom of the style's range
   a.equal(B.bakeAgainOffer('sticky',{...o,hydration:66}).hydration,65);
   a.equal(B.bakeAgainOffer(null,o),null);
-  a.equal(B.bakeAgainOffer('under',{...o,fr:true,temp:c=>`${c} °C`}).apply,'Appliquer : prévoir une cuisine plus fraîche (22 °C)');
+  a.equal(B.bakeAgainOffer('under',{...o,fr:true,temp:c=>`${c} °C`}).apply,'Appliquer : laisser lever davantage (plan pour 22 °C)');
   a.deepEqual(B.lastTimeParts(3,'too sticky',false),{lead:'Last time: ',text:'3/5 · too sticky'});
   a.deepEqual(B.lastTimeParts(null,'too sticky',true),{lead:'La dernière fois : ',text:'too sticky'});
   a.equal(B.lastTimeParts(null,'',false),null);
