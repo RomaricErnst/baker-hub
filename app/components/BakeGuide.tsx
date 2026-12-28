@@ -2941,6 +2941,19 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   let stepNum = 0;
   // Round 125 (Mei): the oven due at the same minute as the rest of the balls was named nowhere on that page.
   const ovenNow = !!ballsRest && !!schedule.preheatStart && Math.abs(+schedule.preheatStart - ballsRest.at) < 8 * 60000 && !(String(+schedule.preheatStart) in tickedAt);
+  // Rounds 125 and 128 (Mei, Dan): the oven on late. Before its tick, on the preheat's page, what turning it on now gives; after
+  // a late tick, on the bake's. Its own time is offered in one tap once the mix is recorded; nothing moves by itself.
+  const lateOven = (atBake: boolean): ReactNode => {
+    const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = bake - from, now = Date.now();
+    if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || stepIsDone(lastStep) : ticked !== undefined || now >= bake)) return null;
+    const on = atBake ? ticked : now;
+    if (on - from < 10 * 60000 || atBake && (on - from > full / 2 || now > on + full)) return null;
+    const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), next = Math.ceil((on + full) / 900000) * 900000, fr = l === 'fr';
+    return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
+      ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`
+      : fr ? `Vous l’allumez seulement maintenant ? Il sera bien chaud vers ${five(on + full)}.` : `Only turning it on now? It is fully hot at about ${five(on + full)}.`}</p>
+      {onMoveBake && next > bake && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
+  };
   let lastStep = 0;
   let cookingStepNumber = 0;
   const cookingStepTotal = breadProtocol?.method === 'unleavened' ? 2 : isBread ? 3 + (hasPoachStep ? 1 : 0) : 2;
@@ -3476,7 +3489,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           const volumeOf = (key:string, grams:number):string|null => {
             if (!(grams > 0)) return null;
             if (key === 'yeast') return (simpleMode || measure === 'noScale') && recipe?.yeast ? noScaleYeastSpoon(grams, recipe.yeast.yeastType ?? 'instant') || null : null;
-            const kind = (['water','milk','salt','oil','sugar','flour','starter'] as const).find(k => k === key);
+            const kind = (['water','milk','salt','oil','sugar','butter','flour','starter'] as const).find(k => k === key);
             // Round 48 (3): with Cups on, the bulk rows read in cups as on the Recipe ("≈ 1 ¼ cups"), water included.
             if (measure === 'noScale' && (kind === 'water' || kind === 'milk')) return cupsLine(kind, grams, u, l);
             return kind && volumeShown(kind, mctx) ? volumeText(kind, grams, u, l) : null;
@@ -4078,6 +4091,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       <StepCard photo={stepPhoto('preheat', photoFacts)} number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         overviewNote={preheatReason ?? undefined}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
+        {!ovenBack && lateOven(false)}
         {lastTimeLine}
         {/* Round 48 (9): a cold-proofed loaf comes out of the fridge with the preheat: the step says it first. */}
         {(() => { const exit = schedule.coldRetard2End ?? schedule.coldRetardEnd; const pre = ovenBack ? new Date(ovenBack.at) : schedule.preheatStart;
@@ -4185,10 +4199,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {/* Round 125 (Élise): the oven's heat was only on the preheat page. */}
         {breadProtocol?.cooking === 'oven' && breadProtocol.ovenTempC && <p data-bake-heat style={{margin:'0 0 8px',fontSize:17,color:D.char}}>{l === 'fr' ? 'Four à ' : 'Oven at '}{guideUnitText(`${breadProtocol.ovenTempC}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)}</p>}
         {/* Round 125 (Mei: the oven on at 6:22pm for a 7:00pm bake, "Full 60 min preheat" beside "in 40 min"). */}
-        {(() => { const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), on = tickedAt[String(from)], full = bake - from;
-          if (!Number.isFinite(on) || !(full >= 20 * 60000) || on - from < 10 * 60000 || on - from > full / 2 || stepIsDone(lastStep) || Date.now() > on + full) return null;
-          const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale);
-          return <p data-late-oven role="status" style={{margin:'0 0 8px',fontSize:15,color:D.char}}>{l === 'fr' ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`}</p>; })()}
+        {lateOven(true)}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
         {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), bakeCount ?? numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;

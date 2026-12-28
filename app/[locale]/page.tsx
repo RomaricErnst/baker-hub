@@ -3217,7 +3217,7 @@ export default function Home() {
       if (measure !== 'noScale') return undefined;
       if (row.id === 'yeast') return yeastSpoonMeasure(row.grams, yeastType ?? 'instant', locale) || undefined;
       // Round 47 (4): the feeds' flour in cups too, and the salt's spoons in imperial (this list gives salt in grams).
-      const kind = row.id.startsWith('flour') || row.id === 'starter_feed_flour' ? 'flour' : row.id === 'salt' ? 'salt' : row.id === 'olive_oil' ? 'oil' : row.id === 'sugar' ? 'sugar' : row.id === 'milk' ? 'milk' : null;
+      const kind = row.id.startsWith('flour') || row.id === 'starter_feed_flour' ? 'flour' : row.id === 'salt' ? 'salt' : row.id === 'olive_oil' ? 'oil' : row.id === 'sugar' ? 'sugar' : row.id === 'milk' ? 'milk' : row.id === 'butter' ? 'butter' : null;
       const v = kind ? volumeText(kind, row.grams, units, locale) : null;
       return v ? (kind === 'flour' ? v.charAt(0).toLowerCase() + v.slice(1) : v) : undefined;
     };
