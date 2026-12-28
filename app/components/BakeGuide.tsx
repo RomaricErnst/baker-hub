@@ -1596,7 +1596,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // keeps them; without one, the schedule snapshot keys them as before (17 Nov 2026 retention round 2).
   const legacyProgressKey = 'bh_guide_done_v2:' + JSON.stringify({
     styleKey, mixerType, numItems, prefermentType, oil, hydration, ovenType,
-    schedule, prefStartTime, feedTime, feed2Time, starterEvents: starterEvents?.map(event => ({kind:event.kind,time:event.time})), recipe, mixingBatches,
+    schedule: plannedSchedule, prefStartTime, feedTime, feed2Time, starterEvents: starterEvents?.map(event => ({kind:event.kind,time:event.time})), recipe, mixingBatches,
   });
   const progressKey = progressScope ? 'bh_guide_done_v2:' + JSON.stringify({bake: progressScope}) : legacyProgressKey;
   const currentSignatures = () => guideStepSignatures(stepRefs.current.map(el => el ? { phase: el.dataset.guidePhase, title: el.dataset.guideTitle } : null));
@@ -2502,7 +2502,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const directMissed = directOn && guideMark && !guidePreview ? missedKeyStep(clockSteps(), Date.now())?.step ?? 0 : 0;
   /** During a bake, the step due in the whole day: the missed key step (round 77 B), a late timed action, else the clock's mark. */
   // Round 124 (p8): a quarter hour before it too: reopened a minute before kneading, the page was Fold 1.
-  const mixAddDue = mixAdd && (mixAdd.now || mixAdd.at - Date.now() <= 15 * 60000) && !directMissed && !lateTimedStep ? mixAdd.step : 0;
+  const mixAddDue = mixAdd && (mixAdd.now || mixAdd.at > Date.now() && mixAdd.at - Date.now() <= 15 * 60000) && !directMissed && !lateTimedStep ? mixAdd.step : 0;
   const dayDue = !directOn || !guideMark || guidePreview ? 0 : directMissed || lateTimedStep || mixAddDue || guideMark.step;
   const dayDueNow = !!dayDue && (dayDue === directMissed || dayDue === lateTimedStep || dayDue === mixAddDue || (guideMark?.kind === 'now' && guideMark.step === dayDue));
   /** Round 82: the page of the due step. A fold due now is its own page; a wait (no page of its own) points to the next
@@ -2670,7 +2670,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const fr = l === 'fr', { spell, step } = missedFridge, now = Date.now(), balls = spell === 2 && !isBread;
     const yes = () => { const next = new Set(doneSteps); next.add(step.step); setDoneSteps(next); saveProgress(next);
       // Never before the shaping the baker ticked (round 124: "8:10am shape · 7:15am balls in the fridge").
-      const before = clockSteps().filter(st => st.done && st.at <= step.at).map(st => tickedAt[String(st.at)] ?? 0), map = { ...tickedAt, [String(step.at)]: Math.max(step.at, ...before) }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
+      const before = clockSteps().filter(st => st.done && Math.abs(st.at - +schedule.divideBallTime) <= 60000 && st.at <= step.at).map(st => tickedAt[String(st.at)] ?? 0), map = { ...tickedAt, [String(step.at)]: Math.max(step.at, ...before) }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
     const out = schedule.coldRetard2End ? +schedule.coldRetard2End : null, share = leftOut!(spell, now);
     return <div className="bh-start-status" data-missed-fridge={notChilled ? 'no' : 'ask'} role="status">{notChilled && Number.isFinite(share)
       ? <p style={{ margin: 0 }}>{leftOutLine({ share, spell, sourdough: isSourdough, bread: isBread, untilChill: spell === 2 && out && out - now >= 2 * 3600000 ? out : null, restH: out ? (+schedule.bakeStart - out) / 3600000 : schedule.finalProofHours }, ms => formatPlanClock(new Date(ms), _fmtLocale), h => formatPlanDuration(h, _fmtLocale), fr)}</p>

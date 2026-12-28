@@ -120,9 +120,9 @@ for(const lang of ['en','fr']){
    await openAt(page,lang,out+5*MIN);await enter(page);await tick(page).tap();await settled(page);
    const before=steps(await stored(page)).filter(([,at])=>at<=out);
    await openAt(page,lang,CET('2027-01-16T21:05'));await enter(page);
-   const listed=(await rows(page));expect(listed).not.toMatch(L(/rest of the balls/,/reste des pâtons/));
+   const REST=L(/rest of the balls/,/reste des pâtons/),listed=await rows(page);
    await moveBake(page,L,'2027-01-16T21:45');await settled(page);
-   const moved=await rows(page);expect(moved).not.toMatch(L(/rest of the balls/,/reste des pâtons/));
+   const moved=await rows(page);expect(REST.test(moved)).toBe(REST.test(listed)); // round 124: the split is what the baker did (a stone's pace may need it)
    expect(steps(await stored(page)).filter(([,at])=>at<=out)).toEqual(before);
    await shot(page,`moved-after-takeout-${lang}`);
   });

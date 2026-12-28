@@ -13,6 +13,8 @@ test('folds after a late one keep their spacing; none is asked for with no time 
   a.deepEqual(times(withLateFolds(p,new Set(['fold-1']),late,15*M)),[30,90,120,150]);
   a.equal(withLateFolds(p,new Set(['fold-1']),{'fold:fold-1':at(20,40)},15*M),p,'on time: the plan itself');
   a.equal(withLateFolds(p,new Set(),{},15*M),p);
+  const odd={availabilityActions:p.availabilityActions.map(x=>({...x,at:new Date(+x.at+2*M)}))};
+  a.equal(withLateFolds(odd,new Set(['fold-1']),{'fold:fold-1':at(20,33)},15*M),odd,'times off the quarter hour stand');
   a.deepEqual(times(withLateFolds(plan(at(22,30)),new Set(['fold-1']),late,15*M)),[30,90,120],'the fridge at 22:30 keeps its time');
   a.deepEqual(times(withLateFolds(p,new Set(['fold-3']),{'fold:fold-3':at(22)},15*M)),[30,60,90,150],'a skipped fold stays behind');
 });
