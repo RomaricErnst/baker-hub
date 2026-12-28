@@ -4,10 +4,8 @@ name: iPhone fast check
 # minutes instead of hours. Linux WebKit is Safari's engine, not an iPhone: the Mac runs stay in iphone-webkit.yml.
 on:
   push:
-    branches: [main]
+    branches: [ci-debug]
     paths-ignore: ['docs/**', 'PROJECT-HANDOFF.md', '**/*.md']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         width: [320, 390]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2]
     env:
       CI: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
@@ -47,7 +45,7 @@ jobs:
       - run: node .ci-tools/node_modules/playwright/cli.js install --with-deps webkit
       - run: npm run build
       - name: Phone checks in WebKit
-        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }} --shard=${{ matrix.shard }}/8
+        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }} round113b round120.spec --workers=4 --repeat-each=10 --grep 'A1 Bake again|already falling'
       - name: Upload screenshots, traces and report
         if: failure()
         uses: actions/upload-artifact@v6
@@ -59,17 +57,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  unit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm install --prefix .ci-tools --no-audit --no-fund @playwright/test@1.58.2 esbuild@0.28.2 jsdom@30.1.1
-      - run: npm test

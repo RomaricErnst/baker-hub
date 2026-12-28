@@ -2878,6 +2878,16 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   // Round 56: while a replan runs in slices its plan is not applied yet; the ratio it recommends is read once it is (as
   // when the replan ran at once), never the recommendation of the plan it replaces.
   const ratioDeferredRef = useRef(false);
+  // Round 123: a search that ends may start another (the feed ratio it recommends): the "Before your recipe" question waits
+  // for the last one. A tap between the two was lost: its plan was replaced.
+  const [planSettled, setPlanSettled] = useState(!isSourdough);
+  useEffect(() => {
+    if (!isSourdough) { setPlanSettled(true); return; }
+    setPlanSettled(false);
+    if (planSearching) return;
+    const timer = setTimeout(() => setPlanSettled(true), 200);
+    return () => clearTimeout(timer);
+  }, [isSourdough, planSearching, nextFeedRatio, solverResult]);
   useEffect(() => {
     if (planSearching) { ratioDeferredRef.current = true; return; }
     applyRecommendedRatio();
@@ -11013,7 +11023,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
           in a sheet, when the baker creates the recipe (or returns from an edit). */}
       {inputsOnly
         // Round 123: never over a plan still being worked out (a slow phone: Keep took a half-made plan, and no recipe came).
-        ? (decisionSheet&&simpleDecision&&!planSearching
+        ? (decisionSheet&&simpleDecision&&planSettled&&!planSearching
           ? <div className="bh-decision-sheet" data-decision-sheet style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(43,36,32,0.42)',display:'flex',alignItems:'flex-end',justifyContent:'center'}}
               onClick={event=>{if(event.target===event.currentTarget)onDecisionSheetClose?.();}}>
               <div role="dialog" aria-modal="true" aria-labelledby="bh-decision-sheet-title"
