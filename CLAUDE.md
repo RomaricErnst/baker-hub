@@ -958,6 +958,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
 - Sweep matrices via React-fiber injection (window.__audit pattern), then visual spot-check 3–5 scenarios.
 - Phone suite locally (20 Nov 2026; 25 sandbox failures that CI never had, none an app bug): run it as CI does — `npm run build`, `next start`, the curated list (the default since then; `BAKER_NAV_V2=0` selects the legacy bottom-nav specs, kept only for the old prototype branch). A dev server fails journey-route and nav-v2 (the dev overlay takes taps, compile pauses). WebKit cannot be downloaded in remote sandboxes; Chromium is a fallback, and a scripted scroll there is undone by `usePageTop` until the test marks the reader's first interaction (a real finger scroll does) — see `custom-equipment.spec.cjs`. A failure only on Chromium is checked on WebKit CI before it is called a bug.
 
+- Release check (28 Dec 2026, owner): `iphone-fast.yml` runs the whole phone suite in WebKit on Linux (ubuntu-24.04), 8 shards × 320 and 390 px, plus the unit tests, on every pull request and on main (about 15 min). A pull request also runs the main journeys on a Mac (`iphone-webkit.yml`: journey-route, bake-execution, round101, round122, simple-custom at 390); the whole suite runs on a Mac each night and on demand. "div intercepts pointer events" on a visible control means the page is `inert` (the stale card), a real fault: look for what set `protocolStale`.
+
 ## Session-End Checklist
 - [ ] `npx tsc --noEmit` — zero errors
 - [ ] `npm run build` — clean (local Mac only)
