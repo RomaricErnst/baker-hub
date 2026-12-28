@@ -9698,6 +9698,9 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
             return tooLateSentence({start:at,eat:pendingEatTime,laterBake:target&&+target.bake>+pendingEatTime?target.bake:undefined,
               step:prefFirst?(prefermentType==='biga'?'biga':'poolish'):'mix',isFr});
           }
+          // Round 128 (Diego: "needs about 27 h 30", the suggestion's own span, for a dough whose plan on screen took 18): a levain's
+          // hours depend on its starter's next peak, so no figure is given as the dough's need.
+          if(isSourdough)return isFr?`Aucun planning ne tient à ${fmtCardHM(pendingEatTime,true)} avec votre levain et vos horaires.`:`No plan fits ${fmtCardHM(pendingEatTime,false)} with your starter and your busy times.`;
           const lang=isFr?'fr':'en';
           return isFr
             ?`Cette pâte demande environ ${formatDuration(shownNeedH,lang)} entre le pétrissage et la cuisson. ${fmtCardHM(pendingEatTime,true)}, c’est dans ${formatCountdown(awayH,lang)}.`

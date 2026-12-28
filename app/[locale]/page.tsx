@@ -879,7 +879,7 @@ function prepRange(from:Date,to:Date,locale:string){
   const a=`${day(from)} ${formatClock(from,locale)}`;
   return from.toDateString()===to.toDateString()?`${a} → ${formatClock(to,locale)}`:`${a} → ${day(to)} ${formatClock(to,locale)}`;
 }
-function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose,describe}:{fr:boolean;mixAt:number;bakeAt:Date;onApply:(bake:Date)=>boolean;onClose:()=>void;
+function RemainingTimingEditor({fr,mixAt,notMixed=false,onMore,bakeAt,onApply,onClose,describe}:{/** The planner, for a change the ready starter's mix cannot hold. */onMore?:()=>void;fr:boolean;mixAt:number;/** The mix still to come, kept at its time (round 128). */notMixed?:boolean;bakeAt:Date;onApply:(bake:Date)=>boolean;onClose:()=>void;
   /** Round 104: what this bake time really changes, from the plan; `blocked` when it would move a step already done. */
   describe?:(bake:Date)=>{text:string;blocked:boolean}|null}){
   const local=(d:Date)=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16);};
@@ -896,7 +896,7 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose,describe}:{fr:bo
   const reason=refusal?(refusal.reason??STALE_DRAFT_REASON[fr?'fr':'en']):(!check.valid&&value?check.reason:null);
   const locale=fr?'fr':'en';
   return <div data-remaining-timing style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px'}}>
-    <p data-remaining-line={told?(told.blocked?'blocked':'change'):'plain'} role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{told?told.text:/* Round 110 (2.1): no time here (the mix's one time is on its step). */fr?'Pâte pétrie\u00a0: seules les étapes à venir bougent.':'Dough mixed: only the steps still to come move.'}</p>
+    <p data-remaining-line={told?(told.blocked?'blocked':'change'):'plain'} role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{told?told.text:/* Round 110 (2.1): no time here (the mix's one time is on its step). */notMixed?(fr?`Pétrissage toujours à ${formatClock(new Date(mixAt),'fr')}, avec le levain prêt\u00a0: seule la suite bouge.`:`The mix stays at ${formatClock(new Date(mixAt),'en')}, with the starter ready: only what follows moves.`):fr?'Pâte pétrie\u00a0: seules les étapes à venir bougent.':'Dough mixed: only the steps still to come move.'}</p>
     <label style={{display:'flex',flexDirection:'column',gap:4,fontSize:15}}>{fr?'Heure de cuisson':'Bake time'}
       <input type="datetime-local" step={900} value={value} onChange={e=>{setValue(e.target.value);setShownAt(Date.now());}}
         onBlur={()=>{/* Round 127 (Dan: 6:20pm typed, 6:15 on Home): the plan is on the quarter hour, so the time is too, never earlier. */const t=+new Date(value);if(Number.isFinite(t)&&t%900000)setValue(local(new Date(Math.ceil(t/900000)*900000)));}} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
@@ -906,6 +906,7 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose,describe}:{fr:bo
         runApply('remaining-timing',true,()=>remainingBakeCheck(value,mixAt,Date.now(),fr),checked=>{if(!onApply(checked.value!))setRefused({value,reason:null});},
           reason=>setRefused({value,reason}));}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
       <button type="button" className="bh-section-back" style={{minHeight:44}} onClick={onClose}>{fr?'Annuler':'Cancel'}</button>
+      {onMore&&<button type="button" className="bh-section-back" data-remaining-more style={{minHeight:44}} onClick={onMore}>{fr?'Changer aussi le pétrissage':'Change the mix too'}</button>}
     </span>
   </div>;
 }
@@ -3974,8 +3975,8 @@ export default function Home() {
     return {...(short?plain!:own),base:{...own.base,...(long?{long:true as const}:{})},long:long&&!short};
   };
   const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number,lead?:number)=>{
-    if(recordedMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
-    const mix=new Date(recordedMixAt),base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
+    if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
+    const mix=new Date(moveMixAt),base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
     const old=schedule.availabilityActions??[],now=Date.now(),used=mixExecution?.recipe??planExecution?.recipe;
     const build=(c:BakeMoveChoice)=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}};
     const fine=(plan:ScheduleResult)=>doughVerdict(plan,mix,used)==='ok';
@@ -3988,7 +3989,7 @@ export default function Home() {
   };
   /** What moving the bake to `bake` really changes, read from the plan on screen and the plan it would give. */
   function describeBakeMove(bake:Date):{text:string;blocked:boolean}|null{
-    if(recordedMixAt===undefined||!schedule||!eatTime||+bake===+eatTime||!Number.isFinite(+bake))return null;
+    if(moveMixAt===undefined||!schedule||!eatTime||+bake===+eatTime||!Number.isFinite(+bake))return null;
     const fr=locale==='fr',done=doneStepTimes(),found=bakeMoveFor(bake,done)?.move;
     const clock=(d:Date)=>statusTime(+d,Date.now(),fr);
     if(!found)return null;
@@ -4024,15 +4025,16 @@ export default function Home() {
     return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):hold??'.'}`};
   }
   function moveBakeAfterMix(bake:Date):boolean {
-    if(recordedMixAt===undefined||!recipe||!remainingBakeCheck(bake,recordedMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',recordedMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
+    if(moveMixAt===undefined||!recipe||!remainingBakeCheck(bake,moveMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',moveMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
     const direct=bakeMoveFor(bake),back=direct&&!direct.move.ok?ballsBackFor(bake,doneStepTimes()):null,found=back??direct;
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
     const {move,base}=found;if(found.long!==longBulk&&yeastType==='sourdough')setLongBulk(found.long);
-    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead,backUsedH:back.usedH}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead,...(remaining.backUsedH!==undefined?{backUsedH:remaining.backUsedH}:{})}:{}),asked:+bake};
+    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:moveMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead,backUsedH:back.usedH}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead,...(remaining.backUsedH!==undefined?{backUsedH:remaining.backUsedH}:{})}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
-    setEatTime(bake);setStartTime(new Date(recordedMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);
-    saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!move.fine,remaining:next,preheatExtraMin:move.extra,acceptedEatTime:accepted?.bakeAt,longBulk:yeastType==='sourdough'&&found.long||undefined}));
+    try{confirmationAt.current=Date.now();}catch{}
+    setEatTime(bake);setStartTime(new Date(moveMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);
+    saveSession(buildSessionPayload({eatTime:+bake,startTime:moveMixAt,timingOverrides:{},executionClash:!move.fine,remaining:next,preheatExtraMin:move.extra,acceptedEatTime:accepted?.bakeAt,longBulk:yeastType==='sourdough'&&found.long||undefined}));
     if(back)window.dispatchEvent(new CustomEvent('bh-untick',{detail:back.exit}));
     return true;
   }
@@ -4210,6 +4212,12 @@ export default function Home() {
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
   // Round 113 (R6): a mix is on time until its planned end, plus the plan's 15 minutes.
   const mixOnTimeMs=onTimeMs(schedule?.mixingDurationH??0);
+  /** What a moved bake is built from: the mix recorded, or (round 128, Diego: his starter ready at 7pm, Saturday's bake moved
+   *  from 1pm to 7pm, only Sunday offered) a levain dough's planned mix once its last feed is behind: the starter sets the mix,
+   *  the fridge takes the hours. */
+  const moveMixAt=recordedMixAt??(()=>{if(yeastType!=='sourdough'||!recipeGenerated||protocolStale||starterRecoveryPending||mixExecution)return undefined;
+    const now=executionClock,feed=starterEvents.filter(event=>event.kind==='pre_mix').at(-1);
+    return feed&&+feed.time<=now&&now<=+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS?+startTime:undefined;})();
   // The mix's own length (round 28, H1): "Finished mixing just now" ends the mix at the tap.
   const mixLeadMs=Math.round((schedule?.mixingDurationH??0)*3600000);
   // Round 104: the mix the baker said they are starting: under way, not done.
@@ -5431,9 +5439,10 @@ export default function Home() {
     openDestination('recipe');
   }
   function editRecipeTiming(sure=false) {
+    if(!sure&&recordedMixAt===undefined&&moveMixAt!==undefined){openDestination('recipe');setRedivideOpen(false);setBakeTimeOpen(true);return;}
     // Round 127 (Omar: his dough in the tray since 3:30pm, "Mix 6:00pm, bake at 10:00pm" for a dinner half an hour later): the
     // mix late and never confirmed, its answer decides what can move, so it is asked first, on the Recipe.
-    if(!sure&&!replanRequested&&!mixExecution&&!(execution?.method==='none')&&recipeGenerated&&!protocolStale&&commercialMethod&&!isUnleavened&&Date.now()>+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS&&eatTime&&Date.now()<+eatTime){
+    if(!sure&&!replanRequested&&!mixExecution&&!(execution?.method==='none')&&recipeGenerated&&!protocolStale&&(commercialMethod||yeastType==='sourdough')&&!isUnleavened&&Date.now()>+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS&&eatTime&&Date.now()<+eatTime){
       openDestination('recipe');setRedivideOpen(false);setMixAsk(true);return;}
     setMixAsk(false);
     // A planned start that has passed with nothing recorded: Adjust timing is where "Not yet" goes — it offers the
@@ -7773,7 +7782,7 @@ export default function Home() {
     return <>{back}{same?<StepCta data={{'data-prep-to-oven':''}} name={shopping} brown={false} label={shopping} onClick={toShop}/>:stepForward(openGuide,{'data-prep-to-oven':''})}</>;
   })():undefined;
   const sectionForward=recipeGenerated?stepForward(openGuide,{'data-shopping-next':''}):undefined;
-  function changeBakeTime(){if(recordedMixAt!==undefined){openDestination('recipe');setBakeTimeOpen(true);}else editRecipeTiming();}
+  function changeBakeTime(){if(moveMixAt!==undefined){openDestination('recipe');setBakeTimeOpen(true);}else editRecipeTiming();}
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else if(next==='protocol'&&destination==='recipe'&&!browsingFillings)openPreparationFromRecipe();/* round 76: its back reads ‹ Recipe */else if(next==='protocol'&&!guideTarget?.cooking)openGuide();else{if(next==='protocol')setProtocolView('dough');openDestination(next);}}}
     recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,complete:bakeType==='pizza'?pizzaTallyN>=numItems:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:chooseMeal}:undefined}
     shoppingStatus={recipeGenerated?shoppingStatusVariants:undefined}
@@ -8438,7 +8447,7 @@ export default function Home() {
   const line=recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
   const cut=eatTime?line.split(' · '):[];
   const when=cut.length>2?cut.slice(0,2).join(' · '):null,what=when?cut.slice(2).join(' · '):line;
-  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={recordedMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(recordedMixAt!==undefined){setRedivideOpen(false);setBakeTimeOpen(open=>!open);}else editRecipeTiming();}}>{when}<Chevron up={recordedMixAt!==undefined&&bakeTimeOpen}/></button>}
+  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={moveMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(moveMixAt!==undefined){setRedivideOpen(false);setBakeTimeOpen(open=>!open);}else editRecipeTiming();}}>{when}<Chevron up={moveMixAt!==undefined&&bakeTimeOpen}/></button>}
   <button type="button" className="bh-act" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${what}`:`Edit choices: ${what}`} onClick={editQuantity}>{what}<Chevron up={doughIsMixed&&redivideOpen}/></button></>;
 })()}</p>
 {mixAsk&&!doughIsMixed&&<div data-mix-first role="group" aria-label={fr?'Avez-vous pétri la pâte\u00a0?':'Did you mix the dough?'} style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
@@ -8449,7 +8458,7 @@ export default function Home() {
   </span></div>}
 {redivideOpen&&doughIsMixed&&<RedivideEditor key={numItems} fr={fr} pizza={bakeType==='pizza'} count={numItems} eachG={itemWeight} bounds={weightBounds} shaped={ballsShaped} canReshape={bakeType==='pizza'&&!!eatTime&&(()=>{try{return +eatTime-Date.now()>=4*3600000;}catch{return false;}})()}
   quantity={n=>bakeQuantityLabel(n,bakeType,styleKey,fr)} weight={g=>displayWeight(Math.round(g),units,locale)} onApply={n=>{chooseNumItems(n);setRedivideOpen(false);}} onClose={()=>setRedivideOpen(false)}/>}
-{bakeTimeOpen&&recordedMixAt!==undefined&&eatTime&&<RemainingTimingEditor fr={fr} mixAt={recordedMixAt} bakeAt={eatTime} describe={describeBakeMove} onApply={bake=>{const applied=moveBakeAfterMix(bake);if(applied)setBakeTimeOpen(false);return applied;}} onClose={()=>setBakeTimeOpen(false)}/>}
+{bakeTimeOpen&&moveMixAt!==undefined&&eatTime&&<RemainingTimingEditor fr={fr} mixAt={moveMixAt} notMixed={recordedMixAt===undefined} onMore={recordedMixAt===undefined?()=>{setBakeTimeOpen(false);editRecipeTiming(true);}:undefined} bakeAt={eatTime} describe={describeBakeMove} onApply={bake=>{const applied=moveBakeAfterMix(bake);if(applied)setBakeTimeOpen(false);return applied;}} onClose={()=>setBakeTimeOpen(false)}/>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
 {/* Round 17 (finding 7): not in Preparation, whose heading already gives the plan's new times (one note at most
