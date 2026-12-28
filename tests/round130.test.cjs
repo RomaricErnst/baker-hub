@@ -11,3 +11,9 @@ test('a hands-on step left open is named beside the oven, once its time has come
   a.equal(openHandStep(day().map(x=>({...x,done:false})),at(17,32)),null,'a baker who ticks nothing follows the clock');
   a.equal(openHandLine('Shape the brioche',false),'Shape the brioche: done?');a.equal(openHandLine('Façonner',true),'Façonner\u00a0: fait\u00a0?');
 });
+test('a step in the night is said on the bake time, before the recipe',()=>{
+  const {handsOnSummary,handsOnLine}=require('../app/utils/handsOn.ts'),steps=[{id:'mix',at:new Date(at(16,30))},{id:'cold-out',at:new Date(at(4)+86400000)}],sum=handsOnSummary(steps);
+  const o={first:steps[0].at,now:at(14),locale:'fr',nightFree:false,showStart:false,latestEvening:new Date(at(22,45)),deepNight:[steps[1].at]};
+  a.match(handsOnLine(sum,o).variants[0],/un la nuit, à 4h$/);a.match(handsOnLine(sum,{...o,locale:'en',deepNight:[steps[1].at,steps[1].at]}).variants[0],/2 at night, from 4am$/);
+  a.match(handsOnLine(sum,{...o,deepNight:[]}).variants[0],/ce soir jusqu’à 22h45$/);
+});

@@ -7180,7 +7180,8 @@ export default function Home() {
     // Round 65 (review 04): the latest hands-on step of an evening (from 9pm, the bake itself aside): "Fri until 11pm".
     const evening=(d:Date)=>{const h=d.getHours()+d.getMinutes()/60;return h>=21?h:-1;};
     const late=steps.filter(st=>st.id!=='bake'&&evening(new Date(st.at))>=0).sort((a,b)=>evening(new Date(b.at))-evening(new Date(a.at))||+a.at-+b.at)[0];
-    return {summary,nightFree,latestEvening:late?new Date(late.at):null};
+    const deepNight=steps.filter(st=>st.id!=='bake'&&(h=>h>23||h<6)(new Date(st.at).getHours()+new Date(st.at).getMinutes()/60)).map(st=>new Date(st.at)).sort((a,b)=>+a-+b);
+    return {summary,nightFree,latestEvening:late?new Date(late.at):null,deepNight};
   })();
   // Round 63 (item 8), round 112 (A1): a bread's bake time is when it goes into the oven; one line says what that means:
   // in the oven, out, and when it can be cut. One line at 320 px, else it breaks between its phrases only.
@@ -8702,8 +8703,8 @@ export default function Home() {
                 const soon=!simpleDecisionPending&&scheduleCandidateValid&&!isUnleavened?soonStartLabel(firstRecipeAction,Date.now(),locale):null;
                 // Round 67 (06): one job per size. The start in bold 16 px ("Start Wed 1:30pm"), the effort and the night as
                 // 14 px metadata under it, then what the recipe is made with; one block, so the screen keeps its height.
-                const handsOn=handsOnPreview?handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon,latestEvening:handsOnPreview.latestEvening}):null;
-                const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening}).variants:handsOn?.variants;
+                const handsOn=handsOnPreview?handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon,latestEvening:handsOnPreview.latestEvening,deepNight:handsOnPreview.deepNight}):null;
+                const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening,deepNight:handsOnPreview!.deepNight}).variants:handsOn?.variants;
                 // Round 71 (2): tighter (gap 6, Generate at its natural height) so Customize, the quiet row under Generate, is
                 // in view without scrolling on a 375 × 667 phone with two busy chips (globals.css scopes the rest).
                 return <div data-recipe-choice style={{display:'grid',gap:6,marginTop:6}}>
