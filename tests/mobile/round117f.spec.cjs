@@ -109,6 +109,23 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('8:15pm','20h15'));
    await noOverflow(page);await shot(page,`122-after-${lang}`);
   });
+
+  // Round 123 (p7): dinner later once more: the same answer as asked in one go, never an earlier take-out.
+  test('123: dinner moved twice with the balls back in the fridge keeps their time out',async({page})=>{
+   await open(page,P.ballsout,'2027-01-16T19:12:00+01:00',fr,false);
+   const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
+   for(const [to,out] of [['21:15',L('8:00pm','20h00')],['21:30',L('8:15pm','20h15')]]){
+    await page.getByRole('button',{name:L(/All steps/,/Toutes les étapes/)}).last().tap();
+    await page.getByRole('button',{name:L(/Adjust timing/,/Ajuster les horaires/)}).last().tap();
+    const time=page.locator('input[type="datetime-local"]:visible').first();
+    await time.fill(`2027-01-16T${to}`);await time.blur();
+    await page.locator('[data-remaining-apply]:visible').tap();
+    await expect.poll(async()=>(await session(page)).eatTime).toBe(Date.parse(`2027-01-16T${to}:00+01:00`));
+    await expect(bar).toContainText(out);
+    await page.waitForTimeout(1500);await page.reload();await enter(page);
+   }
+   await noOverflow(page);await shot(page,`123-twice-${lang}`);
+  });
  });
 
  test.describe('loaf',()=>{

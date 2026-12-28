@@ -43,7 +43,7 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
     const outToShape = (time: number) => planShape - time >= 0 && planShape - time <= 300000;
     const act = (id: string, time: number) => { const base = id.replace(/-batch-\d+$/, '');
       return base === 'cold-out' && outToShape(time) ? shaped - (planShape - time) : base === 'divide' ? shaped : base === 'cold-in-2' ? chilled : base === 'cold-out-2' ? out : time; };
-    return { ...plan, recorded: { shapedAt: new Date(shaped), chilledAt: new Date(chilled) },
+    return { ...plan, recorded: { shapedAt: new Date(shaped), chilledAt: new Date(chilled), plannedOut: new Date(planOut) },
       coldRetard2End: new Date(out), ...(plan.coldRetardEnd && +plan.coldRetardEnd === planOut ? { coldRetardEnd: new Date(out) } : {}),
       ...(plan.rtWarmupStart ? { rtWarmupStart: new Date(+plan.rtWarmupStart + d) } : {}), ...(plan.rtWarmupEnd ? { rtWarmupEnd: new Date(Math.min(bake, +plan.rtWarmupEnd + d)) } : {}),
       finalProofStart: new Date(proof), finalProofHours: (bake - proof) / H, totalColdHours: plan.totalColdHours + cold, totalRTHours: plan.totalRTHours - cold,

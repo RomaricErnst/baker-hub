@@ -75,6 +75,17 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await shot(page,`3-suggested-${lang}`);
  });
 
+ // Round 123 (p1, p5): "Yes, started" and the folds ticked, nothing after: the same question, not "in the fridge".
+ test('123: started, folds ticked, shaping forgotten: the morning asks about the balls',async({page})=>{
+  const store={...P.mixed18},key=Object.keys(store).find(k=>/^bh_guide_done_v2:.*\}$/.test(k));
+  for(const k of ['bh_session_v1','bh_journal_v1'])store[k]=store[k].replace(/"mixExecution":\{/g,'"mixExecution":{"started":true,');
+  store[key]='[]';delete store[key+':at'];store[key+':folds']='["fold-1","fold-2"]';
+  await open(page,store,'20:40',fr);
+  await page.goto('about:blank');await page.clock.setSystemTime(new Date('2027-01-16T07:50:00+01:00'));await page.goto(fr?'/fr':'/');await enter(page);
+  await expect(page.locator('[data-missed-fridge]:visible')).toContainText(L('Balls in the fridge?','Pâtons au frigo\u00a0?'));
+  await noOverflow(page);await shot(page,`123-fridge-${lang}`);
+ });
+
  test('2: balls never ticked into the fridge: asked once in the morning, one line on what to do',async({page})=>{
   await open(page,P.mixed18,'20:40',fr);
   await page.goto('about:blank');await page.clock.setSystemTime(new Date('2027-01-16T07:50:00+01:00'));await page.goto(fr?'/fr':'/');await enter(page);

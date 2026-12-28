@@ -2436,6 +2436,8 @@ function nextTask(fn: () => void) {
   channel.port1.onmessage = () => { channel.port1.close(); fn(); };
   channel.port2.postMessage(null);
 }
+/** Round 123: the feed ratio of a plan just applied, until its own planner passes it on; else for the planner after it. */
+let leavingRatio: { ratio: 1 | 2 | 4 | 5 | 10; start: number; bake: number } | null = null;
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
 let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
 function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
@@ -2768,7 +2770,11 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   const [mixOverride, setMixOverride]           = useState(false);
   const [hasNotFedYet, setHasNotFedYet]         = useState<boolean | null>(hasNotFedYetProp ?? null);
   const [lastFedAge, setLastFedAge]             = useState<'today'|'yesterday'|'days23'|'days45'|'week'|null>(lastFedAgeProp ?? null);
-  const [nextFeedRatio, setNextFeedRatio]         = useState<1 | 2 | 4 | 5 | 10>(nextFeedRatioProp ?? lastFeedRatioProp ?? 1);
+  const [handedRatio] = useState(() => leavingRatio && isSourdough && (ratioModeProp ?? 'recommend') === 'recommend' && (nextFeedRatioOverrideProp ?? null) === null
+    && leavingRatio.start === +startTime && leavingRatio.bake === (eatTime ? +eatTime : NaN) ? leavingRatio.ratio : null);
+  const handedRef = useRef(handedRatio !== null);
+  useEffect(() => { leavingRatio = null; if (handedRatio !== null) onNextFeedRatioChange?.(handedRatio); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [nextFeedRatio, setNextFeedRatio]         = useState<1 | 2 | 4 | 5 | 10>(handedRatio ?? nextFeedRatioProp ?? lastFeedRatioProp ?? 1);
   const nextFeedRatioState = nextFeedRatio;
   const [nextFeedRatioOverride, setNextFeedRatioOverride] = useState<1 | 2 | 4 | 5 | 10 | null>(nextFeedRatioOverrideProp ?? null);
   const [ratioMode, setRatioMode] = useState<'recommend' | 'keep'>(ratioModeProp ?? 'recommend');
@@ -2824,6 +2830,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   }, [lastFeedRatioProp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (handedRef.current) { handedRef.current = false; return; } // the page hears of the handed ratio in this same update
     if (nextFeedRatioProp !== undefined && nextFeedRatioProp !== nextFeedRatio) {
       setNextFeedRatio(nextFeedRatioProp);
     }
@@ -2875,6 +2882,16 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   // Round 56: while a replan runs in slices its plan is not applied yet; the ratio it recommends is read once it is (as
   // when the replan ran at once), never the recommendation of the plan it replaces.
   const ratioDeferredRef = useRef(false);
+  // Round 123: a search that ends may start another (the feed ratio it recommends): the "Before your recipe" question waits
+  // for the last one. A tap between the two was lost: its plan was replaced.
+  const [planSettled, setPlanSettled] = useState(!isSourdough);
+  useEffect(() => {
+    if (!isSourdough) { setPlanSettled(true); return; }
+    setPlanSettled(false);
+    if (planSearching) return;
+    const timer = setTimeout(() => setPlanSettled(true), 200);
+    return () => clearTimeout(timer);
+  }, [isSourdough, planSearching, nextFeedRatio, solverResult]);
   useEffect(() => {
     if (planSearching) { ratioDeferredRef.current = true; return; }
     applyRecommendedRatio();
@@ -2885,6 +2902,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
     applyRecommendedRatio();
   }, [planSearching]); // eslint-disable-line react-hooks/exhaustive-deps
   function applyRecommendedRatio() {
+    leavingRatio = null; // still on the page: its own effect does it
     if (ratioMode === 'keep') return;
     if (nextFeedRatioOverride !== null) return;
     const rec = solverResult?.recommendedNextFeedRatio;
@@ -8945,6 +8963,9 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
           rememberOverrides(committedOverrides);
         }
         manualMixRef.current=committedOverrides.mix??null;manualFeed2Ref.current=committedOverrides.feed??null;manualRefreshRef.current=committedOverrides.refresh??null;
+        // Round 123: this planner may leave in the very update that shows its plan (starter page → bake time), before its own
+        // effect passes the feed ratio on (`applyRecommendedRatio`): the next planner takes it from here.
+        {const rec=checked.probe.result?.recommendedNextFeedRatio;leavingRatio=ratioMode==='recommend'&&nextFeedRatioOverride===null&&rec!=null&&rec!==nextFeedRatio&&!ratioApplyHistoryRef.current.includes(rec)?{ratio:rec,start:+checked.probe.start,bake:+pendingEatTime}:null;}
         setPendingStart(checked.probe.start);
         onChange(checked.probe.start,pendingEatTime,candidateBlocks,{preservePlan:true,timingOverrides:committedOverrides,starterRecoveryResolved:recoveryResolved,starterPlan:{events:result.starterEvents,fridgeOutTime:result.fridgeOutTime,usingPeak2:result.usingPeak2,feed2Time:result.feed2Time,starterFridgeInTime:result.starterFridgeInTime}});
       }else{
@@ -11007,7 +11028,8 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
       {/* The full editor shows a clash where it arises. The bake-time question asks it once,
           in a sheet, when the baker creates the recipe (or returns from an edit). */}
       {inputsOnly
-        ? (decisionSheet&&simpleDecision
+        // Round 123: never over a plan still being worked out (a slow phone: Keep took a half-made plan, and no recipe came).
+        ? (decisionSheet&&simpleDecision&&planSettled&&!planSearching
           ? <div className="bh-decision-sheet" data-decision-sheet style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(43,36,32,0.42)',display:'flex',alignItems:'flex-end',justifyContent:'center'}}
               onClick={event=>{if(event.target===event.currentTarget)onDecisionSheetClose?.();}}>
               <div role="dialog" aria-modal="true" aria-labelledby="bh-decision-sheet-title"
@@ -11025,7 +11047,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
               </div>
             </div>
           : null)
-        : simpleDecision}
+        : planSearching?null:simpleDecision}
       {simpleCoveredNote}{simpleMovedNote}
       {bakingFromFridge&&committedSchedule?.coldRetard2End&&<p className="bh-key-detail" role="status" data-simple-from-fridge-note>{isFr
         ?`Cuisson à la sortie du frigo : sortez les pâtons à ${fmtCardHM(committedSchedule.coldRetard2End,isFr)}, pendant que le four chauffe.`

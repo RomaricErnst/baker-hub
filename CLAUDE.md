@@ -905,6 +905,11 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   - Knead is Now on its quarter hour and stays until the first fold (`mixAdd`).
   - A suggested bake its levers plan gets the cool-kitchen preference too (`withCoolBulk` in `leverAt`). Home says "Update your plan" while a starter recovery waits.
 
+- Round 123 (28 Dec 2026, eighth run; `tests/round123.test.cjs`, phone tests "123" in round101, round117f, round118 and round120):
+  - One planner's search belongs to the page (`searchingSection`): the starter page's search goes on when the baker moves to the bake time, whose planner is mounted once it ends ("Finding a time…"); a planner may unmount in the very update that applies its plan, so the plan's feed ratio waits in `leavingRatio` for the next planner (never sent to the page early: that broke path independence). The "Before your recipe" sheet waits for the last search (`planSettled`). Before, on a slow phone, Keep took a plan starting now and no recipe came. Reproduce with `Emulation.setCPUThrottlingRate` 8.
+  - A starter fed again leaves no old plan to keep (`starterMovedOn`): a new day tapped and not applied waits for "Update my recipe" in Preparation, without "Keep".
+  - Home in the middle of the service opens My pizzas (`midService`, read from the stored picks). `waitingBalls` takes the planned take-out (`recorded.plannedOut`): balls shaped late never keep longer. Balls put back in the fridge keep their time out for any later move (`RemainingPlan.backLead`). "Balls in the fridge?" also follows "Yes, started" and ticked folds. Forgotten folds are said on the first step after them.
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

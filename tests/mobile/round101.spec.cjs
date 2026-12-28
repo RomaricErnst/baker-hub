@@ -139,6 +139,27 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     expect(s.recipeGenerated).toBe(true);
   });
 
+  // Round 123 (p4, three runs): "1 of 2 baked" on Home opens the pizzas, not the guide.
+  test('123: Home in the middle of the service opens the pizzas',async({page})=>{
+    await fresh(page,NOW,lang);
+    await neapolitan(page,fr);await pick(page,2);
+    const party=await reopen(page,AT_BAKE,lang);
+    await enter(party);await cards(party);await bakeOne(party,fr);
+    await expect.poll(()=>bakedSum(party)).toBe(1);await party.waitForTimeout(2500);
+    await party.locator('[data-logo-home]').tap();
+    const card=party.locator('[data-home-primary]');
+    await expect(card).toContainText(fr?'1 sur 2 cuites':'1 of 2 baked',{timeout:20000});
+    await card.tap();
+    await expect(party.locator('[data-cards-grid]:visible')).toBeVisible({timeout:20000});
+    await counter(party,fr,1,2);
+    // The same after the phone was put away.
+    const later=await reopen(party,AT_BAKE+20*60000,lang);
+    const logo=later.locator('[data-logo-home]:visible').first(),home=later.locator('[data-home-primary]').first();
+    await expect(logo.or(home).first()).toBeVisible({timeout:20000});if(!await home.isVisible())await logo.tap();
+    await home.tap();
+    await expect(later.locator('[data-cards-grid]:visible')).toBeVisible({timeout:20000});
+  });
+
   test('2: closing the sign-in sheet ends the sign-in intent; the wordmark reaches Home',async({page})=>{
     await fresh(page,NOW,lang);
     await neapolitan(page,fr);await pick(page,1);
