@@ -20,7 +20,7 @@ concurrency:
 jobs:
   phone:
     name: phone ${{ matrix.width }} (${{ matrix.shard }}/8)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.58.2 has no WebKit for ubuntu-latest (26.04)
     timeout-minutes: 40
     strategy:
       fail-fast: false
