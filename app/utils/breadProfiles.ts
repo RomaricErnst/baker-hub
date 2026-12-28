@@ -323,7 +323,7 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "weight": 500,
       "count": 2
     },
-    "singleShape": {"en":"Shape the chilled dough into a log and place it seam-down in a greased tin with room to rise.","fr":"Façonnez la pâte froide en boudin et posez-la clé dessous dans un moule graissé, en laissant de la place pour la pousse."},
+    "singleShape": {"en":"Shape the chilled dough into a log and place it seam-down in a greased tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Façonnez la pâte froide en boudin et posez-la, soudure dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
     "shaping": {
       "en": [
         "Divide into {count} pieces of {weight} g. Shape the chilled dough into logs; place seam-down in greased tins with room to rise."
@@ -334,10 +334,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Cover; wait until visibly puffy and a gentle indentation returns slowly."
+        "Cover; wait until it is about 1 cm below the rim and a gentle dent returns slowly. Not there yet? Give it 15–30 min more before baking."
       ],
       "fr": [
-        "Couvrez ; attendez une pâte bien gonflée dont une légère empreinte revient lentement."
+        "Couvrez ; attendez qu’elle arrive à environ 1 cm du bord et qu’une légère empreinte revienne lentement. Pas encore ? Laissez-lui 15 à 30 min de plus avant d’enfourner."
       ]
     },
     "preheat": {
@@ -397,7 +397,7 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "weight": 600,
       "count": 1
     },
-    "singleShape": {"en":"Roll the dough into a log and place it seam-down in a greased loaf tin.","fr":"Roulez la pâte en boudin et posez-la clé dessous dans un moule graissé."},
+    "singleShape": {"en":"Roll the dough into a log and place it seam-down in a greased loaf tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Roulez la pâte en boudin et posez-la, soudure dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
     "shaping": {
       "en": [
         "Divide into {count} pieces of {weight} g. Roll into logs and place seam-down in greased loaf tins sized for the dough."
@@ -408,10 +408,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Cover until puffy. For a lidded Pullman tin, leave space below the rim before closing; never force a lid over overflowing dough."
+        "Cover; wait until it is about 1 cm below the rim. Not there yet? Give it 15–30 min more before baking. Never force a lid over overflowing dough."
       ],
       "fr": [
-        "Couvrez jusqu’à une pâte bien gonflée. Dans un moule Pullman, gardez de l’espace sous le bord avant de fermer ; ne forcez jamais le couvercle sur une pâte qui déborde."
+        "Couvrez ; attendez qu’elle arrive à environ 1 cm du bord. Pas encore ? Laissez-lui 15 à 30 min de plus avant d’enfourner. Ne forcez jamais le couvercle sur une pâte qui déborde."
       ]
     },
     "preheat": {
@@ -551,10 +551,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Let the dough become bubbly and jiggly. Oil your fingers and dimple without flattening it."
+        "Let the dough become bubbly and jiggly. Oil your fingers and dimple without flattening it. Optional: press in rosemary, flaky salt, olives or halved cherry tomatoes."
       ],
       "fr": [
-        "Attendez une pâte bulleuse et souple. Huilez les doigts et creusez des empreintes sans l’aplatir."
+        "Attendez une pâte bulleuse et souple. Huilez les doigts et creusez des empreintes sans l’aplatir. Facultatif : enfoncez-y romarin, fleur de sel, olives ou tomates cerises coupées en deux."
       ]
     },
     "preheat": {

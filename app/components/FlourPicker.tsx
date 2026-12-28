@@ -2,7 +2,7 @@
 import Chevron, { Tick } from './Chevron';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
-import { FLOUR_DATA, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
+import { FLOUR_DATA, STYLE_DEFAULT_BLENDS, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
 import FlourScan, {matchScannedFlour} from './FlourScan';
 import FlourCatalogueBrowser, {type SavedFlourRow, FlourProductButton, FlourDetailsButton, PackPhoto, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
 import { blendSuggestions } from '../lib/blendSuggestions';
@@ -627,6 +627,13 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
+/** Round 125 (Marc: his T65 chosen for the country loaf dropped its 15 % rye): the first flour a baker names replaces the
+ *  style blend's white flour; the rye or semolina beside it stays until they change it. */
+function withStyleSecond<T extends FlourBlend>(b: T, styleKey: string | null | undefined, chosen: boolean): T {
+  const own = styleKey ? STYLE_DEFAULT_BLENDS[styleKey] : undefined;
+  return chosen || !own?.flour2 || own.flour1 !== 'bread' || b.flour1 === own.flour2 || b.flour1 === 'rye' || b.flour1 === 'wholemeal' ? singleFlour(b) : { ...singleFlour(b), flour2: own.flour2, ratio1: own.ratio1 };
+}
+
 export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planColdHWith, planPreferment = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange, storage = null }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
@@ -847,7 +854,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
 
   function blendOfEntry(f: FlourEntry, statedW?: number): FlourBlend {
     const autoTile: FlourKey = flourBehaviour(f);
-    return singleFlour({
+    return withStyleSecond({
       ...blend,
       flour1: autoTile,
       flour2: blend.flour2,
@@ -861,7 +868,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       brandKey: undefined,
       brandProduct: `${f.brand} ${f.name}`,
       ...{manualFlour1: undefined},
-    });
+    }, styleKey, chosen);
   }
   function selectDBEntry(f: FlourEntry, statedW?: number) {
     setUnmatchedScan(null); setRoad(null); setScanCandidate(null);
@@ -1142,7 +1149,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           <button type="button" disabled={!manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null)} onClick={()=>{
             const selection=manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null);
             if(!selection)return;
-            replaceWith(singleFlour(selection));setBlendSelectedF2(null);setBlendSelectedF3(null);setRoad(null);setUnmatchedScan(null);setPickerOpen(false);
+            replaceWith(withStyleSecond(selection, styleKey, chosen));setBlendSelectedF2(null);setBlendSelectedF3(null);setRoad(null);setUnmatchedScan(null);setPickerOpen(false);
             requestAnimationFrame(()=>selectionRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'}));
           }} className="manual-flour-submit">{isFr?'Utiliser cette farine':'Use this flour'}</button>
         </section>}

@@ -75,6 +75,11 @@ const YEAST_MIN_PCT   = 0.05;   // automatic estimate before an explicit overrid
 const YEAST_MIN_GRAMS = 0.1;
 /** Sugar (% of flour) from which a dough takes the fixed enriched yeast dose. */
 export const ENRICHED_FIXED_SUGAR_PCT = 10;
+/** Round 125 (Élise, Montréal: 0.8 g for a pain de mie shaped cold in the morning): the soft doughs that need the fridge take
+ *  the fixed dose too, whatever their sugar. The model gave 0.24 %; overnight sandwich loaves use about 1.1 % (Seasons and
+ *  Suppers: 9 g instant for 794 g flour, refrigerated), and 0.4 % only for a whole night at room temperature (Alexandra's
+ *  Kitchen: 2 g for 500 g, 8–10 h then 2–3 h): milk, butter and sugar slow the yeast about threefold. */
+const ENRICHED_FIXED_STYLES: ReadonlySet<string> = new Set(['pain_mie', 'pain_viennois']);
 /** Fixed enriched dose, instant yeast % of flour (3 % fresh, 1.33 % active dry). */
 export const ENRICHED_FIXED_IDY_PCT = 1;    // minimum weighable on 0.1g scale
 const YEAST_RT_MAX_H  = 8;      // max RT hours before poolish recommended
@@ -2910,7 +2915,7 @@ export function calculateRecipe(
       // the dose does not depend on the flour; dividing it again by the
       // tolerance counted the flour twice.
 
-      // Enriched doughs (sugar >= 10 % of flour, brioche): a fixed dose of
+      // Enriched doughs (sugar >= 10 % of flour, brioche; pain de mie and viennois, round 125): a fixed dose of
       // 1 % instant yeast of flour replaces the temperature model, which gives
       // about 0.3 % and has no calibration for sugar. French brioche recipes use
       // 15-20 g fresh yeast per 500 g flour (3-4 %, i.e. 1-1.3 % instant), sugar
@@ -2919,7 +2924,7 @@ export function calculateRecipe(
       // amount changes; the schedule stays the engine's. A baker-entered amount
       // in Custom still wins. The budget comparison measures the model dose,
       // so its "ready early" note does not apply here.
-      if (yeast && sugar >= ENRICHED_FIXED_SUGAR_PCT && yeastPctOverride === undefined) {
+      if (yeast && (sugar >= ENRICHED_FIXED_SUGAR_PCT || ENRICHED_FIXED_STYLES.has(styleKey)) && yeastPctOverride === undefined) {
         const conversion = YEAST_TYPES[yeastType]?.conversion ?? 1;
         const pct = ENRICHED_FIXED_IDY_PCT;
         const convertedPct = Math.round(pct * conversion * 10000) / 10000;

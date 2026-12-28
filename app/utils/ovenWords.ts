@@ -15,7 +15,7 @@ export function ovenTopWord(text: string, us = prefersBroiler()): string {
   // "with fan" for an American reader (Megan, Columbus): one word per reader, "convection" for the fan.
   return us
     ? text.replace(/broiler\/grill/g, 'broiler').replace(/grill\/broil\b/g, 'broil').replace(/\bpre-grill\b/g, 'broiler')
-        .replace(/\b(under|from) (?:the )?grill\b/g, '$1 the broiler').replace(/\bgrill moves\b/g, 'the broiler moves')
+        .replace(/\b(under|from) (?:the )?grill\b/g, '$1 the broiler').replace(/\b(?:the )?grill moves\b/g, 'the broiler moves')
         .replace(/\bgrill\b/g, 'broil').replace(/\bGrill\b/g, 'Broil').replace(/\bwith fan\b/g, 'on convection')
     : text.replace(/broiler\/grill/g, 'grill').replace(/grill\/broil\b/g, 'grill').replace(/\bbroiler\b/g, 'grill').replace(/\bBroiler\b/g, 'Grill').replace(/\bbroil\b/g, 'grill');
 }

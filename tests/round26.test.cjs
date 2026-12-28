@@ -77,8 +77,8 @@ test('H6: texts that agree, in English and French', () => {
   assert.match(guide, /' elle est lisse et légèrement gonflée\.'/);
   // One egg count.
   const { eggCountLabel } = require('../app/utils/breadNames.ts');
-  assert.equal(eggCountLabel(113, false), 'about 3 eggs');
-  assert.equal(eggCountLabel(113, true), 'environ 3 œufs');
+  assert.equal(eggCountLabel(113, false), '2 eggs and 13 g of another, beaten');
+  assert.equal(eggCountLabel(113, true), '2 œufs et 13 g d’un autre, battu');
   // French durations and dates.
   const { formatDuration } = require('../app/utils/duration.ts');
   assert.equal(formatDuration(4.5, 'fr'), '4 h 30');

@@ -84,8 +84,11 @@ export function jarBakeName(styleKey: string | null | undefined, count: number, 
 /** One count, the shopping list's (round 26, H6: the recipe read "about 2–3 eggs" and the list "about 3"): the eggs
  *  to have at hand, 50 g each without shell; the recipe's grams are what is weighed. */
 export function eggCountLabel(grams: number, fr: boolean): string {
-  const count = Math.max(1, Math.ceil(grams / 50));
-  return fr ? `environ ${count} œuf${count > 1 ? 's' : ''}` : `about ${count} egg${count > 1 ? 's' : ''}`;
+  // Round 125 (Élise: 112 g read "about 3 eggs", 150 g): the whole eggs, and what is weighed from one more.
+  const whole = Math.floor(grams / 50 + 0.1), rest = Math.max(0, Math.round(grams - whole * 50));
+  if (!whole) return fr ? 'pesé d’un œuf battu' : 'weighed from one beaten egg';
+  const eggs = fr ? `${whole} œuf${whole > 1 ? 's' : ''}` : `${whole} egg${whole > 1 ? 's' : ''}`;
+  return rest < 6 ? (fr ? `environ ${eggs}` : `about ${eggs}`) : fr ? `${eggs} et ${rest} g d’un autre, battu` : `${eggs} and ${rest} g of another, beaten`;
 }
 
 /** A tray bread is spread, not shaped (round 28, H3): "Spread the dough in the tray" / « Étaler la pâte dans la plaque ». */

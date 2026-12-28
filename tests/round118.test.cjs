@@ -36,7 +36,7 @@ test('1: balls shaped late: the recorded times, the true fridge, a later take-ou
   a.deepEqual([+late.plan.divideBallTime,+late.plan.coldRetard2Start],[shape,cold]);
   a.ok(Math.abs(late.plan.totalColdHours+late.plan.totalRTHours-plan.totalColdHours-plan.totalRTHours)<1e-9);
   // Only the shaping ticked so far: the fridge follows it by the planned interval.
-  a.equal(+run({[shape]:shape+105*MIN}).plan.recorded.chilledAt,cold+105*MIN);
+  a.equal(+run({[shape]:shape+105*MIN}).plan.recorded.chilledAt,shape+105*MIN); // round 125: tapped when done, so into the fridge then
   // Half an hour late: one quarter hour brings it back; not into a busy time.
   const half={[shape]:shape+45*MIN,[cold]:cold+45*MIN},r=run(half);
   a.ok(+r.plan.coldRetard2End>exit);

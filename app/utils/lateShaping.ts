@@ -35,7 +35,9 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   if (!facts || !plan.coldRetard2Start || !plan.coldRetard2End) return { plan, note: null };
   const planShape = +plan.divideBallTime, planIn = +plan.coldRetard2Start, planOut = +plan.coldRetard2End, bake = +plan.bakeStart;
   const shaped = facts.shaped ?? Math.min(planShape, facts.chilled ?? planShape);
-  const chilled = facts.chilled ?? Math.max(shaped, shaped + planIn - planShape);
+  // Round 125 (Marc: shaped at 11:25pm, "midnight into the fridge · out at 9:45am", then 9:00am again once the fridge was
+  // ticked): "Shaping done" is tapped when it is done, so a late one goes into the fridge then.
+  const chilled = facts.chilled ?? (facts.shaped !== undefined && facts.shaped > planIn ? facts.shaped : Math.max(shaped, shaped + planIn - planShape));
   const at = (out: number): ScheduleResult => { const d = out - planOut, cold = (out - chilled - (planOut - planIn)) / H;
     const proof = Math.min(bake, +plan.finalProofStart + d);
     // Round 121 (p7: shaped at 8:10 for 7:00, « Ambiante · 1 h 15 »): a chilled bulk comes out to be shaped, so its take-out

@@ -820,7 +820,10 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         {
                           key: 'Stretch',
                           fr: 'Étaler',
-                          body: {
+                          body: styleKey === 'pizza_romana' ? {
+                            en: 'Roll it with a pin from the centre out, turning it a little each time, about 3 mm thick and right to the edge. Springing back? Rest it 5 minutes.',
+                            fr: 'Étalez au rouleau du centre vers l’extérieur, en tournant un peu à chaque fois, à environ 3 mm et jusqu’au bord. Elle se rétracte ? Laissez-la reposer 5 minutes.',
+                          } : {
                             en: 'Use knuckles and gravity — no rolling pin. Start from the centre, let the weight do the work. Keep the cornicione ring intact.',
                             fr: "Utilisez les articulations et la gravité — pas de rouleau. Partez du centre, laissez le poids travailler. Gardez le cornicione intact.",
                           },

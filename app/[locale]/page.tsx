@@ -190,12 +190,16 @@ const PIZZA_WEIGHT_TABLE: Record<string, [number, number, number, number][]> = {
     [35, 278, 288, 295],
   ],
   pizza_romana: [
-    [24, 175, 185, 195],
-    [26, 185, 195, 205],
-    [28, 195, 205, 215],
-    [30, 205, 215, 225],
-    [32, 215, 223, 231],
-    [35, 225, 233, 240],
+    // Round 125 (Tom, Chicago: a small "thin" came out thicker than a large "generous"): the same thickness at every size,
+    // about 0.23 g/cm²: 200 g at 33 cm (Modernist Cuisine, thin crust), 166 g at 30 cm (King Arthur, tavern style), 150 g
+    // at 28–30 cm (Baking Steel, thin crust); thin 10 % under, generous 15 % over.
+    [24, 95, 105, 120],
+    [26, 110, 125, 145],
+    [28, 130, 145, 165],
+    [30, 150, 165, 190],
+    [32, 170, 190, 215],
+    [33, 180, 200, 230],
+    [35, 200, 225, 260],
   ],
 };
 const STYLE_HAS_DIAMETER = ['neapolitan', 'contemporary', 'newyork', 'sourdough', 'pizza_romana'];
@@ -204,7 +208,7 @@ const STYLE_DEFAULT_DIAMETER: Record<string, number> = { neapolitan: 30, contemp
 // Pizza (cm): AVPN allows 22–35 cm for Neapolitan, with 280 g balls at 28–35 cm; home
 // Neapolitan is usually 30–33 cm, so Large is 33. New York is 14–16 in at home (35–40 cm).
 const PIZZA_SIZE_CHOICES: Record<string, number[]> = {
-  neapolitan: [26, 30, 33], contemporary: [26, 30, 32], sourdough: [26, 30, 33], pizza_romana: [26, 30, 33], newyork: [30, 35, 40],
+  neapolitan: [26, 30, 33], contemporary: [26, 30, 32], sourdough: [26, 30, 33], pizza_romana: [26, 30, 35], newyork: [30, 35, 40],
 };
 // Bread (dough per piece). The middle choice is the style's default weight. A baguette
 // bakes to about 250 g (France.fr), from about 320 g of dough; a ficelle is about half.
@@ -905,6 +909,23 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose,describe}:{fr:bo
   </div>;
 }
 
+/** Round 125 (Tom, Mei: guests join or cancel once the dough is mixed, and no screen could say so): the dough made is
+ *  divided differently; its weight, and so its plan and recipe, stay. Shaped balls keep their number. */
+function RedivideEditor({fr,pizza,count,eachG,bounds,shaped,quantity,weight,onApply,onClose}:{fr:boolean;pizza:boolean;count:number;eachG:number;bounds:{min:number;max:number};shaped:boolean;quantity:(n:number)=>string;weight:(g:number)=>string;onApply:(n:number)=>void;onClose:()=>void}){
+  const [n,setN]=React.useState(count);
+  const each=count*eachG/n,fits=(k:number)=>k>=1&&count*eachG/k>=bounds.min&&count*eachG/k<=bounds.max;
+  const step=(k:number,label:string,sign:string)=><button type="button" aria-label={label} disabled={!fits(k)} style={{...SECONDARY_CTA,width:44,minHeight:44,padding:0,...(fits(k)?{}:{opacity:.4,cursor:'default'})}} onClick={()=>setN(k)}>{sign}</button>;
+  return <div data-redivide style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
+    <p style={{margin:0}}>{shaped?(fr?`Déjà façonné\u00a0: ${quantity(count)}.`:`Already shaped: ${quantity(count)}.`)+(pizza?(fr?' Vous en cuisez moins\u00a0? Ne choisissez que celles-là dans vos pizzas.':' Baking fewer? Choose only those in your pizzas.'):'')
+      :fr?'La pâte est pétrie\u00a0: divisez-la autrement.':'The dough is mixed: divide it differently.'}</p>
+    {!shaped&&<span style={{display:'flex',alignItems:'center',gap:12}}>{step(n-1,fr?'Une de moins':'One fewer','−')}<strong data-redivide-count aria-live="polite">{quantity(n)} · {weight(each)}</strong>{step(n+1,fr?'Une de plus':'One more','+')}</span>}
+    <span style={{display:'flex',flexWrap:'wrap',gap:8}}>
+      {!shaped&&<button type="button" data-redivide-apply disabled={n===count} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px',...(n===count?{opacity:.5,cursor:'default'}:{})}} onClick={()=>onApply(n)}>{fr?'Diviser ainsi':'Divide it this way'}</button>}
+      <button type="button" className="bh-section-back" style={{minHeight:44}} onClick={onClose}>{shaped?(fr?'Fermer':'Close'):(fr?'Annuler':'Cancel')}</button>
+    </span>
+  </div>;
+}
+
 function PreparationTimingSummary({fr,locale,startAt,startLabel,bakeAt,helperAt,assumedKitchen,calendarOutdated,clash,clashText,nightLine,onAdjustTiming,onAddToCalendar,afterMix}:{calendarOutdated?:boolean;clash?:boolean;clashText?:string;nightLine?:React.ReactNode;fr:boolean;locale:string;startAt:Date;startLabel?:string;bakeAt:Date;helperAt?:Date;assumedKitchen?:React.ReactNode;onAdjustTiming:()=>void;onAddToCalendar?:()=>void;
   /** The mix is recorded: Adjust timing edits the bake time here and moves only the remaining steps (round 26). */
   afterMix?:{mixAt:number;onApply:(bake:Date)=>boolean;describe?:(bake:Date)=>{text:string;blocked:boolean}|null}}){
@@ -1256,6 +1277,11 @@ export default function Home() {
   // answering the question — so those call sites keep the plain setters.
   const chooseNumItems = (v: number | ((n: number) => number)) => {
     setQtyChosen(true);
+    // Round 125 (Tom: "add 2 balls" to a mixed dough planned a second batch): the dough made is divided into that many.
+    if (typeof v === 'number' && v >= 1 && v !== numItems && (mixExecution || execution?.method === 'none')) {
+      try{confirmationAt.current=Date.now();}catch{}
+      setItemWeight(itemWeight * numItems / v);
+    }
     setNumItems(v as number);
   };
   const chooseItemWeight = (v: number) => {
@@ -2100,7 +2126,7 @@ export default function Home() {
     setStyleKey(session.styleKey as StyleKey | null);
     setNumItems(session.numItems);
     const wb = getWeightBounds(session.styleKey as string | null, session.bakeType as string | null);
-    setItemWeight(session.bakeType==='bread'&&normalizeFlourTarget(session.totalFlourTarget)!==undefined ? session.itemWeight : Math.max(wb.min, Math.min(wb.max, session.itemWeight)));
+    setItemWeight(session.bakeType==='bread'&&normalizeFlourTarget(session.totalFlourTarget)!==undefined ? session.itemWeight : session.mixExecution||session.execution/* round 125: a mixed dough divided again */ ? session.itemWeight : Math.max(wb.min, Math.min(wb.max, session.itemWeight)));
     setTotalFlourTarget(session.bakeType==='bread' ? normalizeFlourTarget(session.totalFlourTarget) : undefined);
     setPizzaDiameter(session.pizzaDiameter); setTrayCm(Array.isArray(session.trayCm) && session.trayCm.length === 2 ? [Number(session.trayCm[0]), Number(session.trayCm[1])] : null);
     setOvenType(session.ovenType as AnyOvenType | null); setSimpleOvenChanged(session.simpleOvenChanged === true);
@@ -2485,6 +2511,10 @@ export default function Home() {
   }, [tab, recipeGenerated, prefermentChosen, yeastType, confirmedSettings]);
 
   const weightBounds = getWeightBounds(styleKey, bakeType);
+  const doughIsMixed=!!mixExecution||execution?.method==='none';
+  // Round 125 (Mei: 8 cut to 6 pizzas, "last pizza around 8:35pm" for 8): on the bake's day the pizzas chosen are the service.
+  const pizzasBaked=(()=>{const chosen=Object.values(pizzaPartyQtys).reduce((sum,q)=>sum+Math.max(0,q),0);let soon=false;try{soon=!!eatTime&&+eatTime-Date.now()<12*3600000;}catch{}
+    return bakeType==='pizza'&&doughIsMixed&&soon&&chosen>0?Math.min(chosen,numItems):numItems;})();
   // Round 63 (item 5): the tray size the dough is still sized from (the baker's, never the reference's estimate).
   const trayGiven = styleKey && trayCm && isPanPizzaStyle(styleKey) && traySizeInUse(styleKey, itemWeight, trayCm) === trayCm ? trayCm : null;
 
@@ -2809,7 +2839,9 @@ export default function Home() {
   const shapingPlan = useMemo(() => plannedSchedule ? withShaping(plannedSchedule) : null,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [plannedSchedule, shapingTicks]);
-  const schedule = shapingPlan?.plan ?? null, shapingNote = shapingPlan?.note ?? null;
+  // Round 125: a dry rolled dough gets no stretch and folds (`dryRolledDough`): it would tear, and it is rolled out anyway.
+  const dryRolled = dryRolledDough(styleKey, manualHydration ?? 100);
+  const schedule = React.useMemo(() => { const plan = shapingPlan?.plan ?? null; return plan && dryRolled ? { ...plan, availabilityActions: (plan.availabilityActions ?? []).filter(a => !a.id.startsWith('fold-')) } : plan; }, [shapingPlan, dryRolled]), shapingNote = shapingPlan?.note ?? null;
 
   // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
   // visit; the plan's own preheat lead (bake time minus preheat start), else the oven's shown preheat.
@@ -3389,7 +3421,7 @@ export default function Home() {
       // Round 41 (2): an open Adjust is saved as the Simple bake it is (a reload never finds it in Custom's rules).
       tab: adjustOpen ? 'simple' : tab, bakeType, bakeName, nameHour, flourView, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter, ...(trayGiven ? { trayCm: trayGiven } : {}),
       ovenType, ovenConstruction, mixerType, yeastType, ...(simpleOvenChanged ? {simpleOvenChanged: true} : {}),
-      kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
+      kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: remainingNow ? exitLead/* round 125 (Somchai): a dinner moved with the balls already out is not this dough's way */ : planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
       manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining ? {remaining} : {}), starterPctOverride, autoStarterPct, ...(longBulk ? {longBulk} : {}),
@@ -3981,7 +4013,7 @@ export default function Home() {
     // Round 117 (F3): balls out of the fridge have the take-out page's own limit (`waitingBalls`), read at the last pizza,
     // not the first: the dough is not "fine" when some of them bake after it. Balls still to come out are staggered there.
     const exit=(found.plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop(),restLater=exit?guideClock?.tickedAt?.[ballsRestKey(+exit.at)]:undefined;
-    const last=bakeType==='pizza'&&styleKey?bakeEndAt(+bake,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType)):null;
+    const last=bakeType==='pizza'&&styleKey?bakeEndAt(+bake,ovenBusyMinutes(bakeType,styleKey,pizzasBaked,ovenType)):null;
     const wait=exit&&+exit.at<=Date.now()&&bakeType==='pizza'&&found.plan.coldRetard2Start?waitingBalls({exit:+exit.at+(restLater??0)*60000,bake:+bake,bakeEnd:last??null,maxH:ballsMaxH()}):null;
     const tooLong=wait&&(wait.staggerMin!==null||+bake>wait.useBy);
     if(tooLong)parts.push(fr?`bons à étaler jusqu’à ${formatClock(new Date(wait.useBy),locale)}, dernière pizza vers ${formatClock(new Date(last??+bake),locale)}`:`good to stretch until ${formatClock(new Date(wait.useBy),locale)}, last pizza around ${formatClock(new Date(last??+bake),locale)}`);
@@ -4494,6 +4526,7 @@ export default function Home() {
   const [showProductHome,setShowProductHome]=useState(false);
   /** The Recipe's bake time once the dough is mixed: the remaining plan's editor, in place. */
   const [bakeTimeOpen,setBakeTimeOpen]=useState(false);
+  const [redivideOpen,setRedivideOpen]=useState(false);
   const toppingsFrom=useRef<'guide'|'recipe'|'shopping'>('shopping');
   // Every bake under way stays on home, whatever the draft holds (18 Nov 2026 retention round 4: a tap on a family
   // card, or rating one bake, hid the others, even after a reload). The rows come from the journal each time home
@@ -5368,6 +5401,7 @@ export default function Home() {
   }
   /** The Recipe's quantity: Quantity itself, or (dough made) what can still change, as Edit choices. */
   function editQuantity() {
+    if(doughIsMixed&&!totalFlourTarget){setBakeTimeOpen(false);setRedivideOpen(open=>!open);return;}
     if(execution||mixExecution){openSetupReview();return;}
     rememberGoodPlan();captureEditReturn();setReviewMode(true);openSetupStep(2);
   }
@@ -5409,6 +5443,7 @@ export default function Home() {
     rememberGoodPlan();captureEditReturn();openSetupStep(8,true);
   }
   function openQuantityEdit() {
+    if(doughIsMixed){openDestination('recipe');setBakeTimeOpen(false);setRedivideOpen(true);return;}
     captureEditReturn();setBatchView('quantity');setActiveTab('batch');scrollToStepTop();
   }
   function finishSetupEdit() {
@@ -7193,14 +7228,18 @@ export default function Home() {
   }
   // Key steps after the first one, for the recipe's plan (the calendar's list).
   // Several pizzas one at a time keep the oven busy: the plan's last line says until when (18 Nov 2026 retention round 3).
-  const recipeBakeEnd = (()=>{if(!eatTime||bakeType!=='pizza')return null;const end=bakeEndAt(+eatTime,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType));return end?new Date(end):null;})();
+  const recipeBakeEnd = (()=>{if(!eatTime||bakeType!=='pizza')return null;const end=bakeEndAt(+eatTime,ovenBusyMinutes(bakeType,styleKey,pizzasBaked,ovenType));return end?new Date(end):null;})();
   // Round 64 (owner): a bread's Key times end on when it can be sliced (the guide's bake time for the piece and the low
   // end of its cooling, `breadTimes`: the bake-time question's own figure).
   // Round 65 (style pilot): a pizza bake's answer, when the first pizza comes out (the bake time plus one pizza's oven
   // minutes, `minutesPerPizza`), on the 5-minute grid.
   const pizzaEatAt = eatTime&&bakeType==='pizza'&&!isUnleavened ? new Date(Math.ceil((+eatTime+minutesPerPizza(ovenType)*60000)/300000)*300000) : null;
+  const ballsShaped = (()=>{const at=schedule?.divideBallTime?+schedule.divideBallTime:NaN;try{return doughIsMixed&&(guideClock?.tickedAt?.[String(at)]!==undefined||Date.now()>at+3600000);}catch{return false;}})();
+  // Round 125 (Tom: "About 13 in" for 8.8 oz and for 5.9 oz balls): a weight that is not the size's own opens to its own size.
+  const ballDiameter = (()=>{if(!pizzaDiameter||!styleKey||isPanPizzaStyle(styleKey))return pizzaDiameter;const own=pizzaWeightFromTable(styleKey,pizzaDiameter,pizzaCorn);
+    return own>0&&Math.abs(itemWeight/own-1)>.04?Math.max(18,Math.min(45,Math.round(pizzaDiameter*Math.sqrt(itemWeight/own)))):pizzaDiameter;})();
   // Round 70 (3): one oven, one pizza at a time: the last pizza out, as the guide's pace line gives it (`lastPizzaOut`).
-  const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1 ? new Date(Math.round((+eatTime+numItems*finishMinutesPerPizza(ovenType)*60000)/300000)*300000) : null;
+  const pizzaLastAt = pizzaEatAt&&eatTime&&pizzasBaked>1 ? new Date(Math.round((+eatTime+pizzasBaked*finishMinutesPerPizza(ovenType)*60000)/300000)*300000) : null;
   // Round 72 (9): when a bake at another time is eaten, for the clash sheet's options: a bread's slice time, a party's last pizza.
   const servedAtFor = (bakeMs:number):string|null => {
     if(isUnleavened||!styleKey)return null;
@@ -7377,6 +7416,7 @@ export default function Home() {
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
       if(shapingNote)return null; // round 118: the shaping's own line says it
+      if(remainingNow&&remaining?.backLead!==undefined)return null; // round 125 (Somchai): the balls go back in the fridge, as this plan says
       return doughAdvice({verdict:recordedMixAt===undefined||verdict==='ok'?'none':verdict,moved:base===undefined||base===+eatTime?null:+eatTime<base?'earlier':'later',ballsGoodUntil:wait?.useBy??null,bake:+eatTime},fr);
     }
     const night=blocks.some(block=>isNightBlock(block)&&busyHit({id:step.key,at:step.at},+block.from,+block.to));
@@ -7711,7 +7751,6 @@ export default function Home() {
   /** Round 114: the shopping list says which bake it is for: "Classic Neapolitan · Bake Fri 7:30pm". */
   const shopBakeLine=eatTime&&recipeGenerated?`${bakeName||bakeAutoName} · ${fr?'Cuire':'Bake'} ${dayClock(roundToQuarter(eatTime),locale)}`:undefined;
   const calmForward=!!recipeGenerated&&!planPreviewNow&&!protocolStale&&!planReplanPending;
-  const doughIsMixed=!!mixExecution||execution?.method==='none';
   const toppingsDone=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total;
   /** The toppings' page goes back to where it was opened from: the step on screen, or the section. */
   const openToppingsPrep=()=>{toppingsFrom.current=destination==='protocol'||destination==='service'?'guide':destination==='recipe'?'recipe':'shopping';setProtocolView('fillings');openDestination('protocol');};
@@ -7773,7 +7812,7 @@ export default function Home() {
       <button type="button" className="bh-back-action" data-edit-choices aria-label={fr?'Modifier mes choix':'Edit choices'} onClick={openSetupReview}><span style={{whiteSpace:'nowrap'}}>{fr?'Modifier':'Edit choices'}</span></button>
       {planEdit||preheatEdit||(weekdayHost&&decisionSheet)?(()=>{const next=oneLineCta(`${(fr?'Préparation':'Preparation')} →`);return <button type="button" data-recipe-next className={next.className} aria-label={next['aria-label']} style={{...SECONDARY_CTA,width:'auto'}} onClick={openPreparationFromRecipe}>{next.children}</button>;})()
       // Before the plan starts the way on is the menu, then the shopping; once it has, the step.
-      :planPreviewNow&&!barLine?.due&&!otherBakeDue?(fillingsStep&&!hasFillings?<StepCta data={{'data-recipe-next':''}} name={menuRowName} brown label={menuRowName} onClick={openToppingsStep}/>:!shopBought?<StepCta data={{'data-recipe-next':''}} name={fr?'Liste de courses':'Shopping list'} brown label={fr?'Liste de courses':'Shopping list'} onClick={()=>{setFillingsReturn(null);openDestination('shopping');}}/>:stepForward(openPreparationFromRecipe,{'data-recipe-next':''}))
+      :planPreviewNow&&!barLine?.due&&!otherBakeDue?(fillingsStep&&!hasFillings&&bakeType==='pizza'/* round 125: a bread's next step is its shopping, not sandwiches */?<StepCta data={{'data-recipe-next':''}} name={menuRowName} brown label={menuRowName} onClick={openToppingsStep}/>:!shopBought?<StepCta data={{'data-recipe-next':''}} name={fr?'Liste de courses':'Shopping list'} brown label={fr?'Liste de courses':'Shopping list'} onClick={()=>{setFillingsReturn(null);openDestination('shopping');}}/>:stepForward(openPreparationFromRecipe,{'data-recipe-next':''}))
       :stepForward(openPreparationFromRecipe,{'data-recipe-next':''})}
     </BottomActions>
   </>;
@@ -8390,9 +8429,11 @@ export default function Home() {
   const line=recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
   const cut=eatTime?line.split(' · '):[];
   const when=cut.length>2?cut.slice(0,2).join(' · '):null,what=when?cut.slice(2).join(' · '):line;
-  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={recordedMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(recordedMixAt!==undefined)setBakeTimeOpen(open=>!open);else editRecipeTiming();}}>{when}<Chevron up={recordedMixAt!==undefined&&bakeTimeOpen}/></button>}
-  <button type="button" className="bh-act" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${what}`:`Edit choices: ${what}`} onClick={editQuantity}>{what}<Chevron/></button></>;
+  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={recordedMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(recordedMixAt!==undefined){setRedivideOpen(false);setBakeTimeOpen(open=>!open);}else editRecipeTiming();}}>{when}<Chevron up={recordedMixAt!==undefined&&bakeTimeOpen}/></button>}
+  <button type="button" className="bh-act" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${what}`:`Edit choices: ${what}`} onClick={editQuantity}>{what}<Chevron up={doughIsMixed&&redivideOpen}/></button></>;
 })()}</p>
+{redivideOpen&&doughIsMixed&&<RedivideEditor key={numItems} fr={fr} pizza={bakeType==='pizza'} count={numItems} eachG={itemWeight} bounds={weightBounds} shaped={ballsShaped}
+  quantity={n=>bakeQuantityLabel(n,bakeType,styleKey,fr)} weight={g=>displayWeight(Math.round(g),units,locale)} onApply={n=>{chooseNumItems(n);setRedivideOpen(false);}} onClose={()=>setRedivideOpen(false)}/>}
 {bakeTimeOpen&&recordedMixAt!==undefined&&eatTime&&<RemainingTimingEditor fr={fr} mixAt={recordedMixAt} bakeAt={eatTime} describe={describeBakeMove} onApply={bake=>{const applied=moveBakeAfterMix(bake);if(applied)setBakeTimeOpen(false);return applied;}} onClose={()=>setBakeTimeOpen(false)}/>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
@@ -8812,7 +8853,7 @@ export default function Home() {
                 {/* Round 78: the summary sits at the top of "All steps"; a clash stays on the page above the step too. */}
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash&&!!planClashText||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash&&!!planClashText||preparationBusy} clashText={planClashText??undefined} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix,describe:describeBakeMove}:undefined}/>}
                 <BakeGuide ballsUsedH={ballsUsedH} strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{ballsBackNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
+                  bakeCount={pizzasBaked} pizzaDiameterCm={bakeType==='pizza'?ballDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution&&!prefStarted} prefStarted={prefStarted} mixingMade={(!!mixExecution||execution?.method==='none')&&!mixStarted} mixStarted={mixStarted} mixAnswered={!!(mixExecution?.answer??(execution?.method==='none'&&execution.answer))} prefAnswered={!!(execution&&execution.method!=='none'&&execution.answer)} lateAnswering={!!rescue} onMixComplete={!isUnleavened?recordGuideMix:undefined} onMixStarted={()=>recordGuideMix(true,true)} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done&&execution?.started&&execution.method!=='none'){const next={...execution,started:undefined,stated:false};setExecution(next);saveSession(buildSessionPayload({execution:next}));}else if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment'))undoRecord('pref');}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
@@ -9679,7 +9720,7 @@ export default function Home() {
                 {/* Round 78: the summary sits at the top of "All steps"; a clash stays on the page above the step too. */}
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash&&!!planClashText||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash&&!!planClashText||preparationBusy} clashText={planClashText??undefined} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix,describe:describeBakeMove}:undefined}/>}
                 <BakeGuide ballsUsedH={ballsUsedH} strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{ballsBackNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
+                  bakeCount={pizzasBaked} pizzaDiameterCm={bakeType==='pizza'?ballDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution&&!prefStarted} prefStarted={prefStarted} mixingMade={(!!mixExecution||execution?.method==='none')&&!mixStarted} mixStarted={mixStarted} mixAnswered={!!(mixExecution?.answer??(execution?.method==='none'&&execution.answer))} prefAnswered={!!(execution&&execution.method!=='none'&&execution.answer)} lateAnswering={!!rescue} onMixComplete={!isUnleavened?recordGuideMix:undefined} onMixStarted={()=>recordGuideMix(true,true)} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done&&execution?.started&&execution.method!=='none'){const next={...execution,started:undefined,stated:false};setExecution(next);saveSession(buildSessionPayload({execution:next}));}else if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment'))undoRecord('pref');}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}

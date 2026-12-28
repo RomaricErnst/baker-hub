@@ -86,6 +86,8 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
 
   // Collect tasks from selected pizzas — accumulate quantities across multiple pizzas
   const taskMap: Record<string, PrepTask> = {};
+  // Round 125 (Mei): a topping with nothing to prepare says which pizzas it is for, not "Keep it ready to top.".
+  const forPizzas: Record<string, { en: string[]; fr: string[] }> = {};
   const allPizzas = [...PIZZAS, ...DESSERT_PIZZAS, ...getCustomPizzaList()];
 
   // Tomatoes once (round 28): with San Marzano and a cooked marinara both picked, the sauce is one task, made the
@@ -121,6 +123,11 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
           unit: undefined,
         };
       }
+      { const names = forPizzas[taskKey] ??= { en: [], fr: [] }, bare = !styleNote && !ing.prepNote;
+        if (!names.en.includes(pizza.name.en)) { names.en.push(pizza.name.en); names.fr.push(pizza.name.fr); }
+        // With a preparation, the pizzas are named while they are one or two (Mei: 26 rows, never which pizza).
+        const say = bare || names.en.length <= 2;
+        taskMap[taskKey].text = `${bare ? '' : `${note.en} `}${say ? `For ${names.en.join(', ')}.` : ''}`.trim(); taskMap[taskKey].textFr = `${bare ? '' : `${note.fr} `}${say ? `Pour ${names.fr.join(', ')}.` : ''}`.trim(); }
       if (ing.qtyPerPizza) {
         const multiplier = toppingMultiplier(ing, styleKey);
         taskMap[taskKey].totalAmount = (taskMap[taskKey].totalAmount ?? 0) + ing.qtyPerPizza.amount * qty * multiplier;

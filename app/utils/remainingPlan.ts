@@ -96,7 +96,9 @@ export function remainingPlan(o: RemainingInput): RemainingAnswer | null {
   return later ? { ...later, sameBake: false, ok: true } : null;
 }
 
-const same = (a: Action, b: Action) => a.id === b.id && Math.abs(+a.at - +b.at) <= MINUTE;
+// Round 125 (Mei: the oven on, a bake moved to 7:25pm refused, 7:15pm taken): a preheat is planned on the quarter hour, so one
+// already on stays the same step within a quarter.
+const same = (a: Action, b: Action) => a.id === b.id && Math.abs(+a.at - +b.at) <= (a.id === 'preheat' ? 15 : 1) * MINUTE;
 /** R2: `next` leaves the past of `old` as it is. Up to the last step done every step keeps its place and none is new; a
  *  step not done may still move, to a time still to come. Null: it holds; else which half does not. */
 export function pastBroken(old: readonly Action[], next: readonly Action[], done: readonly number[], now: number): 'done' | 'past' | null {

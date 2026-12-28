@@ -7871,13 +7871,16 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
       (e.kind==='known_peak' && knownPeakTime && +e.time===+knownPeakTime)));
     const historyKept=history.every(old=>events.some(e=>e.kind===old.kind&&+e.time===+old.time));
     const orderedActions=actions.every(e=>+e.time<=+probe.start);
-    const noNewPastActions=actions.every(e=>+e.time>=now||history.some(old=>old.kind===e.kind&&+old.time===+e.time));
+    // Round 125 (Diego, a dead end): "feed now" is still now a few minutes later. A plan offered with a feed at 7:25pm was
+    // refused by its own check at 7:26pm, for ever.
+    const since=now-15*60000;
+    const noNewPastActions=actions.every(e=>+e.time>=since||history.some(old=>old.kind===e.kind&&+old.time===+e.time));
     const peakOK=planningMode==='know_peak'
       ?!!result?.peakTime&&knownPeakMixUsable(probe.start,result.peakTime,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey))
       :result?.starterPillState==='green'&&!result.planConstrained;
     const bounds={from:result?.sourdoughSweetFrom!=null?new Date(+candidateBake-result.sourdoughSweetFrom*hour):null,to:result?.sourdoughSweetTo!=null?new Date(+candidateBake-result.sourdoughSweetTo*hour):null};
-    const validation=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough,start:probe.start,bake:candidateBake,...bounds,blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,
-      extraActions:starterHandsOnActions(events,now,starterTakeOut),
+    const validation=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough,start:probe.start,bake:candidateBake,...bounds,blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now:since,
+      extraActions:starterHandsOnActions(events,since,starterTakeOut),
       methodValid:!!result&&!result.windowTooShort&&pinKept&&peakOK&&historyKept&&noNewPastActions&&orderedActions&&storageKept&&displayedPlanKept});
     const allBatchPeaksUsable=planningMode!=='know_peak'||!validation.schedule?.batchMixWindows||!!result?.peakTime&&validation.schedule.batchMixWindows.every(batch=>knownPeakMixUsable(batch.start,result.peakTime!,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey)));
     // Round 115: a preference pass (coolBulkPreferenceG) looks only for a plan that runs this share of its bulk.
@@ -9841,6 +9844,12 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   const customDecision=mode==='custom'&&simpleConflicts.length>0&&!simpleOnlyFridgeClash;
   // The bake-time question (Simple, and Custom before the recipe or from My bake) asks one
   // card for every clash; the full Custom editor keeps its own fridge arrangement card.
+  // Round 125 (Diego: "Start Dough 9:15pm" kept two hours after a feed that peaks the next afternoon, without a word): keeping
+  // a bake whose starter is far from ready says so on the choice.
+  const starterLateLine=(()=>{if(!isSourdough||completedMixAt!==undefined)return null;const events='probe' in currentCandidate?currentCandidate.probe.result?.starterEvents??[]:[];
+    const feed=events.filter(e=>(e.kind==='pre_mix'||e.kind==='last_fed'||e.kind==='refresh')&&+e.time<=+pendingStart).sort((a,b)=>+a.time-+b.time).at(-1),peak=feed?.bellPeakTime?+feed.bellPeakTime:NaN;
+    if(!feed||!(peak-+pendingStart>0.4*(peak-+feed.time)))return null;
+    return isFr?`Votre levain ne serait pas prêt\u00a0: il culmine vers ${fmtCardDT(new Date(Math.round(peak/900000)*900000),isFr)}.`:`Your starter would not be ready: it peaks around ${fmtCardDT(new Date(Math.round(peak/900000)*900000),isFr)}.`;})();
   const simpleDecision=eatTimeSet&&starterDescribed&&!currentCandidateValid&&(mode==='simple'||inputsOnly?(simpleSuggestion||simpleOnlyFridgeClash||customDecision||simpleConflicts.length>0):customDecision)
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
         {clashHeading?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{clashHeading}</p>
@@ -9971,7 +9980,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
           {/* Round 68 (03): the day and time first, then the explicit acknowledgement. */}
           {whenRow(pendingEatTime,{'data-keep-when':''})}{' '}<small style={{display:'block',fontWeight:400}}>{simpleConflicts.length===1
             ?(isFr?'Je garde cet horaire et j’assure cette étape.':'I keep this time and handle this step.')
-            :(isFr?`Je garde cet horaire et j’assure les ${simpleConflicts.length}\u00a0étapes.`:`I keep this time and handle the ${simpleConflicts.length}\u00a0steps.`)}</small>
+            :(isFr?`Je garde cet horaire et j’assure les ${simpleConflicts.length}\u00a0étapes.`:`I keep this time and handle the ${simpleConflicts.length}\u00a0steps.`)}{starterLateLine?` ${starterLateLine}`:''}</small>
         </button>}
         {mode==='custom'&&yeastPctOverride!==undefined&&!isSourdough&&onUseCalculatedYeast&&<button type="button" className="bh-plan-option" data-clash-use-calculated style={optionCard} onClick={onUseCalculatedYeast}>
           <strong style={{display:'block'}}>{isFr?'Utiliser la quantité de levure calculée':'Use the calculated yeast amount'}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?'Le planning s’adapte à vos disponibilités':'The plan fits around your free time'}</small>
@@ -9983,6 +9992,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
       </div>
     : null;
   const simpleDecisionPending=!!simpleDecision;
+
   const firstSuggestedBake=suggestedTargets[0]?+suggestedTargets[0].bake:undefined;
   useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length,firstSuggestedBake);},[simpleDecisionPending,simpleConflicts.length,firstSuggestedBake,onSimpleDecisionChange]);
   const simpleCoveredNote=mode==='simple'&&eatTimeSet&&fridgeRemovalCovered&&canArrangeFridgeRemoval&&finalFridgeRemoval

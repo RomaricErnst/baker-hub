@@ -46,7 +46,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   test.setTimeout(120000);
   await open(page,'fed','2027-01-12T18:47:00Z',fr);
   await page.getByRole('button',{name:L(/^Previous step/,/^Étape précédente/)}).first().tap();
-  await page.getByRole('button',{name:L('Already falling','Retombe déjà')}).tap();
+  await page.getByRole('button',{name:L('Flat or falling','Plat ou retombé')}).tap();
   const again=page.locator('[data-starter-fed-again]:visible');
   await expect(again).toHaveText(L('I’ve just fed it again','C’est fait, rafraîchi à l’instant'));
   await noOverflow(page);await shot(page,`a2-ask-${lang}`);
