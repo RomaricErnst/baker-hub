@@ -2497,6 +2497,9 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   // slices; everything else (renders, the other search) sees them at rest.
   const searchProbeRefs = [probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
   const [planSearching, setPlanSearching] = useState(false);
+  /** Round 123: false once this planner left the page while its search still runs (its plan goes to the page all the same). */
+  const onPageRef = useRef(true);
+  useEffect(() => { onPageRef.current = true; return () => { onPageRef.current = false; }; }, []);
   /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
   function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
     let state = searchProbeRefs.map(ref => ref.current);
@@ -8945,6 +8948,8 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
           rememberOverrides(committedOverrides);
         }
         manualMixRef.current=committedOverrides.mix??null;manualFeed2Ref.current=committedOverrides.feed??null;manualRefreshRef.current=committedOverrides.refresh??null;
+        // Round 123: the planner that asked has left the page (starter page → bake time): the feed ratio its plan is made for goes with it.
+        {const rec=checked.probe.result?.recommendedNextFeedRatio;if(!onPageRef.current&&ratioMode==='recommend'&&nextFeedRatioOverride===null&&rec!=null&&rec!==nextFeedRatio){setNextFeedRatio(rec);onNextFeedRatioChange?.(rec);}}
         setPendingStart(checked.probe.start);
         onChange(checked.probe.start,pendingEatTime,candidateBlocks,{preservePlan:true,timingOverrides:committedOverrides,starterRecoveryResolved:recoveryResolved,starterPlan:{events:result.starterEvents,fridgeOutTime:result.fridgeOutTime,usingPeak2:result.usingPeak2,feed2Time:result.feed2Time,starterFridgeInTime:result.starterFridgeInTime}});
       }else{
@@ -11007,7 +11012,8 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
       {/* The full editor shows a clash where it arises. The bake-time question asks it once,
           in a sheet, when the baker creates the recipe (or returns from an edit). */}
       {inputsOnly
-        ? (decisionSheet&&simpleDecision
+        // Round 123: never over a plan still being worked out (a slow phone: Keep took a half-made plan, and no recipe came).
+        ? (decisionSheet&&simpleDecision&&!planSearching
           ? <div className="bh-decision-sheet" data-decision-sheet style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(43,36,32,0.42)',display:'flex',alignItems:'flex-end',justifyContent:'center'}}
               onClick={event=>{if(event.target===event.currentTarget)onDecisionSheetClose?.();}}>
               <div role="dialog" aria-modal="true" aria-labelledby="bh-decision-sheet-title"
@@ -11025,7 +11031,7 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
               </div>
             </div>
           : null)
-        : simpleDecision}
+        : planSearching?null:simpleDecision}
       {simpleCoveredNote}{simpleMovedNote}
       {bakingFromFridge&&committedSchedule?.coldRetard2End&&<p className="bh-key-detail" role="status" data-simple-from-fridge-note>{isFr
         ?`Cuisson à la sortie du frigo : sortez les pâtons à ${fmtCardHM(committedSchedule.coldRetard2End,isFr)}, pendant que le four chauffe.`

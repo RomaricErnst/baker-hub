@@ -1864,7 +1864,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   };
   const riseCheck = riseLater ? bulkRiseCheckLine(l === 'fr', formatPlanClock(new Date(riseLater), _fmtLocale)) : '';
   // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
-  const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
+  const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, plannedExit: schedule.recorded ? +schedule.recorded.plannedOut : undefined, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
     maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
   // Round 113 (R2): what the take-out asked for when it was ticked is what was done: all the balls, or half and the rest
   // later. A bake moved since never adds "the rest of the balls" at a time already past, nor takes it away.
@@ -2606,12 +2606,16 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const steps = clockSteps(), step = steps.find(st => st.phase === 'preparation' && Math.abs(st.at - out) <= 60000 && !isFridgeIn(titleOfStep(st.step)));
     return !step || step.done || steps.some(st => st.done && st.at > step.at) ? null : { step: step.step, at: step.at, minH: time.minH };
   })();
-  /** Round 122 (p7, three runs: both folds forgotten, no page said whether it matters): on the shaping page, once, when no
-   *  fold was ticked and the baker ticks steps. Time gives strength too (Modernist Bread and King Arthur on no-knead dough). */
+  /** Round 122 (p7, three runs: both folds forgotten, no page said whether it matters): once, when no fold was ticked and
+   *  the baker ticks steps. Round 123: on the first step after the folds (the dough into the fridge that evening), else on
+   *  the shaping page. Time gives strength too (Modernist Bread and King Arthur on no-knead dough). */
   const missedFolds = (key: number): ReactNode => {
     const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at < +schedule.divideBallTime);
-    if (phase !== 'preparation' || guidePreview || !folds.length || folds.some(f => doneFolds.has(f.id)) || !clockSteps().some(st => st.done) || Date.now() < +schedule.divideBallTime - 15 * 60000
-      || !pageActions(key).some(n => timeOfStep(n) === +schedule.divideBallTime && !stepIsDone(n))) return null;
+    if (phase !== 'preparation' || guidePreview || !folds.length || folds.some(f => doneFolds.has(f.id)) || !clockSteps().some(st => st.done)) return null;
+    const divide = +schedule.divideBallTime, chill = schedule.coldRetard1Start && +schedule.coldRetard1Start < divide && +schedule.coldRetard1Start >= Math.max(...folds.map(f => +f.at)) ? +schedule.coldRetard1Start : null;
+    const chilled = chill !== null && clockSteps().some(st => st.at === chill && st.done);
+    const on = (at: number) => Date.now() >= at - 15 * 60000 && pageActions(key).some(n => timeOfStep(n) === at && !stepIsDone(n));
+    if (!(chill !== null && on(chill)) && !(!chilled && on(divide))) return null;
     const one = folds.length === 1;
     return <p data-missed-folds style={{ margin: '0 0 8px', fontSize: 15, color: D.char }}>{l === 'fr' ? `${one ? 'Rabat oublié' : 'Rabats oubliés'}\u00a0? Continuez\u00a0: la pâte sera un peu plus molle, son long repos lui donne aussi de la tenue.` : `Missed the ${one ? 'fold' : 'folds'}? Carry on: the dough will be a little softer, and its long rest builds strength too.`}</p>;
   };
@@ -2634,7 +2638,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const missedFridge = (() => {
     if (!leftOut || guidePreview || mixUnrecorded() || Date.now() >= +schedule.bakeStart) return null;
     const steps = clockSteps(), now = Date.now();
-    if (!steps.some(st => st.done)) return null;
+    // Round 123 (p1, p5): "Yes, started" or a ticked fold is a baker who ticks too: balls left out all night got no question.
+    if (!steps.some(st => st.done || st.started) && !doneFolds.size) return null;
     const spells = [{ spell: 1 as const, from: schedule.coldRetard1Start }, { spell: 2 as const, from: schedule.coldRetard2Start }];
     for (const { spell, from } of spells) { const at = from ? +from : 0, step = at ? steps.find(st => st.phase === 'preparation' && Math.abs(st.at - at) <= 60000 && isFridgeIn(titleOfStep(st.step))) : undefined;
       if (step && !step.done && now - at >= 2 * 3600000 && !steps.some(st => st.done && st.at > step.at)) return { spell, step }; }

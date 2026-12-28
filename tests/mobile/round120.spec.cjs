@@ -55,6 +55,19 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await expect(page.locator('[data-plan-still-fits]')).toHaveCount(0);
   const s=await session(page);expect(s.starterFeedRecords).toHaveLength(2);expect(s.lastFedAge).toBe('today');
   await noOverflow(page);await shot(page,`a2-after-${lang}`);
+  // Round 123 (p2): the new day tapped and not applied: Preparation waits for the update, never the old day's mix.
+  await page.locator('[data-simple-decision]:visible button').filter({hasText:L(/14 Jan/,/14 janv/i)}).first().tap();
+  await expect.poll(async()=>(await session(page)).eatTime,{timeout:60000}).toBeGreaterThan(Date.parse('2027-01-14T00:00:00Z'));
+  await page.waitForTimeout(2500);
+  const stays=async()=>{
+   await nav(page,L(/^Preparation/,/^Préparation/));
+   await expect(page.locator('[data-stale-card]:visible')).toBeVisible();
+   await expect(page.locator('[data-stale-keep]:visible')).toHaveCount(0);
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(0);
+   expect((await session(page)).eatTime).toBeGreaterThan(Date.parse('2027-01-14T00:00:00Z'));
+  };
+  await stays();await page.waitForTimeout(2500);await page.reload();await enter(page);await stays();
+  await noOverflow(page);await shot(page,`a2-waits-${lang}`);
  });
 
  test('A3: another starter answer, Update recipe once: the recipe is updated',async({page})=>{

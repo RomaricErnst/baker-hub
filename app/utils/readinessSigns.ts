@@ -89,9 +89,10 @@ export function singleFeedSign(fr: boolean): string {
  *  Lehmann, PMQ: tempered balls are "good for use over the next three hours"). The take-out step says until when the
  *  balls stay good to stretch; when the last pizza bakes after that (a party, a hot kitchen), it says to take half out
  *  now and the rest half the bake's length later, so no ball waits longer than the first half does. Null: no line. */
-export function waitingBalls(o: { exit: number; bake: number; bakeEnd: number | null; maxH: number | undefined }): { useBy: number; staggerMin: number | null } | null {
+/** `plannedExit` (round 123, Kenji): balls shaped late rose more and come out later; they never keep longer than planned. */
+export function waitingBalls(o: { exit: number; plannedExit?: number; bake: number; bakeEnd: number | null; maxH: number | undefined }): { useBy: number; staggerMin: number | null } | null {
   if (!o.maxH || !Number.isFinite(o.exit) || !Number.isFinite(o.bake) || !(o.bake > o.exit)) return null;
-  const useBy = o.exit + o.maxH * 3600000;
+  const useBy = Math.min(o.exit, o.plannedExit ?? o.exit) + o.maxH * 3600000;
   const late = o.bakeEnd != null && o.bakeEnd > useBy + 5 * 60000;
   return { useBy, staggerMin: late ? Math.max(15, Math.round((o.bakeEnd! - o.bake) / 2 / 900000) * 15) : null };
 }

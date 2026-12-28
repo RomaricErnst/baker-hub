@@ -995,7 +995,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   // two of them as one quiet line under the first (`workloadLine`), and one link to Preparation, the full timeline.
   // No rail, spells, busy shading, day headers or row taps (the Bake Line of round 43 is gone from the Recipe); a clash
   // is the Recipe's one clash line. Rows come from the plan's own events and time grid (`lineRows`).
-  const rows=lineRows({locale,start:startAt,startKey,startLabel:startLabel??(fr?'Commencer':'Start'),startBusy,steps,bakeAt,bakeEnd,bakeLabel:fr?'Enfourner':'Bake',actions:[],editable});
+  const rows=lineRows({locale,start:startAt,startKey,startLabel:startLabel??(fr?'Commencer':'Start'),startBusy,steps,bakeAt,bakeEnd,bakeLabel:fr?(lastAt?'Cuisson':'Enfourner'):'Bake',actions:[],editable});
   const shown=rows;
   const [openWork,setOpenWork]=React.useState<string|null>(null);
   const spans=planSpansDays(rows);
@@ -1425,6 +1425,8 @@ export default function Home() {
   // it is made once its plan is applied (generateQueued), never from the plan it replaces.
   const [planSearching, setPlanSearching] = useState(false);
   const planSearchingRef = useRef(false);
+  /** Round 123: the planner section whose search is running (the starter page's goes on when the baker moves on). */
+  const searchingSection = useRef<'all'|'starter'|'plan'>('all');
   planSearchingRef.current = planSearching;
   const generateQueued = useRef<boolean | null>(null);
   // Simple's timing step: a single decision card is waiting for the baker.
@@ -3921,9 +3923,14 @@ export default function Home() {
     const again=Math.round((+bake-time.minH*3600000)/900000)*900000,out=Math.max(0,now-(guideClock?.tickedAt?.[String(exit)]??exit));
     if(again<now+30*60000||out+(+bake-again)>time.maxH*3600000+60000)return null;
     const found=bakeMoveAt(bake,done.filter(t=>t!==exit),plainLevainFactor,Math.round((+bake-again)/60000));
-    return found?.move.ok&&(found.move.plan.availabilityActions??[]).some(a=>a.id.startsWith('cold-out-2')&&+a.at===again)?{...found,long:false,exit,again}:null;
+    return found?.move.ok&&(found.move.plan.availabilityActions??[]).some(a=>a.id.startsWith('cold-out-2')&&+a.at===again)?{...found,long:false,exit,again,lead:Math.round((+bake-again)/60000)}:null;
   };
   const bakeMoveFor=(bake:Date,done=doneStepTimes())=>{
+    // Round 123 (p7): balls already put back once keep their shortest time out for any later move, until they are out again.
+    if(remainingNow&&remaining?.backLead!==undefined&&schedule?.coldRetard2End&&!done.includes(+schedule.coldRetard2End)){
+      const again=bakeMoveAt(bake,done,plainLevainFactor,remaining.backLead);
+      if(again?.move.ok)return {...again,long:false};
+    }
     const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk);
     const own=bakeMoveAt(bake,done,long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor);
     if(!own)return null;
@@ -3986,7 +3993,7 @@ export default function Home() {
     const direct=bakeMoveFor(bake),back=direct&&!direct.move.ok?ballsBackFor(bake,doneStepTimes()):null,found=back??direct;
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
     const {move,base}=found;if(found.long!==longBulk&&yeastType==='sourdough')setLongBulk(found.long);
-    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),asked:+bake};
+    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
     setEatTime(bake);setStartTime(new Date(recordedMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);
@@ -4248,10 +4255,13 @@ export default function Home() {
     const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedRow.at)-Math.abs(b.at-namedRow.at))[0]?.phase:undefined;
     const section=cool?'service':rowStepPhase?(rowStepPhase==='cooking'?'service':'protocol'):oven?'service':'protocol';
     // Round 122 (p4, twice): "5 of 10 baked" on Home opens the pizzas being baked, not the guide's bake step.
-    const sumQ=(q:Record<string,number>)=>Object.values(q).reduce((n,v)=>n+Math.max(0,v||0),0),bakedN=sumQ(bakedPartyQtys);
-    const midService=section==='service'&&!cool&&bakeType==='pizza'&&!!eatTime&&+eatTime<=now&&bakedN>0&&bakedN<sumQ(pizzaPartyQtys);
+    // Round 123: read where they are stored (the picks load after the bake: Home still opened the guide).
+    const party=(()=>{try{const id=journalId??currentJournalId();return (id?getJournalEntry(id)?.session.pizzaParty:null)??loadSession()?.pizzaParty??null;}catch{return null;}})();
+    const sumQ=(q?:Record<string,number>|null)=>Object.values(q??{}).reduce((n,v)=>n+Math.max(0,Number(v)||0),0),bakedN=sumQ(party?.bakedQtys);
+    const midService=section==='service'&&!cool&&bakeType==='pizza'&&!!eatTime&&+eatTime<=now&&bakedN>0&&bakedN<sumQ(party?.qtys);
     if(section==='service')setServiceView(midService?'fillings':'dough');else setProtocolView('dough');
     openDestination(section,{way:named?'home':'resume',...(cool?{cool}:named?{at:namedRow.at,label:namedRow.label}:{})});
+    if(midService){setServiceView('fillings');setPizzaPartyTab('bake');}
   },[recipeGenerated,destination,journalId,resumeTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!execution&&!mixExecution)return;if(destination==='organisation'){setActiveStep(7);setAdvancedStep(9);setSetupOverview(false);}else if(destination==='batch'&&batchView!=='fillings')openDestination('recipe');},[execution,mixExecution,destination,batchView,activeStep,advancedStep,setupOverview]);
   function acceptFreshPlan(method:'none'|'poolish'|'biga',mix:Date,bake:Date,hours:number,inFridge:boolean,newBlocks:AvailabilityBlock[]) {
@@ -4856,6 +4866,14 @@ export default function Home() {
   // Round 52 (7, Edinburgh): a bake-time change whose "Before your recipe" question was left unanswered is not the
   // plan: on bake day (Preparation, Baking & serving) the plan stays the one the recipe was made with ("Next: Start
   // Dough · Sun 4:00am" was the 9:00am bake never accepted). Only when the bake time is the one change.
+  // Round 123 (p2, three runs: starter fed again at 7pm, Thursday tapped and not applied, Preparation said "Now: mix" for
+  // Wednesday): once the starter was fed again, the plan the recipe was made with is gone; the change waits for its update.
+  const starterMovedOn=()=>{
+    if(yeastType!=='sourdough'||!starterFeedRecords.length)return false;
+    const id=journalId??currentJournalId(),kept=lastGoodPlanRef.current??(id?getJournalEntry(id)?.session??null:null);
+    // The bake's own entry says it is waiting for a new plan (it follows the feed), or knows fewer feeds.
+    return !!kept&&(kept.starterRecoveryPending===true||starterFeedRecords.length>normalizeStarterFeedRecords(kept.starterFeedRecords).length);
+  };
   const keepAcceptedBakeTime=()=>{
     // Round 122 (p2: Wednesday's mix before the feed moved for Thursday): the whole plan the recipe was made with comes back,
     // its starter steps too: from this visit, else from the bake's own entry, which an unapplied change never touches.
@@ -4876,7 +4894,7 @@ export default function Home() {
   // A reload clears the stale flag but keeps the unaccepted bake time: the accepted plan's own bake is the test.
   const pendingBakeTime=recipeGenerated&&!!acceptedPlan?.bakeAt&&!!eatTime&&+eatTime!==acceptedPlan.bakeAt;
   const pendingBakeTimeOnly=pendingBakeTime&&protocolStale&&generatedRecipeInputKey.current===recipeInputKey;
-  useEffect(()=>{if(pendingBakeTime&&!mixExecution&&!execution&&(destination==='protocol'||destination==='service'))keepAcceptedBakeTime();},[pendingBakeTime,destination]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(pendingBakeTime&&!mixExecution&&!execution&&(destination==='protocol'||destination==='service')){if(starterMovedOn()){if(!protocolStale)setProtocolStale(true);}else keepAcceptedBakeTime();}},[pendingBakeTime,destination]); // eslint-disable-line react-hooks/exhaustive-deps
   // The weekday "No" (round 49, 2): once the planner's replan has landed, a clash opens the sheet over the Recipe; a
   // plan that fits makes the recipe again where the baker is ("Plan updated" names what moved).
   useEffect(()=>{
@@ -7036,7 +7054,7 @@ export default function Home() {
     if (!changed.length && pendingBakeTimeOnly && eatTime && acceptedPlan?.bakeAt) {
       const was = formatBakeDateTime(new Date(acceptedPlan.bakeAt), locale);
       return {sentence: fr ? `Vous avez modifié l’heure de cuisson : ${formatBakeDateTime(eatTime, locale)}.` : `You changed the bake time to ${formatBakeDateTime(eatTime, locale)}.`,
-        undo: {label: fr ? `Garder ${was}` : `Keep ${was}`, run: keepAcceptedBakeTime}};
+        undo: starterMovedOn() ? undefined : {label: fr ? `Garder ${was}` : `Keep ${was}`, run: keepAcceptedBakeTime}};
     }
     if (changed.length !== 1) return generic;
     const i = changed[0], old = before[i];
@@ -7129,7 +7147,7 @@ export default function Home() {
   // Every remaining hands-on step, as calendar events with an alert at their time.
   function restOfBallsAt():Date|null {
     if(bakeType!=='pizza'||!styleKey||!eatTime||!schedule?.coldRetard2Start||!schedule.coldRetard2End)return null;
-    const wait=waitingBalls({exit:+schedule.coldRetard2End,bake:+schedule.bakeStart,bakeEnd:recipeBakeEnd?+recipeBakeEnd:null,maxH:ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough')?.maxH});
+    const wait=waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+schedule.bakeStart,bakeEnd:recipeBakeEnd?+recipeBakeEnd:null,maxH:ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough')?.maxH});
     // Round 113 (R2): once the take-out is ticked, the split is what the baker did (the guide reads the same record).
     const kept=wait?guideClock?.tickedAt?.[ballsRestKey(+schedule.coldRetard2End)]:undefined;
     const stagger=kept!==undefined?(kept>0?kept:null):wait?.staggerMin;
@@ -7353,7 +7371,7 @@ export default function Home() {
       if(!schedule||!eatTime)return null;
       let verdict:'ok'|'early'|'late'|'none'='none';
       try{verdict=doughVerdict(schedule,startTime,mixExecution?.recipe??planExecution?.recipe);}catch{}
-      const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,bake:+eatTime,bakeEnd:null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
+      const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+eatTime,bakeEnd:null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
       if(shapingNote)return null; // round 118: the shaping's own line says it
@@ -7880,7 +7898,10 @@ export default function Home() {
                 onTangChange={setTang}
               />
   );
-  const renderCustomScheduler = (section:'all'|'starter'|'plan', extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => (
+  const renderCustomScheduler = (section:'all'|'starter'|'plan', extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => planSearching && section==='plan' && searchingSection.current==='starter'
+    // A slow phone: the plan asked for on the starter page is still being found. A second planner would never hear of it
+    // (it showed a plan starting now, and "Keep" took that): the page waits for it.
+    ? <p role="status" data-searching-plan style={{margin:'12px 0',fontSize:16,color:'var(--ash)'}}>{fr?'Recherche d’un créneau…':'Finding a time…'}</p> : (
               <SchedulePicker madeForLine={madeForLine}
                 planInline={extra?.planInline}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
@@ -7893,7 +7914,7 @@ export default function Home() {
                 enteredYeastShownPct={effectiveYeastOverride!==undefined&&yeastType?Math.round(effectiveYeastOverride*(YEAST_TYPES[yeastType]?.conversion??1)*1000)/1000:undefined}
                 poolishStorage={prefermentType==='poolish'?poolishStorage:'auto'} bigaStorage={bigaStorage}
                 yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor}
-                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={value=>{if(value)searchingSection.current=section;setPlanSearching(value);}} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
                 mixingBatches={selectedMixingBatches}

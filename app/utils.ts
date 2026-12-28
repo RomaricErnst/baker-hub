@@ -584,7 +584,7 @@ export interface ScheduleResult {
   shortColdSpell?: boolean;
   scheduleNote: string | null;
   /** Round 118: when the balls were really shaped and chilled, off the plan (lateShaping.ts); the planned fields stay. */
-  recorded?: { shapedAt: Date; chilledAt: Date };
+  recorded?: { shapedAt: Date; chilledAt: Date; plannedOut: Date };
 }
 
 function maxRTHours(kitchenTemp: number): number {

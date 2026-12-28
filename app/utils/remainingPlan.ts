@@ -27,6 +27,9 @@ export interface RemainingPlan {
   /** The plan the bake moves are built from (R3): the one on screen at the first move after the mix. */
   base?: { bake: number; extra: number; shape?: PlanShape; /** Round 115: made with the longer bulk. */ long?: true };
   before?: { pref?: PlanPoint; mix?: PlanPoint };
+  /** Round 123: the balls went back in the fridge for this bake, to come out this many minutes before it: a bake moved
+   *  again keeps that time out (it went back to the first plan's, 45 minutes longer on balls already warmed once). */
+  backLead?: number;
   /** The bake time the baker chose since, if they moved it. */
   asked?: number;
 }
@@ -161,5 +164,6 @@ export function normalizeRemainingPlan(value: unknown): RemainingPlan | null {
   if (v.base !== undefined && !(v.base && Number.isFinite(v.base.bake) && Number.isFinite(v.base.extra))) return null;
   if (v.before !== undefined && !(v.before && point(v.before.pref) && point(v.before.mix))) return null;
   if (v.asked !== undefined && !Number.isFinite(v.asked)) return null;
+  if (v.backLead !== undefined && !Number.isFinite(v.backLead)) return null;
   return v;
 }
