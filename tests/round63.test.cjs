@@ -175,7 +175,7 @@ test('9 · starter check: three plain choices on the last feed, never ticked for
   // Round 110 (2.4): both answer in place (they opened the bake-time page: "No complete plan found" for an unchanged
   // plan); the way to the plan is one link under "Already falling".
   a.ok(guide.includes("data-starter-check-rising aria-pressed={answer === 'rising'} style={chip(answer === 'rising')} onClick={() => setAnswer('rising')}>{fr ? 'Monte encore' : 'Still rising'}</button>"));
-  a.ok(guide.includes("data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Retombe déjà' : 'Already falling'}</button>"));
+  a.ok(guide.includes("data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Plat ou retombé' : 'Flat or falling'}</button>"));
   a.ok(guide.includes("data-starter-fed-again onClick={onFedAgain}"));
   // Ready only says to go on: no tick, no record.
   a.ok(!/StarterCheck[\s\S]{0,1400}(toggleStep|recordMixAt|markStepDone)/.test(guide.slice(guide.indexOf('export function StarterCheck'),guide.indexOf('function useWeightText'))));

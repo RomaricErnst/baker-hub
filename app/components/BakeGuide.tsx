@@ -378,13 +378,13 @@ export function StarterCheck({ fr, onFedAgain }: { fr: boolean; onFedAgain: () =
   const [answer, setAnswer] = useState<'ready' | 'rising' | 'falling' | null>(null);
   const chip = (on: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 6px', borderRadius: 12, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer' });
   const line = answer === 'ready' ? (fr ? 'Pétrissez à l’heure prévue.' : 'Start the dough at the planned time.')
-    : answer === 'rising' ? (fr ? 'Attendez, puis vérifiez à nouveau\u00a0: le plan ne change pas.' : 'Wait, then check again: the plan stays as it is.')
-    : answer === 'falling' ? (fr ? 'À peine\u00a0? Pétrissez maintenant. Bien retombé\u00a0? Rafraîchissez-le à nouveau.' : 'Only just? Start the dough now. Well back? Feed it again.') : null;
+    : answer === 'rising' ? (fr ? 'Attendez une heure, puis vérifiez à nouveau. Pétrissez quand il est prêt\u00a0: les horaires suivront.' : 'Give it an hour, then check again. Start the dough when it is ready: the times will follow.')
+    : answer === 'falling' ? (fr ? 'Retombe à peine\u00a0? Pétrissez maintenant. Plat ou bien retombé\u00a0? Rafraîchissez-le à nouveau.' : 'Only just falling? Start the dough now. Flat, or well back? Feed it again.') : null;
   return <div data-starter-check style={{ margin: '4px 0 12px' }}>
     <div role="group" aria-label={fr ? 'Où en est votre levain ?' : 'How is your starter?'} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
       <button type="button" data-starter-check-ready aria-pressed={answer === 'ready'} style={chip(answer === 'ready')} onClick={() => setAnswer('ready')}>{fr ? 'Prêt' : 'Ready'}</button>
       <button type="button" data-starter-check-rising aria-pressed={answer === 'rising'} style={chip(answer === 'rising')} onClick={() => setAnswer('rising')}>{fr ? 'Monte encore' : 'Still rising'}</button>
-      <button type="button" data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Retombe déjà' : 'Already falling'}</button>
+      <button type="button" data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Plat ou retombé' : 'Flat or falling'}</button>
     </div>
     {line && <p role="status" data-starter-check-answer={answer ?? undefined} style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ash)' }}>{line}
       {answer === 'falling' && <>{' '}<button type="button" data-starter-fed-again onClick={onFedAgain} style={{ minHeight: 44, padding: '0 2px', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', cursor: 'pointer' }}>{fr ? 'C’est fait, rafraîchi à l’instant' : 'I’ve just fed it again'}</button></>}</p>}
@@ -2055,7 +2055,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     note: l === 'fr' ? 'étape suivante : Cuisson & service' : 'next: Baking & serving'};
   // Bake again: last time's note where it is acted on, at the oven (17 Nov 2026 retention round 2).
   // Round 63 (item 9): the starter check sits on the last feed before mixing, from its time until the mix.
-  const starterCheckHere = (event: { kind: string; time: Date; isPast?: boolean }) => !!onStarterCheck && event.kind === 'pre_mix' && +event.time <= Date.now() && Date.now() < +bgMixStart;
+  const starterCheckHere = (event: { kind: string; time: Date; isPast?: boolean }) => !!onStarterCheck && event.kind === 'pre_mix' && +event.time <= Date.now() && !mixingMade && Date.now() < +bgMixStart + 6 * 3600000; // round 125: until the dough is mixed, not until its hour
   const lastTimeLine = previousNote?.trim() ? <p data-previous-note style={{margin:'0 0 8px',fontSize:15,color:D.ash}}><strong>{l === 'fr' ? 'La dernière fois : ' : 'Last time: '}</strong>{previousNote.trim()}</p> : null;
   // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
   const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
@@ -3421,6 +3421,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
         {serialMixNote}
         {preMixAutolyse>0&&!addingNow&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
+        {/* Round 125 (Diego: a flat starter at mixing time had no answer on the page that uses it). */}
+        {isSourdough && !addingNow && !!onStarterCheck && !mixingMade && !guidePreview && +bgMixStart - Date.now() <= 3600000 && Date.now() < +bgMixStart + 6 * 3600000 && <div data-starter-ready-ask><p style={{ margin: '0 0 4px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? 'Votre levain est prêt\u00a0?' : 'Is your starter ready?'}</strong>{l === 'fr' ? ' Il a doublé et bulle.' : ' It has doubled and is bubbly.'}</p><StarterCheck fr={l === 'fr'} onFedAgain={onStarterCheck}/></div>}
         {batch && (() => {
           const portions = batchPortions ?? [batch.portion];
           const fermentedFlour = recipe?.preferment?.prefFlour ?? bgSdHalf;
