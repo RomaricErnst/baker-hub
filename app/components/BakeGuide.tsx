@@ -46,7 +46,7 @@ import { WOOD_OVEN_FAQ, WOOD_FIRE_GUIDE, WOOD_FIRE_SOURCES } from '../lib/woodOv
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
-import { leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -572,6 +572,8 @@ function useStepTimes(): StepTimes {
 }
 // Snap to the next step's start when the two are within 20 min; a larger gap is
 // a real break or a parallel step, so the step keeps its own duration.
+/** A wait never starts before the work it follows ends: past its quarter hour by five minutes or more, to five minutes. */
+function waitFrom(time: Date): Date { const q = roundToQuarter(time); return +time - +q >= 4.5 * 60000 ? new Date(Math.ceil(+time / 300000) * 300000) : q; }
 function shownDuration(number: number, time: Date | undefined, duration: number | null | undefined, ctx: StepTimes | null) {
   if (!duration || !time || !ctx) return duration;
   const next = ctx.times.get(number + 1);
@@ -579,6 +581,8 @@ function shownDuration(number: number, time: Date | undefined, duration: number 
   // Round 67 (03): the gap between the two times as shown (each on the quarter hour), so a card ends where the next one
   // starts: "1:30pm · 45 min" before a rise shown at 2:15pm (the rise's unrounded 2:18pm gave "50 min", ending after it).
   const gapH = (Math.round(next / 900000) - Math.round(+time / 900000)) / 4;
+  // Round 125 (Marc, Tom: 20 min of kneading in a step of "15 min", the rise already begun): never less than the work, to 5 min.
+  if (gapH > 0 && duration - gapH > 4.5 / 60 && duration - gapH <= 20 / 60) return Math.ceil(duration * 12 - 1e-6) / 12;
   return gapH > 0 && Math.abs(gapH - duration) <= 20 / 60 ? gapH : duration;
 }
 
@@ -823,7 +827,7 @@ function StepCard({
       {/* Round 82: one part of a page of several: its own time and title, then its note and recorded time. */}
       {part && <div data-direct-part-head style={{ margin: headInfo === false ? '18px 0 8px' : '4px 0 8px', paddingTop: headInfo === false ? 14 : 0, borderTop: headInfo === false ? `1px solid ${D.border}` : 'none' }}>
         <h3 id={`bh-step-part-${number}`} data-direct-action={part === 'action' ? title : undefined} data-direct-wait={part === 'wait' ? title : undefined} style={{ margin: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: D.char }}>
-          {time && <span style={{ color: D.terra, fontVariantNumeric: 'tabular-nums', marginRight: 10 }}>{part === 'wait' && duration ? clockRange(roundToQuarter(time), roundToQuarter(new Date(+time + duration * 3600000)), locale) : direct?.partTime ? formatPlanClock(direct.partTime, locale) : exactTime ? formatClock(time, locale) : formatPlanClock(time, locale)}</span>}{title}</h3>
+          {time && <span style={{ color: D.terra, fontVariantNumeric: 'tabular-nums', marginRight: 10 }}>{part === 'wait' && duration ? clockRange(waitFrom(time), roundToQuarter(new Date(+time + duration * 3600000)), locale) : direct?.partTime ? formatPlanClock(direct.partTime, locale) : exactTime ? formatClock(time, locale) : part === 'wait' ? formatClock(waitFrom(time), locale) : formatPlanClock(time, locale)}</span>}{title}</h3>
         {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontSize: 15, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
         {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontSize: 15, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {finishLeadH ? clockRange(new Date(doneAt), new Date(doneAt + Math.round(finishLeadH * 3600000)), locale) : formatClock(new Date(doneAt), locale)}</span>}
       </div>}</> : null) :
@@ -1850,6 +1854,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const isTwoPhase    = schedule.coldRetard2Start !== null;
   // A cold-proofed loaf out of the fridge as the oven heats: the Recipe's plan calls this step "Take the
   // shaped loaf out of the fridge · Preheat the oven"; Preparation names it the same (18 Nov 2026 retention).
+  // Round 125 (Marc, 5 baguettes): the bake step said "take each round out 3 h before" when everything was already out.
+  const laterRoundMin = leanBake && numItems >= 3 && ovenType !== 'dutch_oven' ? Math.ceil(((leanBreadMinutes(styleKey, pieceWeight)?.[1] ?? 30) + 10) / 15) * 15 : 0;
   const shapedOutAtPreheat = isBread && isTwoPhase && !bakesFromFridge && !!schedule.coldRetard2End && !!schedule.preheatStart && +schedule.coldRetard2End >= +schedule.preheatStart - 60000;
   const hasCold       = (schedule.coldRetardHours ?? 0) > 0;
   // Shaping after a fridge spell (the bulk chilled before shaping): the shaping step starts with the take-out, as the
@@ -3739,16 +3745,16 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           <Section icon="" title={t('sectionTitles.whatToDo')}>
             {breadProtocol ? <Steps items={profileSteps(numItems===1 && breadProtocol.singleShape ? [breadProtocol.singleShape[l]] : breadProtocol.shaping[l])} /> : isBread ? (
               <Steps items={isFougasse ? [
-                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.fougasse.steps') as { bold: string; note: string }[])[0].note }] : []),
+                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.fougasse.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.fougasse.steps') as { bold: string; note: string }[]).slice(1),
               ] : isBaguette ? [
-                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.baguette.steps') as { bold: string; note: string }[])[0].note }] : []),
+                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.baguette.steps') as { bold: string; note: string }[])[0].note }] : []),
                 // Round 113: the 30-minute step holds a 15-minute rest (King Arthur's shortest); a plan kept at 15 says when only.
                 ...(t.raw('divide.baguette.steps') as { bold: string; note: string }[]).slice(1).map((step, i) =>
                   i === 1 && divideMin >= 30 ? { ...step, bold: l === 'fr' ? 'Couvrez et laissez reposer 15\u00a0min, jusqu’à ce que les pâtons ne se rétractent plus' : 'Cover and rest 15 min, until the pieces no longer spring back' } : step),
                 ...shapeCover(isTwoPhase),
               ] : isRye ? [
-                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
+                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 l === 'fr'
                   ? { bold: 'Mouillez vos mains et le plan de travail, puis formez un boudin', note: 'travaillez la pâte peu : le seigle n’a pas besoin de tension' }
                   : { bold: 'Wet your hands and the bench, then form the dough into a log', note: 'handle it briefly: rye needs no surface tension' },
@@ -3757,12 +3763,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                   : { bold: 'Lay it in a greased tin and smooth the top with a wet hand', note: 'the tin about two-thirds full' },
                 t.raw('divide.coverRT') as { bold: string; note: string },
               ] : isLoafTin ? [
-                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
+                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.loafTin.steps') as { bold: string; note: string }[]).slice(1),
                 ...shapeCover(isTwoPhase),
               ] : [
                 // Boule / pain campagne / pain levain / sourdough
-                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
+                ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1),
                 ...shapeCover(isTwoPhase),
               ]} />
@@ -3936,7 +3942,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                 note: l === 'fr' ? 'couvert pendant la chauffe · étape suivante : Cuisson & service' : 'covered while the oven heats · next: Baking & serving' },
             ]} /> : <Steps items={[
               /* Round 124 (p5, p7): after "No" to "Balls in the fridge?" there is nothing to take out. */
-              ...(isTwoPhase && !(missedFridge?.spell === 2 && notChilled) ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:''} : ballsWait?.staggerMin != null ? { ...(t.raw('finalProof.removeFridge') as { bold: string; note: string }), bold: l === 'fr' ? 'Sortez la moitié des pâtons du frigo' : 'Take half the balls out of the fridge' } /* round 117: as the line above */ : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
+              ...(isTwoPhase && !(missedFridge?.spell === 2 && notChilled) ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:laterRoundMin?(l==='fr'?`Tout ne tient pas au four ? Sortez la deuxième fournée ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} plus tard.`:`Won’t all fit in the oven? Take the second round out ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} later.`):''} : ballsWait?.staggerMin != null ? { ...(t.raw('finalProof.removeFridge') as { bold: string; note: string }), bold: l === 'fr' ? 'Sortez la moitié des pâtons du frigo' : 'Take half the balls out of the fridge' } /* round 117: as the line above */ : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
               { bold: l === 'fr' ? (isBread && numItems===1 ? 'Laissez le pâton se détendre, couvert' : 'Laissez les pâtons se détendre, couverts') : 'Let the shaped dough relax, covered',
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
