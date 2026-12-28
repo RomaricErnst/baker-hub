@@ -238,6 +238,9 @@ export default function SandwichParty({calmForward, bakeLine, forward, prepBar, 
       {total>0 && tab==='pick' && <div className={styles.summary} aria-live="polite" data-portion-summary>
         <strong>{total} {portionName(total)}</strong> · {breadSlices>0
           ? t(`${breadSlices} tranches de pain`,`${breadSlices} slices of bread`)
+          // Round 130 (Grace: "your 7 pitas make about 8"): one filling a piece is said as the pieces, not as a sum of grams.
+          : numItems && availableDoughWeight && breadGrams>0 && Math.abs(availableDoughWeight*total/breadGrams-numItems)<=Math.max(1,numItems*0.2)
+          ? t(`pour vos ${numItems} ${breadNoun(styleKey,numItems,true)}`,`for your ${numItems} ${breadNoun(styleKey,numItems,false)}`)
           : numItems && availableDoughWeight && breadGrams>0
           ? t(`vos ${numItems} ${breadNoun(styleKey,numItems,true)} en font environ ${Math.max(1,Math.floor(availableDoughWeight*total/breadGrams))}`,`your ${numItems} ${breadNoun(styleKey,numItems,false)} make about ${Math.max(1,Math.floor(availableDoughWeight*total/breadGrams))}`)
           : `${t('pain à prévoir','bread needed')} ≈ ${amountText(breadGrams)}`}

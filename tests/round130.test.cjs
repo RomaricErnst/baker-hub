@@ -28,3 +28,14 @@ test('late steps: a bake is offered only when the plan takes it, the count asks 
   a.match(guide,/!\(ballsGoBack && spell === 2\)/);
   a.match(page,/cr\.enrichment\) return 0/);
 });
+test('the loaf tin follows the loaf',()=>{
+  const {loafTin,withLoafTin}=require('../app/utils/loafTin.ts');
+  a.equal(loafTin('brioche',500),'22 × 11 cm');a.equal(loafTin('pain_mie',1000),'30 × 11 cm');a.equal(loafTin('brioche',80),null);a.equal(loafTin('baguette',500),null);
+  a.match(withLoafTin('tin, about 22 × 11 cm for 500–700 g. It','brioche',1000),/about 30 × 11 cm\. It/);a.match(withLoafTin('22 × 11 cm pour 500 à 700 g.','brioche',600),/500 à 700/);
+});
+test('a rest that begins after the oven came due does not hide it',()=>{
+  const {clockMark}=require('../app/utils/guideProgress.ts');
+  const pita=[s(1,17,0,{action:true,mix:true,done:true}),s(2,19,15,{action:true,done:true}),s(3,19,31),s(4,19,45,{action:true}),{...s(5,19,30,{action:true}),phase:'cooking'},{...s(6,20,0,{action:true}),phase:'cooking'}];
+  a.equal(clockMark(pita,at(19,32)).step,5);
+  a.equal(clockMark(pita.map(x=>x.step===5?{...x,done:true}:x),at(19,32)).step,3);
+});

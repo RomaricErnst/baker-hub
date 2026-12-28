@@ -123,6 +123,12 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   // them is the one to do, so an unticked mix is never skipped to the rise (18 Nov 2026 retention round 4).
   const latest = due.length ? due[due.length - 1].at : undefined;
   const s = due.length ? due.find(d => d.at === latest)! : pending[0];
+  // Round 130 (Grace's 7 pitas: the oven due at 7:30pm, a rest begun at 7:31 took its place, "Next: Roll out"): a wait never
+  // hides the oven just come due.
+  if (s.at <= now && !s.action && s.phase !== 'cooking') {
+    const oven = due.find(d => d.phase === 'cooking');
+    if (oven && s.at - oven.at < 30 * 60000 && pending.some(d => d.phase === 'cooking' && d.at > oven.at)) return { step: oven.step, kind: 'now', held: false };
+  }
   // Round 125 (Aisha: "Spread the dough in the tray" gone at 2:59pm for 2:30pm, the dough still in its bowl): the rise that
   // follows a hands-on step a quarter hour later takes its place 20 minutes after it begins, not at once.
   if (s.at <= now && !s.action && s.phase !== 'cooking') {

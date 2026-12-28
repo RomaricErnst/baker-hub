@@ -58,6 +58,7 @@ import { doughShoppingItems as buildDoughShoppingItems, yeastShoppingName, yeast
 import { trayOilTbsp, traySizeInUse } from '../utils/panPizza';
 import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
+import { loafTin } from '../utils/loafTin';
 import { LEAN_BREAD_STYLES, leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
 import { sharedStarterFeedFor, unpairedStarterUses, jarFeedsAhead, jarClashWith, jarHandoverFor, jarOutSpans, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
@@ -3177,6 +3178,8 @@ export default function Home() {
     if (bakeType === 'bread' && (LEAN_BREAD_STYLES as readonly string[]).includes(styleKey ?? '')) { const fr = locale === 'fr', n = Math.max(1, breadOvenLoads(styleKey, ovenType, numItems || 1));
       items.push({ tickKey: 'dough_baking_paper', name: fr ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: fr ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
         ...(!ovenType || ovenType === 'standard_bread' || ovenType === 'home_oven_standard' ? { hint: fr ? 'et deux plaques\u00a0: une pour le pain, une pour la vapeur' : 'and two trays: one for the bread, one for steam' } : {}) }); }
+    const tin = loafTin(styleKey, itemWeight, units === 'imperial');
+    if (tin) { const n = Math.max(1, numItems || 1); items.push({ tickKey: 'dough_loaf_tin', name: locale === 'fr' ? 'Moule à cake' : 'Loaf tin', amount: `${n}`, hint: locale === 'fr' ? `environ ${tin}` : `about ${tin}` }); }
     // Round 96: the flour and yeast rows open the country sheet; the yeast reads as the country's shelf names it.
     return items.map(item => {
       const flour = item.tickKey === 'dough_0' ? flourKindFor(undefined, styleKey) : item.tickKey?.startsWith('dough_flour_') ? flourKindFor(item.tickKey.slice('dough_flour_'.length), styleKey) : null;
@@ -7275,6 +7278,8 @@ export default function Home() {
   // Round 65 (style pilot): a pizza bake's answer, when the first pizza comes out (the bake time plus one pizza's oven
   // minutes, `minutesPerPizza`), on the 5-minute grid.
   const pizzaEatAt = eatTime&&bakeType==='pizza'&&!isUnleavened ? new Date(Math.ceil((+eatTime+minutesPerPizza(ovenType)*60000)/300000)*300000) : null;
+  /** Balls already shaped can still be pressed together and rounded again: four hours of rest ahead, never a dough in its pan. */
+  const canReshape = bakeType==='pizza'&&styleKey!=='pan'&&styleKey!=='roman'&&!!eatTime&&(()=>{try{return +eatTime-Date.now()>=4*3600000;}catch{return false;}})();
   const ballsShaped = (()=>{const at=schedule?.divideBallTime?+schedule.divideBallTime:NaN;try{return doughIsMixed&&(guideClock?.tickedAt?.[String(at)]!==undefined||Date.now()>at+3600000);}catch{return false;}})();
   // Round 125 (Tom: "About 13 in" for 8.8 oz and for 5.9 oz balls): a weight that is not the size's own opens to its own size.
   const ballDiameter = (()=>{if(!pizzaDiameter||!styleKey||isPanPizzaStyle(styleKey))return pizzaDiameter;const own=pizzaWeightFromTable(styleKey,pizzaDiameter,pizzaCorn);
@@ -8481,7 +8486,7 @@ export default function Home() {
     <button type="button" data-mix-first-yes style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{const count=mixAsk==='count';recordGuideMix(true);setMixAsk(false);if(count)setRedivideOpen(true);else setBakeTimeOpen(true);}}>{fr?'Oui':'Yes'}</button>
     <button type="button" data-mix-first-no style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{if(mixAsk==='count'){setMixAsk(false);editQuantity(true);}else editRecipeTiming(true);}}>{fr?'Pas encore':'Not yet'}</button>
   </span></div>}
-{redivideOpen&&doughIsMixed&&<RedivideEditor key={numItems} fr={fr} pizza={bakeType==='pizza'} count={numItems} eachG={itemWeight} bounds={weightBounds} shaped={ballsShaped} canReshape={bakeType==='pizza'&&styleKey!=='pan'&&styleKey!=='roman'&&!!eatTime&&(()=>{try{return +eatTime-Date.now()>=4*3600000;}catch{return false;}})()}
+{redivideOpen&&doughIsMixed&&<RedivideEditor key={numItems} fr={fr} pizza={bakeType==='pizza'} count={numItems} eachG={itemWeight} bounds={weightBounds} shaped={ballsShaped} canReshape={canReshape}
   quantity={n=>bakeQuantityLabel(n,bakeType,styleKey,fr)} weight={g=>displayWeight(Math.round(g),units,locale)} onApply={n=>{chooseNumItems(n);setRedivideOpen(false);}} onClose={()=>setRedivideOpen(false)}/>}
 {bakeTimeOpen&&moveMixAt!==undefined&&eatTime&&<RemainingTimingEditor fr={fr} mixAt={moveMixAt} notMixed={recordedMixAt===undefined&&!mixedByLater} onMore={recordedMixAt===undefined&&!mixedByLater?()=>{setBakeTimeOpen(false);editRecipeTiming(true);}:undefined} bakeAt={eatTime} describe={describeBakeMove} onApply={bake=>{const applied=moveBakeAfterMix(bake);if(applied)setBakeTimeOpen(false);return applied;}} onClose={()=>setBakeTimeOpen(false)}/>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
@@ -8962,7 +8967,7 @@ export default function Home() {
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
                   pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
-                  onAddBalls={count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
+                  onAddBalls={ballsShaped&&!canReshape?undefined:count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
@@ -9830,7 +9835,7 @@ export default function Home() {
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
                   pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
-                  onAddBalls={count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
+                  onAddBalls={ballsShaped&&!canReshape?undefined:count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}

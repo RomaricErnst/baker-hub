@@ -47,6 +47,7 @@ import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol, ROLL_LATE_BREADS, rollTitle } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { withLoafTin } from '../utils/loafTin';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -1770,7 +1771,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     .replace('Divisez en {count} pâtons de {weight} g', 'Gardez la pâte en un seul pâton de {weight} g')
     .replace('Cut {count} rectangles of about', 'Cut one rectangle of about')
     .replace('Découpez {count} rectangles d’environ', 'Découpez un rectangle d’environ');
-  const profileSteps = (lines: readonly string[]) => lines.map(line => ({ bold: guideUnitText(singlePiece(line).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
+  const profileSteps = (lines: readonly string[]) => lines.map(line => ({ bold: guideUnitText(withLoafTin(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
