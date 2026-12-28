@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -47,6 +47,7 @@ import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol, ROLL_LATE_BREADS, rollTitle } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { withLoafTin } from '../utils/loafTin';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -209,6 +210,10 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   mixDoneAt?: number | null;
   /** The oven's own heating time, in minutes. */
   ovenHeatMin?: number;
+  /** The balls were out and go back in the fridge, as the head note says: the fridge is not asked about again (round 130). */
+  ballsGoBack?: boolean;
+  /** Whether `onMoveBake` would take this time (round 130): a button is offered only for one it takes. */
+  canMoveBake?: (bake: Date) => boolean;
   prefDoneAt?: number | null;
   /** Whether the baker gave that time ("Different time?"); a tap shows "Done" with no time (18 Nov 2026 retention round 4). */
   mixDoneStated?: boolean;
@@ -1450,7 +1455,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, bakeCount, trayCm, onStarterCheck,
-  progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, ovenHeatMin, onMixTimeChange, onPrefTimeChange,
+  progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, ovenHeatMin, canMoveBake, ballsGoBack = false, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const [doneFolds, setDoneFolds] = useState<Set<string>>(new Set());
@@ -1766,7 +1771,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     .replace('Divisez en {count} pâtons de {weight} g', 'Gardez la pâte en un seul pâton de {weight} g')
     .replace('Cut {count} rectangles of about', 'Cut one rectangle of about')
     .replace('Découpez {count} rectangles d’environ', 'Découpez un rectangle d’environ');
-  const profileSteps = (lines: readonly string[]) => lines.map(line => ({ bold: guideUnitText(singlePiece(line).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
+  const profileSteps = (lines: readonly string[]) => lines.map(line => ({ bold: guideUnitText(withLoafTin(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
@@ -2654,6 +2659,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const mixAsideLine = (key: number): ReactNode => { const aside = guideMark?.mixAside, page = aside ? pageKeyOf(aside.step) || aside.step : 0;
     return !aside || !page || page === key || !inList(page) ? null
       : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
+  /** Round 130: beside the oven, the hands-on step before it that was never ticked; its page holds the tick. */
+  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null;
+    return hand && <button type="button" className="bh-act" data-hand-aside onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
   /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
    *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
   const [ballsNotOut, setBallsNotOut] = useState(false);
@@ -2702,7 +2710,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!steps.some(st => st.done || st.started) && !doneFolds.size) return null;
     const spells = [{ spell: 1 as const, from: schedule.coldRetard1Start }, { spell: 2 as const, from: schedule.coldRetard2Start }];
     for (const { spell, from } of spells) { const at = from ? +from : 0, step = at ? steps.find(st => st.phase === 'preparation' && Math.abs(st.at - at) <= 60000 && isFridgeIn(titleOfStep(st.step))) : undefined;
-      if (step && !step.done && now - at >= 2 * 3600000 && !steps.some(st => st.done && st.at > step.at)) return { spell, step }; }
+      if (step && !step.done && !(ballsGoBack && spell === 2) && now - at >= 2 * 3600000 && !steps.some(st => st.done && st.at > step.at)) return { spell, step }; }
     return null;
   })();
   const fridgeQuestion = (): ReactNode => {
@@ -2807,7 +2815,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine()}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;
@@ -2963,15 +2971,18 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
       ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`
       : fr ? `Vous l’allumez seulement maintenant ? Il sera bien chaud vers ${five(on + full)}.` : `Only turning it on now? It is fully hot at about ${five(on + full)}.`}</p>
-      {onMoveBake && next > bake && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
+      {onMoveBake && next > bake && (!canMoveBake || canMoveBake(new Date(next))) && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
   };
   // Round 128 (Hanna, four bakes: out at 8:30am for 7:15am, "2 h 15" and the 9:30am bake kept, nothing said): a dough out of
   // the fridge late gets its warm-up in full when the bake can wait, in one tap; nothing moves by itself.
   const lateOut = (): ReactNode => {
     const exit = +(schedule?.coldRetard2End ?? schedule?.coldRetardEnd ?? NaN), bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(exit)], now = Date.now(), fr = l === 'fr';
     if (guidePreview || !Number.isFinite(ticked) || !Number.isFinite(bake) || ticked - exit < 30 * 60000 || now >= bake + 1800000 || stepIsDone(lastStep) && phase === 'cooking') return null;
-    const next = Math.round((ticked + bake - exit) / 900000) * 900000, at = formatClock(new Date(next), _fmtLocale);
+    // The latest bake up to the full delay that the plan can take: a plan with more time out than the dough needs loses none.
+    let next = Math.round((ticked + bake - exit) / 900000) * 900000;
+    if (canMoveBake) while (next - bake >= 1800000 && !canMoveBake(new Date(next))) next -= 900000;
     if (next - bake < 1800000) return null;
+    const at = formatClock(new Date(next), _fmtLocale);
     return <div data-late-out role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{fr ? `Sortie du réfrigérateur plus tard que prévu\u00a0: la pâte sera meilleure cuite vers ${at}.` : `It came out of the fridge later than planned: it will be better baked at about ${at}.`}</p>
       {onMoveBake && <button type="button" data-late-out-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</div>;
   };

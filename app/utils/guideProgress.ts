@@ -123,6 +123,12 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   // them is the one to do, so an unticked mix is never skipped to the rise (18 Nov 2026 retention round 4).
   const latest = due.length ? due[due.length - 1].at : undefined;
   const s = due.length ? due.find(d => d.at === latest)! : pending[0];
+  // Round 130 (Grace's 7 pitas: the oven due at 7:30pm, a rest begun at 7:31 took its place, "Next: Roll out"): a wait never
+  // hides the oven just come due.
+  if (s.at <= now && !s.action && s.phase !== 'cooking') {
+    const oven = due.find(d => d.phase === 'cooking');
+    if (oven && s.at - oven.at < 30 * 60000 && pending.some(d => d.phase === 'cooking' && d.at > oven.at)) return { step: oven.step, kind: 'now', held: false };
+  }
   // Round 125 (Aisha: "Spread the dough in the tray" gone at 2:59pm for 2:30pm, the dough still in its bowl): the rise that
   // follows a hands-on step a quarter hour later takes its place 20 minutes after it begins, not at once.
   if (s.at <= now && !s.action && s.phase !== 'cooking') {
@@ -170,6 +176,17 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
   const mark = clockMark(steps, now);
   return mark ? { step: mark.step, current: mark.kind === 'now' } : null;
 }
+
+/** Round 130 (Marc, Mei: the balls still in the fridge, the brioche unshaped, and Home and the oven said only "Preheat the
+ *  oven"): once the oven's time has come, the last hands-on step before it that a ticking baker never ticked, more than 15
+ *  minutes after its time. Asked in one small line beside the oven, never a gate; a later tick, or the bake's, ends it. */
+export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
+  const oven = steps.filter(s => s.phase === 'cooking').sort((a, b) => a.at - b.at), last = oven[oven.length - 1];
+  if (!oven.length || now < oven[0].at - lateMs || last.done || !steps.some(s => s.done)) return null;
+  const hand = steps.filter(s => s.action && s.phase !== 'cooking' && s.at <= oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();
+  return hand && !hand.done && !hand.mix && !hand.asks && now - hand.at > lateMs ? hand : null;
+}
+export const openHandLine = (title: string, fr: boolean): string => fr ? `${title}\u00a0: fait\u00a0?` : `${title}: done?`;
 
 /** Round 77 (B): home's question for a missed step the plan depends on; `short` where the full one does not fit one line
  *  ("Poolish made?" / « Poolish préparé ? »). */

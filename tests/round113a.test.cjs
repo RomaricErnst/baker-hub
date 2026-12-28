@@ -94,7 +94,7 @@ test('R2, R3 · p3 finding 1: a typed yeast\'s bake moved after the mix keeps th
   assert.ok(back.ok); assert.deepEqual(times(back.plan), times(plan)); assert.deepEqual(JSON.stringify(back.plan), JSON.stringify(plan));
   // One object is shown, checked and applied.
   assert.match(page, /const move=\(!found\.ok\|\|!found\.fine\)&&effectiveYeastOverride!==undefined\?/);
-  assert.equal((page.match(/bakeMoveFor\(bake/g) || []).length, 2);
+  assert.equal((page.match(/bakeMoveFor\(bake/g) || []).length, 4); // round 130: the guide asks the same object before offering a time
   assert.match(page, /const buildPlan = \(mix: Date, bake: Date, shape: PlanShape \| undefined/);
 });
 

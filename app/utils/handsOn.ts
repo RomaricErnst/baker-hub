@@ -58,7 +58,8 @@ export interface HandsOnLine {
 
 /** The line's parts. `first` is the plan's first action; the day is always said (round 71). `nightFree`: no hands-on
  *  step in the night (nightHandsOn, the app's one definition). */
-export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: number; locale: string; nightFree: boolean; showStart?: boolean; latestEvening?: Date | null }): HandsOnLine {
+export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: number; locale: string; nightFree: boolean; showStart?: boolean; latestEvening?: Date | null;
+  /** Hands-on steps between 11pm and 6am, in order: said before the recipe is made (round 130). */ deepNight?: readonly Date[] }): HandsOnLine {
   const fr = o.locale.startsWith('fr');
   const at = roundToQuarter(o.first);
   // Round 71 (owner): the day always, today included ("Start Thu 4:30pm" / « Début jeu. 16h30 »).
@@ -73,15 +74,20 @@ export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: numb
     : `${start ? `${start}. ` : ''}${n} hands-on moment${n > 1 ? 's' : ''}, about ${summary.minutes} minutes in all${night ? ', none at night' : ''}.`;
   const spokenLate = o.latestEvening ? (fr ? ` Le soir le plus long se termine ${formatClock(roundToQuarter(o.latestEvening), o.locale)}.` : ` The latest evening ends at ${formatClock(roundToQuarter(o.latestEvening), o.locale)}.`) : '';
   // Round 65 (review 04): the latest step of the busiest evening, "Fri until 11pm" / « ven. jusqu’à 23h ».
+  // Round 130 (Camille, Nadia: their Night chip tapped off by mistake, "tonight until 10:45pm" for a plan with a step at
+  // 4:00am, first seen on the recipe): the night's own steps come before the evening's.
+  const deep = o.deepNight?.length ? (() => {
+    const c = formatClock(roundToQuarter(o.deepNight[0]), o.locale).replace(/:00(?=[ap]m)/, '').replace(/h00$/, 'h'), k = o.deepNight.length;
+    return fr ? (k === 1 ? `un la nuit, à ${c}` : `${k} la nuit, dès ${c}`) : k === 1 ? `one at night, ${c}` : `${k} at night, from ${c}`; })() : null;
   const lateAt = o.latestEvening ? roundToQuarter(o.latestEvening) : null;
-  const late = lateAt ? (() => {
+  const late = deep ?? (lateAt ? (() => {
     const d = lateAt.toDateString() === new Date(o.now).toDateString() ? (fr ? 'ce soir' : 'tonight') : lateAt.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
     const c = formatClock(lateAt, o.locale).replace(/:00(?=[ap]m)/, '').replace(/h00$/, 'h');
     return fr ? `${d} jusqu’à ${c}` : `${d} until ${c}`;
-  })() : null;
+  })() : null);
   const line = (count: string, withLate = true, withNight = true) => [start, count, withLate ? late : null, withNight ? night : null].filter(Boolean).join(' · ');
   const variants = late
     ? [...new Set([line(`${moments}, ${minutes}`), line(moments), line(moments, true, false), line(moments, false), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`, true, false), line(`${n} moment${n > 1 ? 's' : ''}`, false)])])]
     : [line(`${moments}, ${minutes}`), line(moments), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`)])];
-  return { start, moments, minutes, night, spoken: spoken + spokenLate, variants };
+  return { start, moments, minutes, night, spoken: spoken + (deep ? ` ${deep.charAt(0).toUpperCase()}${deep.slice(1)}.` : spokenLate), variants };
 }

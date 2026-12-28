@@ -9979,7 +9979,8 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
         {fromFridgeOption&&<button type="button" className="bh-plan-option" data-simple-from-fridge style={optionCard} onClick={()=>{keepOven();setBakeFromFridge(true,fromFridgeOption.blocks);}}>
           <strong style={{display:'block'}}>{isFr?'Cuire à la sortie du frigo':'Bake straight from the fridge'}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Sortez les pâtons à ${fmtCardHM(fromFridgeOption.exitAt,isFr)}, pendant que le four chauffe`:`Take the loaves out at ${fmtCardHM(fromFridgeOption.exitAt,isFr)} while the oven heats`}</small>
         </button>}
-        {!simpleOnlyFridgeClash&&simpleConflicts.length>0&&<button type="button" className="bh-plan-option" data-simple-keep-all style={optionCard} onClick={()=>{keepOven();coverAllActions(simpleConflicts.map(conflict=>conflict.action));}}>
+        {/* Round 130 (Nadia: a starter fed at 7:15pm, 6:00pm kept, the mix at 8:00pm): someone at home cannot make a starter ready. */}
+        {!simpleOnlyFridgeClash&&simpleConflicts.length>0&&!(starterLateLine&&simpleSuggestion)&&<button type="button" className="bh-plan-option" data-simple-keep-all style={optionCard} onClick={()=>{keepOven();coverAllActions(simpleConflicts.map(conflict=>conflict.action));}}>
           {/* Round 68 (03): the day and time first, then the explicit acknowledgement. */}
           {whenRow(pendingEatTime,{'data-keep-when':''})}{' '}<small style={{display:'block',fontWeight:400}}>{simpleConflicts.length===1
             ?(isFr?'Je garde cet horaire et j’assure cette étape.':'I keep this time and handle this step.')
