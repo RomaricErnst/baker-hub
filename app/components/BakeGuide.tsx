@@ -177,6 +177,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Round 114: the strip under each step's photo, the bake's name under its title, a note above its content (the plan
    *  that starts now), another bake's due step, and the toppings' row of "All steps". */
   strip?: ReactNode; bakeName?: string; headNote?: ReactNode;
+  /** Round 124: hours the balls were out before they went back in the fridge for a later bake. */
+  ballsUsedH?: number;
   otherBakeDue?: { name: string; line: string; onOpen: () => void } | null;
   toppingsRow?: { title: string; line: string; done: boolean; onPick: () => void };
   /** Round 60 (b): the number of rows Preparation's list shows (its steps and the oven's two), for Your plan. */
@@ -1430,7 +1432,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   feedRatio = 1, starterLocation = 'rt', levainBulkFactor,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
-  leftOut, shapingNote = null, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
+  leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
@@ -1865,7 +1867,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const riseCheck = riseLater ? bulkRiseCheckLine(l === 'fr', formatPlanClock(new Date(riseLater), _fmtLocale)) : '';
   // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
   const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, plannedExit: schedule.recorded ? +schedule.recorded.plannedOut : undefined, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
-    maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
+    maxH: (max => max === undefined ? undefined : Math.max(0, max - ballsUsedH))(ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH) }) : null;
   // Round 113 (R2): what the take-out asked for when it was ticked is what was done: all the balls, or half and the rest
   // later. A bake moved since never adds "the rest of the balls" at a time already past, nor takes it away.
   // Before the ticks are in state (the first render of a reopened bake) the record is read where it is kept: the step
@@ -2649,7 +2651,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!missedFridge) return null;
     const fr = l === 'fr', { spell, step } = missedFridge, now = Date.now(), balls = spell === 2 && !isBread;
     const yes = () => { const next = new Set(doneSteps); next.add(step.step); setDoneSteps(next); saveProgress(next);
-      const map = { ...tickedAt, [String(step.at)]: step.at }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
+      // Never before the shaping the baker ticked (round 124: "8:10am shape · 7:15am balls in the fridge").
+      const before = clockSteps().filter(st => st.done && st.at <= step.at).map(st => tickedAt[String(st.at)] ?? 0), map = { ...tickedAt, [String(step.at)]: Math.max(step.at, ...before) }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
     const out = schedule.coldRetard2End ? +schedule.coldRetard2End : null, share = leftOut!(spell, now);
     return <div className="bh-start-status" data-missed-fridge={notChilled ? 'no' : 'ask'} role="status">{notChilled && Number.isFinite(share)
       ? <p style={{ margin: 0 }}>{leftOutLine({ share, spell, sourdough: isSourdough, bread: isBread, untilChill: spell === 2 && out && out - now >= 2 * 3600000 ? out : null, restH: out ? (+schedule.bakeStart - out) / 3600000 : schedule.finalProofHours }, ms => formatPlanClock(new Date(ms), _fmtLocale), h => formatPlanDuration(h, _fmtLocale), fr)}</p>

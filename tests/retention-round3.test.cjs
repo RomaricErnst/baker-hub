@@ -32,8 +32,10 @@ test('after a tick, an unticked action step holds Now until the next action step
  assert.deepEqual(clockMark(maya([1]),T+80*m),{step:3,kind:'now',held:false});
  // 9:20pm: Divide is now due; the fridge step's grace is over, Divide is Now (not held: it is the clock's step).
  assert.deepEqual(clockMark(maya([1]),T+200*m),{step:4,kind:'now',held:false});
- // 9:35pm, Divide not ticked: the balls step is the clock's; Divide's grace ended at 9:30.
- assert.equal(clockMark(maya([1]),T+215*m).step,5);
+ // 9:35pm, Divide not ticked: shape and into the fridge a quarter hour later are one job for a ticking baker (round 124).
+ assert.deepEqual(clockMark(maya([1]),T+215*m),{step:4,kind:'now',held:true});
+ assert.equal(clockMark(maya([1,4]),T+215*m).step,5);
+ assert.equal(clockMark(maya([]),T+215*m).step,5);// a baker who ticks nothing follows the clock
  // A wait does not hold: mixed, then at 7:05pm the rise is the clock's step anyway, and nothing holds it after 7:15.
  assert.equal(clockMark(maya([1]),T+80*m).step,3);
  // Held case proper: ticked Start Dough, the shaping (action) due at 9:15 is unticked; at 9:25 (before the next action at 9:30) …

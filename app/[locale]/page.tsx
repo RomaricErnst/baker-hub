@@ -3917,13 +3917,15 @@ export default function Home() {
   // Round 122 (p7, three runs: the balls out, dinner later still, refused with nothing to do): the balls go back in the
   // fridge now and come out again their shortest time before the new bake, when they have not been out too long for it.
   // The plan is the engine's own, its take-out kept at that lead; the take-out's tick goes with it.
+  // Round 124: the hours out before they went back count towards their one limit out of the fridge.
+  const ballsUsedH=remainingNow?remaining?.backUsedH??0:0,ballsMaxH=()=>{const max=ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH;return max===undefined?undefined:Math.max(0,max-ballsUsedH);};
   const ballsBackFor=(bake:Date,done:number[],now=Date.now())=>{
     const exit=schedule?.coldRetard2End?+schedule.coldRetard2End:null,time=bakeType==='pizza'&&styleKey?ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough'):null;
     if(exit===null||!time||!done.includes(exit)||done.some(t=>t>exit+60000)||now>=+bake)return null;
-    const again=Math.round((+bake-time.minH*3600000)/900000)*900000,out=Math.max(0,now-(guideClock?.tickedAt?.[String(exit)]??exit));
+    const again=Math.round((+bake-time.minH*3600000)/900000)*900000,out=Math.max(0,now-(guideClock?.tickedAt?.[String(exit)]??exit))+ballsUsedH*3600000;
     if(again<now+30*60000||out+(+bake-again)>time.maxH*3600000+60000)return null;
     const found=bakeMoveAt(bake,done.filter(t=>t!==exit),plainLevainFactor,Math.round((+bake-again)/60000));
-    return found?.move.ok&&(found.move.plan.availabilityActions??[]).some(a=>a.id.startsWith('cold-out-2')&&+a.at===again)?{...found,long:false,exit,again,lead:Math.round((+bake-again)/60000)}:null;
+    return found?.move.ok&&(found.move.plan.availabilityActions??[]).some(a=>a.id.startsWith('cold-out-2')&&+a.at===again)?{...found,long:false,exit,again,lead:Math.round((+bake-again)/60000),usedH:out/3600000}:null;
   };
   const bakeMoveFor=(bake:Date,done=doneStepTimes())=>{
     // Round 123 (p7): balls already put back once keep their shortest time out for any later move, until they are out again.
@@ -3980,7 +3982,7 @@ export default function Home() {
     // not the first: the dough is not "fine" when some of them bake after it. Balls still to come out are staggered there.
     const exit=(found.plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop(),restLater=exit?guideClock?.tickedAt?.[ballsRestKey(+exit.at)]:undefined;
     const last=bakeType==='pizza'&&styleKey?bakeEndAt(+bake,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType)):null;
-    const wait=exit&&+exit.at<=Date.now()&&bakeType==='pizza'&&found.plan.coldRetard2Start?waitingBalls({exit:+exit.at+(restLater??0)*60000,bake:+bake,bakeEnd:last??null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
+    const wait=exit&&+exit.at<=Date.now()&&bakeType==='pizza'&&found.plan.coldRetard2Start?waitingBalls({exit:+exit.at+(restLater??0)*60000,bake:+bake,bakeEnd:last??null,maxH:ballsMaxH()}):null;
     const tooLong=wait&&(wait.staggerMin!==null||+bake>wait.useBy);
     if(tooLong)parts.push(fr?`bons à étaler jusqu’à ${formatClock(new Date(wait.useBy),locale)}, dernière pizza vers ${formatClock(new Date(last??+bake),locale)}`:`good to stretch until ${formatClock(new Date(wait.useBy),locale)}, last pizza around ${formatClock(new Date(last??+bake),locale)}`);
     // Round 118 (Lucas): what to do about it, as the staggered take-out does: the cold holds the last balls.
@@ -3993,7 +3995,7 @@ export default function Home() {
     const direct=bakeMoveFor(bake),back=direct&&!direct.move.ok?ballsBackFor(bake,doneStepTimes()):null,found=back??direct;
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
     const {move,base}=found;if(found.long!==longBulk&&yeastType==='sourdough')setLongBulk(found.long);
-    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead}:{}),asked:+bake};
+    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead,backUsedH:back.usedH}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead,...(remaining.backUsedH!==undefined?{backUsedH:remaining.backUsedH}:{})}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
     setEatTime(bake);setStartTime(new Date(recordedMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);
@@ -7147,7 +7149,7 @@ export default function Home() {
   // Every remaining hands-on step, as calendar events with an alert at their time.
   function restOfBallsAt():Date|null {
     if(bakeType!=='pizza'||!styleKey||!eatTime||!schedule?.coldRetard2Start||!schedule.coldRetard2End)return null;
-    const wait=waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+schedule.bakeStart,bakeEnd:recipeBakeEnd?+recipeBakeEnd:null,maxH:ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough')?.maxH});
+    const wait=waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+schedule.bakeStart,bakeEnd:recipeBakeEnd?+recipeBakeEnd:null,maxH:ballsMaxH()});
     // Round 113 (R2): once the take-out is ticked, the split is what the baker did (the guide reads the same record).
     const kept=wait?guideClock?.tickedAt?.[ballsRestKey(+schedule.coldRetard2End)]:undefined;
     const stagger=kept!==undefined?(kept>0?kept:null):wait?.staggerMin;
@@ -7371,7 +7373,7 @@ export default function Home() {
       if(!schedule||!eatTime)return null;
       let verdict:'ok'|'early'|'late'|'none'='none';
       try{verdict=doughVerdict(schedule,startTime,mixExecution?.recipe??planExecution?.recipe);}catch{}
-      const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+eatTime,bakeEnd:null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
+      const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+eatTime,bakeEnd:null,maxH:ballsMaxH()}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
       if(shapingNote)return null; // round 118: the shaping's own line says it
@@ -8091,7 +8093,8 @@ export default function Home() {
           const old=!past?'':fr?`Votre poolish est passé\u00a0: il était bon jusqu’à ${pastAt}. `:`Your poolish is past its best: it was good until ${pastAt}. `;
           // Round 117 (F6): the night steps of the plan, before the tap that takes it.
           const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000);
-            const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);return said?` ${said}`:'';};
+            const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);// Round 124 (p7): only the night's steps are named: a plan with folds at 9:45pm and 10:15pm read "has a fold at 10:15pm".
+            return said?` ${said.replace(/^This/,'At night, this').replace(/^Ce/,'La nuit, ce')}`:'';};
           // Round 121 (p7): a shaping that moves to another day is said too ("dinner unchanged" hid a Saturday 7:00 job).
           const shapeOf=(k:RescueKind,p:RescuePlan|null)=>{const was=schedule?.divideBallTime,at=p?actionsOf(k==='preferment'?p.mix:rescueStart(k),p.bake,p.shape).find(a=>a.id==='divide')?.at:undefined;
             return at&&was&&at.toDateString()!==was.toDateString()&&at.toDateString()!==new Date(rescueStart(k)).toDateString()?(fr?` Façonnage ${when(+at)}.`:` Shaping moves to ${when(+at)}.`):'';};
@@ -8109,6 +8112,10 @@ export default function Home() {
           </section>;
         })():null;
   /** "Plan updated: …" once, under the step's title in Preparation, above the page elsewhere. */
+  // Round 124 (p7): "put the balls back in the fridge now" was said once, before the new bake was confirmed: it stays above
+  // the step until they are out again.
+  const ballsBackNote=remainingNow&&remaining?.backLead!==undefined&&schedule?.coldRetard2End&&Date.now()<+schedule.coldRetard2End&&!doneStepTimes().includes(+schedule.coldRetard2End)
+    ?<div className="bh-start-status" role="status" data-balls-back><p style={{margin:0}}>{locale==='fr'?`Pâtons au frigo jusqu’à ${formatClock(schedule.coldRetard2End,locale)}.`:`Balls back in the fridge until ${formatClock(schedule.coldRetard2End,locale)}.`}</p></div>:null;
   const planMovedNote=recipeGenerated && planMoved && destination!=='batch' && destination!=='organisation' && (destination!=='protocol'||planChangeList.length>0) && eatTime ? (()=>{
   // Only what moved, and an amount only when it changes what the baker weighs.
   const at=(t:number)=>formatBakeDateTime(new Date(t),locale);
@@ -8804,7 +8811,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && recipe && mixerType && (<>
                 {/* Round 78: the summary sits at the top of "All steps"; a clash stays on the page above the step too. */}
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash&&!!planClashText||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash&&!!planClashText||preparationBusy} clashText={planClashText??undefined} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix,describe:describeBakeMove}:undefined}/>}
-                <BakeGuide strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
+                <BakeGuide ballsUsedH={ballsUsedH} strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{ballsBackNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution&&!prefStarted} prefStarted={prefStarted} mixingMade={(!!mixExecution||execution?.method==='none')&&!mixStarted} mixStarted={mixStarted} mixAnswered={!!(mixExecution?.answer??(execution?.method==='none'&&execution.answer))} prefAnswered={!!(execution&&execution.method!=='none'&&execution.answer)} lateAnswering={!!rescue} onMixComplete={!isUnleavened?recordGuideMix:undefined} onMixStarted={()=>recordGuideMix(true,true)} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done&&execution?.started&&execution.method!=='none'){const next={...execution,started:undefined,stated:false};setExecution(next);saveSession(buildSessionPayload({execution:next}));}else if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment'))undoRecord('pref');}:undefined}
@@ -9670,7 +9677,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && advancedRecipe && mixerType && (<>
                 {/* Round 78: the summary sits at the top of "All steps"; a clash stays on the page above the step too. */}
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash&&!!planClashText||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash&&!!planClashText||preparationBusy} clashText={planClashText??undefined} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix,describe:describeBakeMove}:undefined}/>}
-                <BakeGuide strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
+                <BakeGuide ballsUsedH={ballsUsedH} strip={stepStrip} bakeName={bakeName||bakeAutoName} otherBakeDue={otherBakeDue} headNote={destination==='protocol'||destination==='service'?<>{planMovedNote}{ballsBackNote}{rescueCard}</>:null} toppingsRow={hasFillings?{title:fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings',line:fr?`À tout moment ${toppingsBy}`:`Any time ${toppingsBy}`,done:toppingsDone,onPick:openToppingsPrep}:undefined}
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={fedAgain} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution&&!prefStarted} prefStarted={prefStarted} mixingMade={(!!mixExecution||execution?.method==='none')&&!mixStarted} mixStarted={mixStarted} mixAnswered={!!(mixExecution?.answer??(execution?.method==='none'&&execution.answer))} prefAnswered={!!(execution&&execution.method!=='none'&&execution.answer)} lateAnswering={!!rescue} onMixComplete={!isUnleavened?recordGuideMix:undefined} onMixStarted={()=>recordGuideMix(true,true)} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done&&execution?.started&&execution.method!=='none'){const next={...execution,started:undefined,stated:false};setExecution(next);saveSession(buildSessionPayload({execution:next}));}else if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment'))undoRecord('pref');}:undefined}

@@ -60,7 +60,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   test('F6: the night steps are named before the tap',async({page})=>{
    await open(page,P.pref10,'2027-01-15T22:30:00+01:00',fr);
    const card=await notYet(page);
-   await expect(card.locator('[data-rescue-line]')).toContainText(L('This plan has folds at 11:45pm and 12:15am, the dough into the fridge at 12:45am.','Ce planning a des rabats à 23h45 et 0h15, la pâte au frigo à 0h45.'));
+   await expect(card.locator('[data-rescue-line]')).toContainText(L('At night, this plan has folds at 11:45pm and 12:15am, the dough into the fridge at 12:45am.','La nuit, ce planning a des rabats à 23h45 et 0h15, la pâte au frigo à 0h45.'));
    await expect(card.locator('[data-rescue-line]')).not.toContainText(L('past its best','est passé'));
    await noOverflow(page);await shot(page,`f6-night-${lang}`);
   });
