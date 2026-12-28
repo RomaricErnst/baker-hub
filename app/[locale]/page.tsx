@@ -8927,6 +8927,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
+                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
                   onAddBalls={count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
@@ -9794,6 +9795,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
+                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
                   onAddBalls={count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}

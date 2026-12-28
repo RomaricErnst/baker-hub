@@ -4874,6 +4874,15 @@ export function getPizzaById(id: string): Pizza | undefined {
 
 /** A New York pie is 35 cm across, the toppings' amounts are for about 30 cm (round 28: 100 g of mozzarella on a 35 cm
  *  pie, 133 g on a 30 cm Neapolitan): the amounts scale with the area, (35/30)², rounded to the twentieth. */
+/** Round 128 (Dan: 2.4 oz of pepperoni at 14, 12 and 11 in): the amounts are for the style's usual size (30 cm, New York 35);
+ *  a smaller or larger round pizza takes them by its area. One screen holds one bake: Pizza Party sets it as it renders. */
+let pizzaSizeFactor = 1;
+export function toppingSizeFactor(cm: number | undefined, styleKey: string | null | undefined): number {
+  const usual = styleKey === 'newyork' ? 35 : 30;
+  if (!cm || !Number.isFinite(cm) || Math.abs(cm - usual) < 1) return 1;
+  return Math.round(Math.max(0.5, Math.min(2, (cm / usual) ** 2)) * 20) / 20;
+}
+export function setPizzaSizeFactor(factor: number): void { pizzaSizeFactor = factor; }
 export const NY_TOPPING_AREA = Math.round((35 / 30) ** 2 * 20) / 20;
 
 /** A pizza's one-line story for the style on screen (round 61, item 20: "Naples' most iconic pizza, born 1889" under a
@@ -4893,5 +4902,6 @@ export function pizzaStory(pizza: { story?: { en: string; fr: string } }, l: 'en
 export function toppingMultiplier(ing: { qtyMultiplierByStyle?: Partial<Record<string, number>>; qtyPerPizza?: { unit?: string } }, styleKey: string | null | undefined): number {
   // Round 121 (p5): a drizzle is a drizzle on any size ("1 drizzle" in the menu, "1.5 drizzle" at the oven).
   if (!styleKey || ing.qtyPerPizza?.unit === 'drizzle') return 1;
-  return ing.qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1);
+  const own = ing.qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1);
+  return pizzaSizeFactor === 1 ? own : own * pizzaSizeFactor;
 }
