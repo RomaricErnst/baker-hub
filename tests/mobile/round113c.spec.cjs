@@ -48,8 +48,8 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`round
   await noOverflow(page);await shot(page,'B-baguette-shaping',lang);
  });
  test('A: a cool kitchen’s rise check names a shaping time the plan holds',async({page})=>{
-  // Priya's customized loaf at 19 °C, mixed on Friday at 8:00 for Saturday 10:00, no busy times: the whole bulk, the
-  // fridge, out to shape in the afternoon.
+  // Priya's customized loaf at 19 °C, mixed on Friday at 8:00 for Saturday 10:00, no busy times: the whole bulk, shaped
+  // at its end, then the fridge (round 122: one trip); the step may be planned at midnight.
   const f=fixture('priya-levain-tue.json'),s={...JSON.parse(f.bh_session_v1),startTime:Z('2026-11-20T07:00'),eatTime:Z('2026-11-21T09:00'),blocks:[]};
   await boot(page,'2026-11-19T12:00:00Z',lang,{bh_session_v1:JSON.stringify(s)});
   await openStep(page,L(/Shape the loaf/,/Façonner/));
@@ -58,7 +58,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`round
   expect(m,text).toBeTruthy();
   // At most two hours after the step's own time, never less than one.
   const min=x=>{const k=x.match(/(\d{1,2})[:h](\d\d)\s*([ap]m)?/);return (Number(k[1])%(k[3]?12:24)+(k[3]==='pm'?12:0))*60+Number(k[2]);};
-  const planned=min(await step(page).locator('[data-direct-when]').first().innerText()/* round 114: the step's own time line (the day's strip above it starts with the mix) */.then(t=>t.match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0])),later=min(m[0].match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0]);
+  const planned=min(await step(page).locator('[data-direct-when]').first().innerText()/* round 114: the step's own time line (the day's strip above it starts with the mix) */.then(t=>t.replace(/midnight/i,'12:00am').replace(/minuit/i,'0h00').match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0])),later=min(m[0].match(/\d{1,2}[:h]\d\d\s*(?:[ap]m)?/)[0]);
   expect(later-planned).toBeGreaterThanOrEqual(60);expect(later-planned).toBeLessThanOrEqual(120);
   await noOverflow(page);await shot(page,'A-rise-check',lang);
  });

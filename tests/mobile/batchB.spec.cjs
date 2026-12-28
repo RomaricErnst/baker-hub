@@ -149,9 +149,9 @@ for(const lang of ['en','fr']){
  });
 
  test(`${lang}: 104 a day late, the bake cannot hold: "Not yet" gives the nearest later bake, never an earlier one`,async({page})=>{
-  // The same dough reopened Tue 9:00am, 10 h 30 before its bake, nothing mixed: no dough of this style is ready that
-  // fast (12 h at least), so the card moves the bake later and says so; nothing changes before its button.
-  await install(page,journal(direct()),SGT('2026-12-22T09:00'));
+  // The same dough reopened Tue 10:15am, 9 h 15 before its bake, nothing mixed: no dough of this style is ready that fast, so the card
+  // moves the bake later and says so; nothing changes before its button. (Round 122: from 9:00am the bake holds.)
+  await install(page,journal(direct()),SGT('2026-12-22T10:15'));
   await home(page,lang);await resume(page);
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   const late=page.locator('[data-late-question]').filter({visible:true});

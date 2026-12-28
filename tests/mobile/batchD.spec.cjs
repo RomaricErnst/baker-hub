@@ -122,11 +122,10 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     await openStep(page,L(/Final feed/,/Rafraîchi final/));
     await expect(step(page).first()).not.toContainText(SIGN[lang]);
     await expect(step(page).first()).toContainText(L('Has the starter risen and filled with bubbles?','Le levain a-t-il monté et fait des bulles ?'));
-    // Her dough goes into the fridge in one piece and is shaped as it comes out, in a 19 °C kitchen. In this device's time
-    // zone the two hours after the take-out are in her busy time: no rise check (round 113: the line names a time the plan
-    // holds, or is not there; tests/mobile/round113c.spec.cjs has it).
+    // Round 122: one fridge trip in Custom too: the loaf is shaped before the fridge, so its page has no take-out and no
+    // rise check of a chilled bulk.
     await openStep(page,L(/Shape the loaf/,/Façonner/));
-    await expect(step(page).first()).toContainText(L('Take the dough out of the fridge.','Sortez la pâte du réfrigérateur.'));
+    await expect(step(page).first()).not.toContainText(L('Take the dough out of the fridge.','Sortez la pâte du réfrigérateur.'));
     await expect(step(page).first()).not.toContainText(CHECK[lang]);
     await noOverflow(page);
     await shot(page,'C-cool-shaping',lang);

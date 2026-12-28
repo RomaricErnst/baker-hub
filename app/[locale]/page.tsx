@@ -1681,6 +1681,9 @@ export default function Home() {
   const modeSelectorRef      = useRef<HTMLDivElement>(null);
   const suppressNextScrollRef = useRef(false);
   const isRestoringRef = useRef(false);
+  /** Round 122: the restore asked for and the one on screen (its render committed; `endRestore`). */
+  const restoreAsked = useRef(0), restoreShown = useRef(0);
+  const [restoreSeq, setRestoreSeq] = useState(0);
   const [scheduleRestoreRevision, setScheduleRestoreRevision] = useState(0);
   const pizzaPartyGetQtysRef = useRef<() => Record<string, number>>(() => ({}));
 
@@ -2032,6 +2035,9 @@ export default function Home() {
   function endRestore() {
     if (partyHydratingRef.current) return;
     if (!isRestoringRef.current) return;
+    // Round 122: on a slow phone the 200 ms (or a first tap) came before the reopened bake was on screen: its own choices
+    // then read as "You changed your choices", the page dimmed and every tap dead. The window ends once they are shown.
+    if (restoreShown.current !== restoreAsked.current) { setTimeout(endRestore, 50); return; }
     isRestoringRef.current = false;
     if (restoredInputsPending.current) { restoredInputsPending.current = false; generatedRecipeInputKey.current = previousRecipeInputKey.current; }
     setScheduleRestoreRevision(value => value + 1);
@@ -2065,7 +2071,7 @@ export default function Home() {
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
     // The restored bake's own inputs are its generated recipe: a later edit is compared with them, never
     // with the bake that was on screen before (a confirmation read as "You changed your choices").
-    generatedRecipeInputKey.current = null; restoredInputsPending.current = true;
+    generatedRecipeInputKey.current = null; restoredInputsPending.current = true; setRestoreSeq(++restoreAsked.current);
     setScheduleCandidateValid(true);
     // Round 122 (p3, 3 of 3: after a reload the first new quantity went to the bake time, not the recipe): a poolish or
     // biga recipe already made comes back with its plan accepted, as it was before the reload.
@@ -2344,6 +2350,8 @@ export default function Home() {
       setProtocolStale(generatedRecipeInputKey.current !== recipeInputKey || pendingBakeTime && !mixExecution && !execution);
     }
   }, [recipeInputKey, recipeGenerated]);
+  // After the key's own effect: the restored choices are now the ones it remembers.
+  useEffect(() => { restoreShown.current = restoreSeq; }, [restoreSeq]);
 
   // Pain au levain: sourdough is the only sensible yeast — auto-confirm after
   // a beat instead of demanding a tap; the step summary's Edit is the undo.
@@ -6141,7 +6149,7 @@ export default function Home() {
     setPlanMoved(null); setChangeBase(null); acceptedSnapRef.current = null; acceptedAmountsRef.current = null; switchFromRef.current = null;
     // The bake being opened owns the journal entry from this very update (see journalId).
     { const id = opts?.rebake ? null : opts?.journalId ?? null; try { setCurrentJournalId(id); } catch {} setJournalId(id); }
-    generatedRecipeInputKey.current = null; restoredInputsPending.current = true;
+    generatedRecipeInputKey.current = null; restoredInputsPending.current = true; setRestoreSeq(++restoreAsked.current);
     setScheduleCandidateValid(true);
     setShowWelcomeBack(false);
     const snap = event.dough_snapshot;
