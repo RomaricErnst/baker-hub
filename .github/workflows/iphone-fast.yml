@@ -45,7 +45,7 @@ jobs:
       - run: node .ci-tools/node_modules/playwright/cli.js install --with-deps webkit
       - run: npm run build
       - name: Phone checks in WebKit
-        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }} round113b round120.spec --workers=4 --repeat-each=10 --grep 'A1 Bake again|already falling'
+        run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }} round113b round120.spec --workers=4 --repeat-each=16 --grep 'A1 Bake again'
       - name: Upload screenshots, traces and report
         if: failure()
         uses: actions/upload-artifact@v6

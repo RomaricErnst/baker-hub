@@ -10,7 +10,7 @@ import { breadOvenQuestion, trayShapeTitle } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
 import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCustomBusy, type StandardBlocker, type CustomBusyTime } from '../lib/profile';
 import { formatClock, formatBakeDateTime, enDateTag } from '../utils/units';
-import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
@@ -2499,7 +2499,9 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
   const [planSearching, setPlanSearching] = useState(false);
   /** Round 123: false once this planner left the page while its search still runs (its plan goes to the page all the same). */
   const onPageRef = useRef(true);
-  useEffect(() => { onPageRef.current = true; return () => { onPageRef.current = false; }; }, []);
+  /** The feed ratio the plan on screen was made for, until the page has it: a planner that leaves first hands it over. */
+  const ratioToHandRef = useRef<(() => void) | null>(null);
+  useEffect(() => { onPageRef.current = true; return () => { onPageRef.current = false; ratioToHandRef.current?.(); }; }, []);
   /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
   function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
     let state = searchProbeRefs.map(ref => ref.current);
@@ -2897,6 +2899,11 @@ function FermentedSchedulePicker({ madeForLine, longBulk = false, onLongBulkChan
     ratioDeferredRef.current = false;
     applyRecommendedRatio();
   }, [planSearching]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const rec = solverResult?.recommendedNextFeedRatio;
+    ratioToHandRef.current = !planSearching && ratioMode === 'recommend' && nextFeedRatioOverride === null && rec != null && rec !== nextFeedRatio
+      && !ratioApplyHistoryRef.current.includes(rec) ? () => onNextFeedRatioChange?.(rec) : null;
+  });
   function applyRecommendedRatio() {
     if (ratioMode === 'keep') return;
     if (nextFeedRatioOverride !== null) return;
