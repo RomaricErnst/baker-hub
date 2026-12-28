@@ -15,7 +15,7 @@ import { StepIcon, IconProof } from './StepIcons';
 import { formatPrefermentDose } from '../utils/prefermentDose';
 import LearnModal from './LearnModal';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
-import { getBreadProtocol } from '../utils/breadProfiles';
+import { getBreadProtocol, ROLL_LATE_BREADS, rollTitle } from '../utils/breadProfiles';
 import { displayTemp, storedUnits } from '../utils/units';
 
 interface TimelineProps {
@@ -306,7 +306,7 @@ export function buildItems(
     items.push({
       kind: 'step', id: 'divide_ball', stepKind: 'divide_ball',
       time: schedule.divideBallTime,
-      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
+      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (ROLL_LATE_BREADS.has(styleKey ?? '') ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
       icon: '',
       iconKey: 'divide',
       tip: divideBallTip(),
@@ -364,7 +364,7 @@ export function buildItems(
     items.push({
       kind: 'step', id: 'divide_ball', stepKind: 'divide_ball',
       time: schedule.divideBallTime,
-      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
+      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (ROLL_LATE_BREADS.has(styleKey ?? '') ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
       icon: '',
       iconKey: 'divide',
       tip: divideBallTip(),
@@ -377,7 +377,7 @@ export function buildItems(
     items.push({
       kind: 'step', id: 'final_proof', stepKind: 'final_proof',
       time: finalProofStepStart ?? schedule.finalProofStart,
-      label: styleKey === 'greek_pita' ? (lang === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : t('timeline.steps.finalProof'),
+      label: ROLL_LATE_BREADS.has(styleKey ?? '') ? (lang === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : t('timeline.steps.finalProof'),
       icon: '⏰',
       iconKey: 'proof',
       tip: profile ? profile.proof[lang].join(' ') : schedule.coldRetardStart
@@ -387,9 +387,9 @@ export function buildItems(
     });
   }
 
-  if (styleKey === 'greek_pita' && schedule.rollStart) items.push({
+  if (ROLL_LATE_BREADS.has(styleKey ?? '') && schedule.rollStart) items.push({
     kind:'step', id:'roll', stepKind:'divide_ball', time:schedule.rollStart,
-    label:lang === 'fr' ? 'Étaler et piquer' : 'Roll and dock', iconKey:'divide',
+    label:rollTitle(styleKey ?? '', lang === 'fr'), iconKey:'divide',
     durationH:(+schedule.bakeStart - +schedule.rollStart)/3600000,
   });
 

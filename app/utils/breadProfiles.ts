@@ -303,6 +303,13 @@ export const BREAD_FERMENTATION_DEFAULTS = {
   }
 } as const;
 
+/** Round 127 (Omar's pocket pitas: rolled at 10:45 for a 1:30pm bake): flatbreads that rise in bulk, rest 15 min in portions
+ *  and are rolled just before the heat (King Arthur, golden pita: about 1 h of rise, 15 min of rest, rolled, baked at once). */
+export const ROLL_LATE_BREADS: ReadonlySet<string> = new Set(['greek_pita', 'pita', 'laffa']);
+export function rollTitle(styleKey: string, fr: boolean): string {
+  return styleKey === 'greek_pita' ? (fr ? 'Étaler et piquer' : 'Roll and dock') : (fr ? 'Étaler les pâtons' : 'Roll out the portions');
+}
+
 export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'brioche' | 'pain_mie' | 'pain_viennois', BreadProtocol> = {
   "brioche": {
     "method": "yeasted",
@@ -685,21 +692,21 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "weight": 100,
       "count": 6
     },
-    "singleShape": {"en":"Rest the dough covered, then roll it evenly to 3–4 mm.","fr":"Laissez le pâton se détendre à couvert, puis abaissez-le uniformément à 3–4 mm."},
+    "singleShape": {"en":"Round the dough gently and keep it covered until rolling.","fr":"Boulez délicatement la pâte et gardez-la couverte jusqu’au moment de l’abaisser."},
     "shaping": {
       "en": [
-        "Divide into {count} pieces of {weight} g; rest covered, then roll evenly to 3–4 mm without tearing."
+        "Divide into {count} pieces of {weight} g and round them gently. Keep covered; do not roll them yet."
       ],
       "fr": [
-        "Divisez en {count} pâtons de {weight} g ; détendez à couvert puis abaissez uniformément à 3–4 mm sans déchirer."
+        "Divisez en {count} pâtons de {weight} g et boulez délicatement. Gardez-les couverts ; ne les étalez pas encore."
       ]
     },
     "proof": {
       "en": [
-        "Keep the rolled rounds covered while the oven heats; their surface must not dry out."
+        "Rest the portions covered for about 15 minutes so they roll out easily."
       ],
       "fr": [
-        "Gardez les disques abaissés couverts pendant la chauffe ; leur surface ne doit pas sécher."
+        "Détendez les pâtons environ 15 min à couvert pour les étaler facilement."
       ]
     },
     "preheat": {
@@ -977,10 +984,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Let the portions become relaxed and puffy before rolling; keep the remaining dough covered."
+        "Rest the portions covered for about 15 minutes so they roll out easily."
       ],
       "fr": [
-        "Attendez des pâtons détendus et gonflés avant d’abaisser ; gardez les autres couverts."
+        "Détendez les pâtons environ 15 min à couvert pour les étaler facilement."
       ]
     },
     "preheat": {
@@ -993,10 +1000,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "cookingSteps": {
       "en": [
-        "Roll each portion into a large, very thin round. Bake briefly, about 1–3 minutes, until blistered and cooked but still flexible."
+        "Bake briefly, about 1–3 minutes, until blistered and cooked but still flexible."
       ],
       "fr": [
-        "Abaissez chaque pâton en un grand disque très fin. Cuisez brièvement, environ 1–3 min, jusqu’à cloques et cuisson complète en gardant sa souplesse."
+        "Cuisez brièvement, environ 1–3 min, jusqu’à cloques et cuisson complète en gardant sa souplesse."
       ]
     },
     "cooling": {

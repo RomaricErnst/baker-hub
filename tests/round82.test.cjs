@@ -151,7 +151,7 @@ test('3: one time for one fact: a tap within 15 minutes reads the plan time, in 
   // (a) never "since" a time still ahead: the plain rest state until it has passed, then "since" the recorded time.
   a.match(code(page),/const row=ahead&&ticked\(ahead\)\?ahead:\[\.\.\.barLineModel\.rows\]\.reverse\(\)\.find\(r=>\+r\.at<=now&&cold\(r\)&&ticked\(r\)\);/);
   a.match(code(page),/if\(tapped!==undefined&&planned!==undefined&&Math\.abs\(tapped-planned\)<=RECORDED_ON_PLAN_MS\)\{const at=Math\.round\(planned\/900000\)\*900000;return \{at:\+row\.at,since:at<=now\?at:undefined\};\}/);
-  a.match(code(guide),/return ticked !== undefined && Math\.abs\(ticked - planned\) > RECORDED_ON_PLAN_MS \? formatClock\(new Date\(ticked\), l\) : formatPlanClock\(new Date\(planned\), l\);/);
+  a.match(code(guide),/return ticked !== undefined && \(before \|\| Math\.abs\(ticked - planned\) > RECORDED_ON_PLAN_MS\) \? formatClock\(new Date\(ticked\), l\) : formatPlanClock\(new Date\(planned\), l\);/);
 });
 test('4 (b): "Back to" while a step is due, from any other page, before or after it; none during a wait',()=>{
   a.match(code(guide),/data-direct-back-to-due=\{String\(directDue\)\} onClick=\{\(\) => goDirect\(directDue\)\}/); // round 114: "‹ Back to now" under the title

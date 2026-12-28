@@ -28,9 +28,9 @@ test('bound: 1.5 h at 24 °C converted by the yeast model, minus the preheat, ne
  // (3.5 h after the fridge, 5 h without, at 20 °C).
  for(const style of ['pain_campagne','pain_complet','pain_au_seigle'])for(const cold of [true,false])
   a.equal(utils.styleMaxFinalProofHours(style,20,cold,false,0.75),1,style);
- for(const style of ['neapolitan','newyork','fougasse','pain_viennois']){
+ for(const style of ['neapolitan','newyork','fougasse']){
   a.equal(utils.styleMaxFinalProofHours(style,20,true,false,0.75),3.5,style);
-  a.equal(utils.styleMaxFinalProofHours(style,20,false,false,0.75),5,style);
+  a.equal(utils.styleMaxFinalProofHours(style,20,false,false,0.75),style==='fougasse'?1:5,style); // round 127: same-day breads rise mostly in bulk
  }
  a.equal(utils.styleMaxFinalProofHours('baguette',20,true,true,0.75),3.5,'levain baguette: its own solver');
 });

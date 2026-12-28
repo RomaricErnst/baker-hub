@@ -139,7 +139,7 @@ test('pain au seigle: about 30 % rye, commercial yeast, a lean loaf in both loca
   assert.equal(leanBreadBake('pain_au_seigle', 800, 'standard_bread').tempStaticC, leanBreadBake('pain_campagne', 800, 'standard_bread').tempStaticC);
   for (const lang of ['fr', 'en']) {
     const html = guide('pain_au_seigle', lang);
-    assert.match(html, lang === 'fr' ? /Grignez le pain/ : /Score the loaf/, lang);
+    assert.match(html, lang === 'fr' ? /Retournez le pain sur du papier cuisson/ : /Turn the loaf out/, lang);
     assert.match(html, /250\s?°C/, lang);
   }
   const { breadCoolingUpperMinutes } = require('../app/utils/servingTime.ts');

@@ -100,10 +100,10 @@ for(const lang of ['en','fr']){
   await expect(mix).toContainText(L('4:30pm · 21 min','16h30 · 21 min'));
   await expect(mix).toContainText(L('2 batches · 4:30pm, 4:43pm','2 pétrissées · 16h30, 16h43'));
   // Round 82: the rise (4:51pm, where the 21 min mix ends) is no page; each lot's fold is a page at its own minute.
-  const fold1=await go(L(/4:53pm/,/16h53/));
-  await expect(fold1.locator('[data-direct-when]')).toContainText(L('4:53pm','16h53'));
-  const fold2=await go(L(/5:06pm/,/17h06/));
-  await expect(fold2.locator('[data-direct-when]')).toContainText(L('5:06pm','17h06'));
+  const fold1=await go(L(/5:08pm/,/17h08/));
+  await expect(fold1.locator('[data-direct-when]')).toContainText(L('5:08pm','17h08'));
+  const fold2=await go(L(/5:21pm/,/17h21/));
+  await expect(fold2.locator('[data-direct-when]')).toContainText(L('5:21pm','17h21'));
   // 8: the Recipe keeps the batches in one row that opens in place.
   await toSection(page,L(/^Recipe/,/^Recette/));
   const row=page.locator('[data-mix-batches] > summary');

@@ -26,20 +26,20 @@ test('1: the engine staggers the batches\' folds; Key times and the calendar rea
   const folds=s.availabilityActions.filter(x=>/^fold-/.test(x.id)).sort((x,y)=>+x.at-+y.at);
   a.deepEqual(folds.map(f=>f.id),['fold-1','fold-1-batch-2']);
   const clock=d=>units.formatClock(d,'en');
-  a.deepEqual(folds.map(f=>clock(f.at)),['4:53pm','5:06pm']);
+  a.deepEqual(folds.map(f=>clock(f.at)),['5:08pm','5:21pm']);
   // Key times: the row's name and its span from the engine's own minutes.
   a.equal(keys.batchFoldName(folds,2,false),'Fold both batches');
   a.equal(keys.batchFoldName(folds,2,true),'Rabat par pétrissée');
   a.equal(keys.batchFoldName(folds,3,false),'Fold all 3 batches');
   a.equal(keys.batchFoldName([{id:'fold-1'},{id:'fold-2'},{id:'fold-1-batch-2'},{id:'fold-2-batch-2'}],2,false),'2 folds per batch');
   a.equal(keys.batchFoldName([{id:'fold-1'}],1,false),null);
-  a.equal(units.clockRange(folds[0].at,folds[1].at,'en'),'4:53–5:06pm');
+  a.equal(units.clockRange(folds[0].at,folds[1].at,'en'),'5:08–5:21pm');
   // The calendar: one event at the first batch's fold naming each minute; without a clock (other readers) as before.
   const ev=cal.keyPlanEvents(s.availabilityActions,false,{batches:2,clock}).find(e=>e.key==='folds');
-  a.equal(ev.label,'Fold both batches · 4:53pm, 5:06pm');
-  a.equal(clock(ev.at),'4:53pm');
+  a.equal(ev.label,'Fold both batches · 5:08pm, 5:21pm');
+  a.equal(clock(ev.at),'5:08pm');
   const evFr=cal.keyPlanEvents(s.availabilityActions,true,{batches:2,clock:d=>units.formatClock(d,'fr')}).find(e=>e.key==='folds');
-  a.equal(evFr.label,'Rabat par pétrissée · 16h53, 17h06');
+  a.equal(evFr.label,'Rabat par pétrissée · 17h08, 17h21');
   a.equal(cal.keyPlanEvents(s.availabilityActions,false,{}).find(e=>e.key==='folds').label,'Stretch and folds (1 per batch)');
   // The workload line says "per batch".
   a.match(keys.workloadLine({between:[{keys:['folds'],labels:['Stretch and folds (1 per batch)'],at:ev.at}],at:S('2026-12-30T16:30')},{locale:'en',clock})[0],/1 fold per batch/);

@@ -8,7 +8,8 @@ export const PARTY_PACING_FROM = 6;
 /** Minutes per pizza, the oven's surface reheating included (ovenBusyMinutes: a pizza oven about 2, a home oven
  *  with a steel 7 + 3, another home oven 12 + 3). */
 export function minutesPerPizza(ovenType: string | null | undefined): number {
-  if (ovenType === 'pizza_oven' || ovenType === 'electric_pizza') return 2;
+  if (ovenType === 'pizza_oven') return 2;
+  if (ovenType === 'electric_pizza') return 6; // round 127 (Linh): 2–3 min of baking, then 3–4 for the stone to heat back up
   return ovenType === 'home_oven_steel' ? 10 : 15; // the pace on steel, reheating included; a stone takes about 12 (`pacingLine`)
 }
 

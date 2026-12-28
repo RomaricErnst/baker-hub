@@ -81,13 +81,13 @@ test('3: baking paper only if rated for the heat; bread: out after 5 min, never 
   a.match(read('app/components/pizzaParty/BakeTab.tsx'),/only paper rated for this heat; otherwise on a well-floured board/);
 });
 
-test('4: two mixer batches: the guide shows the engine\'s minutes (21 min, 4:43pm, the rise 4:51pm, folds 4:53pm and 5:06pm)', () => {
+test('4: two mixer batches: the guide shows the engine\'s minutes (21 min, 4:43pm, the rise 4:51pm, folds 5:08pm and 5:21pm)', () => {
   const plan=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'hot');
   a.equal(Math.round(plan.mixingDurationH*60),21);
   a.deepEqual(plan.batchMixWindows.map(w=>+w.start),[+S('2026-12-30T16:30'),+S('2026-12-30T16:43')]);
   a.equal(+plan.bulkFermStart,+S('2026-12-30T16:51'));
   const folds=plan.availabilityActions.filter(x=>x.id.startsWith('fold-')).map(x=>+x.at);
-  a.deepEqual(folds,[+S('2026-12-30T16:53'),+S('2026-12-30T17:06')]);
+  a.deepEqual(folds,[+S('2026-12-30T17:08'),+S('2026-12-30T17:21')]);
   // Shown as they are (the quarter grid read 4:30pm · 15 min, rise 4:45pm, both folds 5:00pm).
   a.match(guide,/const batchTimes = \(schedule\.batchMixWindows\?\.length \?\? 0\) > 1;/);
   a.match(guide,/exactTime=\{batchTimes&&!showAutolyseStart\}/);a.match(guide,/exactTime=\{batchTimes\} noteClosedOnly/);

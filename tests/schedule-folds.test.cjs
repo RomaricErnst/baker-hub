@@ -5,7 +5,7 @@ const {findAvailabilityConflicts}=require('../app/utils/scheduleAvailability.ts'
 const {validateScheduleCandidate,findFixedBakeSchedule}=require('../app/utils/scheduleEdit.ts');
 const H=3600000,start=new Date('2030-04-02T08:00Z'),bake=new Date('2030-04-03T18:00Z');
 test('fold offsets follow existing guide thresholds without inventing conditional bread folds',()=>{
- for(const [h,expected] of [[.49,[]],[.5,[15]],[1.49,[15]],[1.5,[30,60]],[1.99,[30,60]],[2,[30,60,90,120]]])assert.deepEqual(scheduledFoldMinutes(h,'neapolitan'),expected);
+ for(const [h,expected] of [[.49,[]],[.5,[15]],[.99,[15]],[1,[30]],[1.49,[30]],[1.5,[30,60]],[1.99,[30,60]],[2,[30,60,90,120]]])assert.deepEqual(scheduledFoldMinutes(h,'neapolitan'),expected);
  for(const style of ['focaccia','ciabatta','piadina'])assert.deepEqual(scheduledFoldMinutes(3,style),[]);
 });
 test('canonical actions contain only the guide fold points inside bulk across schedule branches',()=>{

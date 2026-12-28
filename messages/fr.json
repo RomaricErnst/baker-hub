@@ -1265,7 +1265,7 @@
         "steps": [
           {
             "bold": "Réglez les éléments haut et bas au maximum",
-            "note": "la plupart des modèles atteignent la température en 15–20 min"
+            "note": "l’air est chaud en 15–20 min, la pierre en 30 min environ"
           },
           {
             "bold": "N’ouvrez pas le couvercle pendant le préchauffage",
@@ -1278,7 +1278,7 @@
         ],
         "pitfalls": [
           "Ouvrir le couvercle en cours de cuisson : petite cavité, perd vite la chaleur",
-          "Préchauffage insuffisant : la pierre a besoin de 20–25 min — ne faites pas confiance à l’indicateur"
+          "Préchauffage insuffisant : la pierre a besoin d’environ 30 min — ne faites pas confiance à l’indicateur"
         ]
       },
       "homeSteel": {
@@ -1555,7 +1555,7 @@
         ],
         "pitfalls": [
           "Ouvrir le couvercle en cuisson : petite cavité, perd vite la chaleur",
-          "Préchauffage insuffisant : la pierre a besoin de 20–25 min",
+          "Préchauffage insuffisant : la pierre a besoin d’environ 30 min",
           "Bases épaisses : les fours électriques conviennent aux styles fins"
         ]
       },
