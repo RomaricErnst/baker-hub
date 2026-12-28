@@ -14,3 +14,17 @@ test('round 128: toppings follow the pizza’s area, the usual size as before',(
   a.equal(T.toppingSizeFactor(28,'newyork'),0.65);a.equal(T.toppingSizeFactor(26,'pizza_romana'),0.75);
   T.setPizzaSizeFactor(0.5);a.equal(T.toppingMultiplier({qtyPerPizza:{unit:'g'}},'neapolitan'),0.5);a.equal(T.toppingMultiplier({qtyPerPizza:{unit:'drizzle'}},'neapolitan'),1);T.setPizzaSizeFactor(1);
 });
+test('round 128: a sourdough bake with no plan says so, never a length it cannot know; a ready starter keeps its mix',()=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8'),page=read('app/[locale]/page.tsx'),picker=read('app/components/SchedulePicker.tsx'),guide=read('app/components/BakeGuide.tsx');
+  a.match(picker,/No plan fits \$\{/);
+  a.match(page,/const moveMixAt=recordedMixAt\?\?/);
+  a.match(page,/feed&&\+feed\.time<=now&&now<=\+startTime\+mixOnTimeMs/);
+  a.match(page,/if\(!sure&&recordedMixAt===undefined&&moveMixAt!==undefined\)/);
+  a.match(guide,/const noFolds = dryRolledDough\(styleKey, hydration\)/);
+  a.match(guide,/mixDoneAt && mixDoneStated \? mixDoneAt \+ schedule\.mixingDurationH/);
+});
+test('round 128: a dough shaped minutes after the mix reads as shaped, not as a two-hour bulk',()=>{
+  const {stripSegments}=require('../app/components/BakeLine.tsx'),t=h=>+new Date(2027,0,17,7,45)+h*3600000;
+  const segs=stripSegments({rows:[{keys:['mix'],at:new Date(t(0))},{keys:['divide'],at:new Date(t(0.1))},{keys:['bake'],bake:true,at:new Date(t(2.3))}],spells:[{kind:'room',from:t(0),to:t(2.25)}]},'en');
+  a.equal(segs[0].label.replace(/\u00a0/g,' '),'Shaped 2 h 15');a.equal(segs[0].place,'shaped');
+});

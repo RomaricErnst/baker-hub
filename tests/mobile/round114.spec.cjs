@@ -106,7 +106,7 @@ for(const lang of ['en','fr']){
   await plus.tap();await expect(page.locator('[data-pizzas-head] h1')).toHaveText(L('Your 4 pizzas','Vos 4 pizzas'));
   const a=await tile.boundingBox(),b=await plus.boundingBox();expect(Math.round(b.x)).toBe(Math.round(before.x));expect(b.y-a.y).toBeGreaterThan(0);
   await plus.tap();
-  await expect(page.locator('[data-over-pick]')).toContainText(L('Dough for 4: the 5th needs another dough.',/Pâte pour 4\s: la 5e demande une autre pâte\./));
+  await expect(page.locator('[data-over-pick]')).toContainText(L('Dough for 4: the 5th needs another dough, or smaller balls.',/Pâte pour 4\s: la 5e demande une autre pâte, ou des pâtons plus petits\./));
   await expect(tile).toHaveAttribute('aria-label',/· 2$/); // all five are still there
   await page.locator('[data-fix-over-pick]').tap();
   await expect(page.getByRole('dialog').filter({visible:true}).first()).toBeVisible();await page.keyboard.press('Escape');

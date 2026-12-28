@@ -63,7 +63,7 @@ import { markJustTicked } from '../utils/calmMotion';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, isShaping, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, isShaping, isMix, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
@@ -1818,7 +1818,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const leanBake      = !breadProtocol && isBread ? leanBreadBake(styleKey, pieceWeight, ovenType, numItems, roundsTakeOut, nextLoadAt ? formatClock(nextLoadAt, _fmtLocale) : undefined) : null;
   // "Bake straight from the fridge" chosen: the cold proof runs up to the bake.
   // Several batches whose first fold waits for the last batch: one line says when.
-  const batchFirstFoldShown = (schedule.batchMixWindows?.length ?? 0) > 1 && firstBatchFoldMinutes(schedule).length > 0 && firstBatchFoldMinutes(schedule)[0] !== scheduledFoldMinutes(schedule.bulkFermHours, styleKey)[0];
+  /** Round 128 (Tom: "Set 1, after 30 min" under a 45 % dough whose plan has no fold): a dry rolled dough is not folded. */
+  const noFolds = dryRolledDough(styleKey, hydration);
+  const batchFirstFoldShown = !noFolds && (schedule.batchMixWindows?.length ?? 0) > 1 && firstBatchFoldMinutes(schedule).length > 0 && firstBatchFoldMinutes(schedule)[0] !== scheduledFoldMinutes(schedule.bulkFermHours, styleKey)[0];
   const bakesFromFridge = !!leanBake && !!schedule.coldRetard2Start && !schedule.rtWarmupStart && !!schedule.coldRetard2End && +schedule.coldRetard2End >= +schedule.bakeStart - 60000;
   // Oven settings in message steps follow the unit system; small values there
   // are temperature differences ("loses 20–30°C") and stay as written.
@@ -2790,6 +2792,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const movedFridgeIn = (n: number): number | null => { const planned = timeOfStep(n), real = schedule.recorded?.chilledAt;
     return real && schedule.coldRetard2Start && planned === +schedule.coldRetard2Start && !stepIsDone(n) && Math.abs(+real - planned) > RECORDED_ON_PLAN_MS ? +roundToQuarter(real) : null; };
   const recordedClock = (s: number) => { const planned = timeOfStep(s), ticked = tickedAt[String(planned)];
+    // Round 128 (Tom: "Finished mixing just now · 7:50am", then "Mixed at 7:45am" and, for 7:32, "Shaped at 7:30am"): a mix
+    // finished at a time the baker gave is that time, and no later part is said to be done before it.
+    const mixedTo = mixDoneAt && mixDoneStated ? mixDoneAt + schedule.mixingDurationH * 3600000 : undefined;
+    if (mixedTo !== undefined && Number.isFinite(mixedTo) && planned < mixedTo) return formatClock(new Date(isMix(titleOfStep(s)) ? mixedTo : Math.max(mixedTo, ticked ?? 0)), l);
     // Round 127 (Linh, Mei: "Shaped at 6:03pm", then "In fridge at 6:00pm"): never before the part recorded just before it.
     const before = Object.entries(tickedAt).some(([at, tick]) => planned - Number(at) > 0 && planned - Number(at) <= 30 * 60000 && tick - Number(at) > RECORDED_ON_PLAN_MS && tick > planned);
     return ticked !== undefined && (before || Math.abs(ticked - planned) > RECORDED_ON_PLAN_MS) ? formatClock(new Date(ticked), l) : formatPlanClock(new Date(planned), l); };
@@ -2953,6 +2959,16 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`
       : fr ? `Vous l’allumez seulement maintenant ? Il sera bien chaud vers ${five(on + full)}.` : `Only turning it on now? It is fully hot at about ${five(on + full)}.`}</p>
       {onMoveBake && next > bake && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
+  };
+  // Round 128 (Hanna, four bakes: out at 8:30am for 7:15am, "2 h 15" and the 9:30am bake kept, nothing said): a dough out of
+  // the fridge late gets its warm-up in full when the bake can wait, in one tap; nothing moves by itself.
+  const lateOut = (): ReactNode => {
+    const exit = +(schedule?.coldRetard2End ?? schedule?.coldRetardEnd ?? NaN), bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(exit)], now = Date.now(), fr = l === 'fr';
+    if (guidePreview || !Number.isFinite(ticked) || !Number.isFinite(bake) || ticked - exit < 30 * 60000 || now >= bake + 1800000 || stepIsDone(lastStep) && phase === 'cooking') return null;
+    const next = Math.round((ticked + bake - exit) / 900000) * 900000, at = formatClock(new Date(next), _fmtLocale);
+    if (next - bake < 1800000) return null;
+    return <div data-late-out role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{fr ? `Sortie du réfrigérateur plus tard que prévu\u00a0: la pâte sera meilleure cuite vers ${at}.` : `It came out of the fridge later than planned: it will be better baked at about ${at}.`}</p>
+      {onMoveBake && <button type="button" data-late-out-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</div>;
   };
   let lastStep = 0;
   let cookingStepNumber = 0;
@@ -3587,10 +3603,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               <Bullets items={[
                 // Round 84: "smooth, slightly tacky" is the step's own "Ready when"; the windowpane says how to check it.
                 ...(mixerType === 'spiral' ? [t('mix.watchForPumpkin')] : []),
-                (t.raw('mix.watchForAll') as string[])[0],
+                ...(noFolds ? [] : [(t.raw('mix.watchForAll') as string[])[0]]),
               ]} />
               <div style={{ marginTop: '8px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                <LearnLink term="windowpane" label={l === 'fr' ? 'Test de la membrane' : 'Windowpane test'} onOpen={setLearnTerm} showSparkle={true} />
+                {!noFolds && <LearnLink term="windowpane" label={l === 'fr' ? 'Test de la membrane' : 'Windowpane test'} onOpen={setLearnTerm} showSparkle={true} />}
                 {!enriched && mixerType === 'hand' && !isSourdough && <LearnLink term="autolyse" label="Autolyse" onOpen={setLearnTerm} />}
                 {isSpiral && <LearnLink term="pumpkin" label={l === 'fr' ? 'Forme citrouille' : 'Pumpkin shape'} onOpen={setLearnTerm} />}
                 {hydration > 70 && <LearnLink term="bassinage" label="Bassinage" onOpen={setLearnTerm} />}
@@ -3659,7 +3675,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
               : []),
             // With the batch line above, its first fold replaces the generic first set.
-            ...(foldsAsChecklist && !batchFirstFoldShown
+            ...(noFolds ? [{ bold: l === 'fr' ? 'Couvrez bien, sans rabats' : 'Cover tightly, no folds', note: l === 'fr' ? 'cette pâte ferme se détend toute seule' : 'this firm dough relaxes on its own' }] : foldsAsChecklist && !batchFirstFoldShown
               // Round 82: on a fold's own page there is no list of times above: "One set of stretch & folds".
               ? [{ bold: riseFoldPages ? (l === 'fr' ? 'Une série de rabats' : 'One set of stretch & folds') : l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
               : scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
@@ -4091,7 +4107,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       <StepCard photo={stepPhoto('preheat', photoFacts)} number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         overviewNote={preheatReason ?? undefined}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
-        {!ovenBack && lateOven(false)}
+        {lateOut() ?? (!ovenBack && lateOven(false))}
         {lastTimeLine}
         {/* Round 48 (9): a cold-proofed loaf comes out of the fridge with the preheat: the step says it first. */}
         {(() => { const exit = schedule.coldRetard2End ?? schedule.coldRetardEnd; const pre = ovenBack ? new Date(ovenBack.at) : schedule.preheatStart;
@@ -4199,7 +4215,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {/* Round 125 (Élise): the oven's heat was only on the preheat page. */}
         {breadProtocol?.cooking === 'oven' && breadProtocol.ovenTempC && <p data-bake-heat style={{margin:'0 0 8px',fontSize:17,color:D.char}}>{l === 'fr' ? 'Four à ' : 'Oven at '}{guideUnitText(`${breadProtocol.ovenTempC}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)}</p>}
         {/* Round 125 (Mei: the oven on at 6:22pm for a 7:00pm bake, "Full 60 min preheat" beside "in 40 min"). */}
-        {lateOven(true)}
+        {lateOut() ?? lateOven(true)}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
         {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), bakeCount ?? numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;

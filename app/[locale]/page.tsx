@@ -58,7 +58,7 @@ import { doughShoppingItems as buildDoughShoppingItems, yeastShoppingName, yeast
 import { trayOilTbsp, traySizeInUse } from '../utils/panPizza';
 import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
-import { leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
+import { LEAN_BREAD_STYLES, leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
 import { sharedStarterFeedFor, unpairedStarterUses, jarFeedsAhead, jarClashWith, jarHandoverFor, jarOutSpans, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaPicks';
@@ -3173,6 +3173,10 @@ export default function Home() {
     if (bakeType === 'pizza' && (!ovenType || ovenType === 'home_oven_standard') && styleKey !== 'pan' && styleKey !== 'roman') { const n = Math.max(1, numItems || 1), heat = tempC(250, units, locale);
       items.push({ tickKey: 'dough_baking_paper', name: locale === 'fr' ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: locale === 'fr' ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
         hint: locale === 'fr' ? `prévu pour ${heat} ; sinon, une planche bien farinée suffit` : `rated for ${heat}; if not, a well-floured board does it` }); }
+    // Round 128 (Hanna, three lists: the bake step turned the loaf onto baking paper and steamed from a second tray).
+    if (bakeType === 'bread' && (LEAN_BREAD_STYLES as readonly string[]).includes(styleKey ?? '')) { const fr = locale === 'fr', n = Math.max(1, breadOvenLoads(styleKey, ovenType, numItems || 1));
+      items.push({ tickKey: 'dough_baking_paper', name: fr ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: fr ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
+        ...(!ovenType || ovenType === 'standard_bread' || ovenType === 'home_oven_standard' ? { hint: fr ? 'et deux plaques\u00a0: une pour le pain, une pour la vapeur' : 'and two trays: one for the bread, one for steam' } : {}) }); }
     // Round 96: the flour and yeast rows open the country sheet; the yeast reads as the country's shelf names it.
     return items.map(item => {
       const flour = item.tickKey === 'dough_0' ? flourKindFor(undefined, styleKey) : item.tickKey?.startsWith('dough_flour_') ? flourKindFor(item.tickKey.slice('dough_flour_'.length), styleKey) : null;
@@ -3977,7 +3981,11 @@ export default function Home() {
   const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number,lead?:number)=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
     const mix=new Date(moveMixAt),base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
-    const old=schedule.availabilityActions??[],now=Date.now(),used=mixExecution?.recipe??planExecution?.recipe;
+    let old=schedule.availabilityActions??[];const now=Date.now(),used=mixExecution?.recipe??planExecution?.recipe;
+    // Round 128 (Hanna): a dough taken out half an hour late or more was in the fridge until then: the plan keeps the real time.
+    const exit=old.filter(a=>a.id.startsWith('cold-out')).pop(),out=exit&&done.includes(+exit.at)?guideClock?.tickedAt?.[String(+exit.at)]:undefined;
+    if(exit&&out!==undefined&&out-+exit.at>=1800000){const real=Math.round(out/900000)*900000,planned=+exit.at;
+      old=old.map(a=>+a.at===planned&&a.id.startsWith('cold-out')?{...a,at:new Date(real)}:a);done=done.map(t=>t===planned?real:t);}
     const build=(c:BakeMoveChoice)=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}};
     const fine=(plan:ScheduleResult)=>doughVerdict(plan,mix,used)==='ok';
     const choices=bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin}).map(c=>lead===undefined?c:{...c,shape:lead});

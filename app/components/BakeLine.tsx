@@ -310,6 +310,12 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
     if (bulkFrom - s.from >= 45 * 60000) segs.splice(i, 1, { ...s, key: `${s.key}-mix`, place: 'mix', to: bulkFrom, label: `${fr ? 'Pétrissage' : 'Mixing'} ${durationWords(bulkFrom - s.from, locale)}` }, { ...bulk, from: bulkFrom }, shaped);
     else segs.splice(i, 1, bulk, shaped);
   }
+  // Round 128 (Tom's late bagels, shaped a few minutes after the mix: "Bulk 2 h 15"): a room spell shaped in its first
+  // quarter hour is the shaped rise.
+  else if (Number.isFinite(shapeAt)) {
+    const s = segs.find(s => s.kind === 'room' && s.place !== 'pref' && shapeAt >= s.from && shapeAt - s.from < 15 * 60000 && s.to - shapeAt >= 15 * 60000);
+    if (s) { const from = model.shapeEnd && model.shapeEnd > shapeAt && model.shapeEnd < s.to ? model.shapeEnd : shapeAt; s.place = 'shaped'; s.label = `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - from, locale)}`; }
+  }
   // The oven has its word too ("Oven" / « Four »), the first to give way when the strip is narrow.
   for (const s of segs) if (s.kind === 'oven' && !s.label) s.label = fr ? 'Four' : 'Oven';
   return segs.filter(s => s.to > s.from);

@@ -20,9 +20,9 @@ test('photos: an exact match or none',()=>{
 
 test('more pizzas than the dough already mixed: one sentence, nothing dropped',()=>{
  const {extraDoughLine:x}=require('../app/utils/extraDough.ts');
- a.equal(x(5,4,false),'Dough for 4: the 5th needs another dough.');a.equal(x(5,4,true),'Pâte pour 4\u00a0: la 5e demande une autre pâte.');
- a.equal(x(6,4,false),'Dough for 4: the 5th and 6th need another dough.');a.equal(x(2,1,false),'Dough for 1: the 2nd needs another dough.');a.equal(x(12,11,false),'Dough for 11: the 12th needs another dough.');
- a.equal(x(8,4,true),'Pâte pour 4\u00a0: 4 pizzas demandent une autre pâte.');a.equal(x(4,4,false),null);a.equal(x(3,4,false),null);
+ a.equal(x(5,4,false),'Dough for 4: the 5th needs another dough, or smaller balls.');a.equal(x(5,4,true),'Pâte pour 4\u00a0: la 5e demande une autre pâte, ou des pâtons plus petits.');
+ a.equal(x(6,4,false),'Dough for 4: the 5th and 6th need another dough, or smaller balls.');a.equal(x(2,1,false),'Dough for 1: the 2nd needs another dough, or smaller balls.');a.equal(x(12,11,false),'Dough for 11: the 12th needs another dough, or smaller balls.');
+ a.equal(x(8,4,true),'Pâte pour 4\u00a0: 4 pizzas demandent une autre pâte, ou des pâtons plus petits.');a.equal(x(4,4,false),null);a.equal(x(3,4,false),null);
 });
 
 test('a bread list line keeps its tick while it needs no more than when it was ticked',()=>{

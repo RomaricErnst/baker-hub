@@ -154,7 +154,7 @@ export function isFridgeIn(title: string): boolean {
   return /into the fridge$|^Refrigerate|^Put .* in fridge|au réfrigérateur$|^Apprêt froid$|^Réfrigérer|^Mettre .* au frigo$|^Chill the poolish$/.test(title);
 }
 export const isShaping = (title: string) => /^(?:Divide|Shape|Take the dough out and shape|Spread|Roll)|^(?:Diviser|Division|Façonner|Sortir la pâte et façonner|Étaler|Abaisser)/.test(title);
-const isMix = (title: string) => /^Start Dough$|^Autolyse|^Mix flour|^Pétrir|^Autolyse puis|^Mélangez farine/.test(title);
+export const isMix = (title: string) => /^Start Dough$|^Autolyse|^Mix flour|^Pétrir|^Autolyse puis|^Mélangez farine/.test(title);
 const isFeed = (title: string) => /^Feed|feed$|^Rafraîchir|^Last feed|^Final feed|^Dernier rafraîchi/.test(title);
 const isStarterOut = (title: string) => /^Take (?:the )?starter out|^Remove starter|^Sortir le levain/.test(title);
 
