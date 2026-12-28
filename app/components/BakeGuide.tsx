@@ -3939,6 +3939,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
           {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
+          {/* Round 127 (Grace: 8 balls shaped, 6 pizzas chosen, all 8 on the counter). */}
+          {!isBread && bakeCount !== undefined && bakeCount < numItems && <p data-spare-balls style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{l === 'fr' ? `${bakeCount} pizzas choisies\u00a0: laissez ${numItems - bakeCount === 1 ? 'le pâton de trop' : `les ${numItems - bakeCount} pâtons de trop`} au réfrigérateur.` : `${bakeCount} pizzas chosen: leave the ${numItems - bakeCount === 1 ? 'spare ball' : `${numItems - bakeCount} spare balls`} in the fridge.`}</p>}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
             if (!ticked || planned - ticked < 30 * 60000) return null;

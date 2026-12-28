@@ -193,6 +193,7 @@ test.describe('Maya, not mixed after all',()=>{
   await resumeFromHome(page);
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the summary is in "All steps"
   await page.getByRole('button',{name:'Adjust timing',exact:true}).filter({visible:true}).first().tap();
+  await page.locator('[data-mix-first-no]:visible').tap(); // round 127: the mix is asked about first; she has not mixed
   await expect(page.getByRole('region',{name:'Updated plan'}).filter({visible:true}).locator('[data-replan-method]').first()).toBeVisible({timeout:20000});
  });
 });

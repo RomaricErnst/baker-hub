@@ -3306,7 +3306,7 @@ export default function Home() {
     if(!eatTime||!schedule)return null;
     // Round 112 (B2): the hot kitchen's earlier preheat never takes the oven from another bake: the window is the oven's own.
     const from=ovenTakenAt(Math.min(+(schedule.preheatStart??eatTime)+(schedule.hotPreheatExtraMin??0)*60000,+eatTime));
-    return {from,to:ovenUseEnd(+eatTime,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType,itemWeight)),ovenType:ovenType??null};
+    return {from,to:ovenUseEnd(+eatTime,ovenBusyMinutes(bakeType,styleKey,pizzasBaked,ovenType,itemWeight)),ovenType:ovenType??null};
   }
   // The levain this dough takes, saved with the bake for another live bake sharing the jar (round 7, B5).
   function currentLevainNeed(){
@@ -7866,7 +7866,7 @@ export default function Home() {
     const pick = fits.sort((a, b) => b.h - a.h)[0];
     return pick ? {key: pick.k, name: styleDisplayName(pick.k as StyleKey)} : null;
   })();
-  const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType,itemWeight), ovenType:ovenType ?? null} : undefined;
+  const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,pizzasBaked,ovenType,itemWeight), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
   // Round 122 (p3, a dead end: "6 × 280 g" opened the bake time in silence once the poolish was made).
   const madeForLine = execution && execution.method !== 'none' && !mixExecution ? (count => { const biga = execution.method === 'biga';

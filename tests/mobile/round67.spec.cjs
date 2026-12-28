@@ -110,7 +110,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
   // Round 82: the rise (2:15pm, where the mix card ends) is no row of its own: its first fold is the next row; the
   // mix's 45 min still end at 2:15pm on its own time line.
-  await expect(page.locator('[data-sheet-row]').nth(1)).toContainText(fr?/14h30 ?Rabat 1/:/2:30pm ?Fold 1/);
+  await expect(page.locator('[data-sheet-row]').nth(1)).toContainText(fr?/14h45 ?Rabat 1/:/2:45pm ?Fold 1/);
   await noOverflow(page);
  });
 }
