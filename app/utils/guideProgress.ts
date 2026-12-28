@@ -127,7 +127,7 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   // follows a hands-on step a quarter hour later takes its place 20 minutes after it begins, not at once.
   if (s.at <= now && !s.action && s.phase !== 'cooking') {
     const late = [...due].reverse().find(d => d.action && d.phase !== 'cooking' && !d.mix && !d.asks);
-    if (late && now - s.at < HAND_STEP_KEEP_MS && due.some(d => d.action && d.at < late.at) /* the mix has its own question */ && !due.some(d => d.action && d.at > late.at)) return { step: late.step, kind: 'now', held: false };
+    if (late && now - s.at < HAND_STEP_KEEP_MS && sorted.some(d => d.action && d.at < late.at) /* the mix has its own question; round 129 (Aisha): answered late, it still counts */ && !due.some(d => d.action && d.at > late.at)) return { step: late.step, kind: 'now', held: false };
   }
   if (s.at <= now && s.action && s.phase !== 'cooking') { const rest = restOrNow(sorted, s, now); if (rest) return rest; }
   return { step: s.step, kind: s.at <= now ? 'now' : 'next', held: false };

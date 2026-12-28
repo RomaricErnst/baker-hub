@@ -207,6 +207,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   progressScope?: string | null;
   /** When the mix / the preferment was recorded, and how to change it (shown on its step). */
   mixDoneAt?: number | null;
+  /** The oven's own heating time, in minutes. */
+  ovenHeatMin?: number;
   prefDoneAt?: number | null;
   /** Whether the baker gave that time ("Different time?"); a tap shows "Done" with no time (18 Nov 2026 retention round 4). */
   mixDoneStated?: boolean;
@@ -1448,7 +1450,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, bakeCount, trayCm, onStarterCheck,
-  progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
+  progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, ovenHeatMin, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const [doneFolds, setDoneFolds] = useState<Set<string>>(new Set());
@@ -2661,7 +2663,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const out = !isBread && isTwoPhase && schedule.coldRetard2End ? +schedule.coldRetard2End : null, time = out ? ballTimeOut(styleKey, kitchenTemp, isSourdough) : null;
     if (!out || !time || guidePreview || mixUnrecorded() || Date.now() - out <= RECORDED_ON_PLAN_MS || Date.now() >= +schedule.bakeStart) return null;
     const steps = clockSteps(), step = steps.find(st => st.phase === 'preparation' && Math.abs(st.at - out) <= 60000 && !isFridgeIn(titleOfStep(st.step)));
-    return !step || step.done || steps.some(st => st.done && st.at > step.at) ? null : { step: step.step, at: step.at, minH: time.minH };
+    // Round 129 (Marc: the oven ticked, the question gone, cold dough stretched at 7:30pm): the oven on says nothing about the balls.
+    return !step || step.done || steps.some(st => st.done && st.at > step.at && st.phase !== 'cooking') ? null : { step: step.step, at: step.at, minH: time.minH };
   })();
   /** Round 122 (p7, three runs: both folds forgotten, no page said whether it matters): once, when no fold was ticked and
    *  the baker ticks steps. Round 123: on the first step after the folds (the dough into the fridge that evening), else on
@@ -2917,7 +2920,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const riseSetupItems: StepItem[] = breadProtocol
     ? [{bold:l === 'fr' ? 'Gardez la pâte couverte pendant le pointage prévu. Observez son gonflement : la chaleur accélère la pousse.' : 'Keep the dough covered during the planned bulk (first rise). Watch its expansion; a warmer kitchen speeds the rise.',note:''},
       // Round 127 (Omar, Lena): the fold is said where the rise begins; it was on the tray's page, an hour too late.
-      ...(['ciabatta','focaccia'].includes(styleKey) ? [{bold:l === 'fr' ? 'Si la pâte s’étale, faites un rabat environ 30 min après le pétrissage : mains humides, étirez chaque côté et repliez-le sur le centre. Encore un 30 min plus tard si besoin, puis laissez les bulles.' : 'If the dough spreads, fold it about 30 min after mixing: with wet hands, stretch each side up and over the middle. Once more 30 min later if needed, then leave the bubbles.',note:''}] : [])]
+      ...(['ciabatta','focaccia'].includes(styleKey) ? [(() => { // Round 129 (Somchai, 32 °C: folds asked 30 and 60 min into a 30-minute rise): the folds the rise has room for.
+        const first = schedule.bulkFermHours < 0.9 ? 15 : 30, again = schedule.bulkFermHours >= 1.4;
+        return { bold: l === 'fr' ? `Si la pâte s’étale, faites un rabat environ ${first} min après le pétrissage : mains humides, étirez chaque côté et repliez-le sur le centre. ${again ? 'Encore un 30 min plus tard si besoin, puis laissez' : 'Laissez ensuite'} les bulles.` : `If the dough spreads, fold it about ${first} min after mixing: with wet hands, stretch each side up and over the middle. ${again ? 'Once more 30 min later if needed, then leave' : 'Then leave'} the bubbles.`, note: '' }; })()] : [])]
     : isRye ? (l === 'fr' ? [
       { bold: 'Laissez la pâte couverte dans son récipient, sans y toucher', note: 'pas de rabats : le seigle a peu de gluten à renforcer' },
       { bold: 'Lissez la surface d’une main mouillée', note: 'de fines fissures y apparaîtront quand la pâte aura levé' },
@@ -2950,10 +2955,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Rounds 125 and 128 (Mei, Dan): the oven on late. Before its tick, on the preheat's page, what turning it on now gives; after
   // a late tick, on the bake's. Its own time is offered in one tap once the mix is recorded; nothing moves by itself.
   const lateOven = (atBake: boolean): ReactNode => {
-    const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = bake - from, now = Date.now();
+    const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = ovenHeatMin ? Math.min(bake - from, ovenHeatMin * 60000) : bake - from, now = Date.now(); // round 129 (Mei): the oven's own heating, never the longer wait of a moved bake
     if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || stepIsDone(lastStep) : ticked !== undefined || now >= bake)) return null;
     const on = atBake ? ticked : now;
-    if (on - from < 10 * 60000 || atBake && (on - from > full / 2 || now > on + full)) return null;
+    if (on - from < 10 * 60000 || on + full <= bake || atBake && (on - from > full / 2 || now > on + full)) return null;
     const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), next = Math.ceil((on + full) / 900000) * 900000, fr = l === 'fr';
     return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
       ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`

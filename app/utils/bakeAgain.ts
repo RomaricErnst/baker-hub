@@ -63,6 +63,9 @@ export interface BakeAgainOffer {
 export function bakeAgainOffer(outcome: BakeOutcome | null, o: {
   fr: boolean; kitchenTemp: number; hydration: number | null; hydrationMin: number;
   temp: (c: number) => string; pct: (value: number) => string;
+  /** Round 129 (Élise: "let it rise more" on a pain de mie changed nothing): a rich dough's yeast is a fixed share, which a
+   *  cooler kitchen does not move, so no change is offered for its rise. */
+  fixedYeast?: boolean;
 }): BakeAgainOffer | null {
   if (!outcome) return null;
   if (outcome === 'sticky') {
@@ -71,11 +74,19 @@ export function bakeAgainOffer(outcome: BakeOutcome | null, o: {
     if (next >= Math.round(o.hydration)) return null;
     return { outcome, hydration: next, apply: o.fr ? `Appliquer : moins d’eau, ${o.pct(next)} au lieu de ${o.pct(Math.round(o.hydration))}` : `Apply: less water, ${o.pct(next)} instead of ${o.pct(Math.round(o.hydration))}` };
   }
+  if (o.fixedYeast) return null;
   const next = Math.round(o.kitchenTemp) + (outcome === 'under' ? -PROOF_TEMP_STEP_C : PROOF_TEMP_STEP_C);
   if (next < 14 || next > 36) return null;
   return { outcome, kitchenTemp: next, apply: outcome === 'under'
     ? (o.fr ? `Appliquer : laisser lever davantage (plan pour ${o.temp(next)})` : `Apply: let it rise more (plan for ${o.temp(next)})`)
     : (o.fr ? `Appliquer : laisser lever moins (plan pour ${o.temp(next)})` : `Apply: let it rise less (plan for ${o.temp(next)})`) };
+}
+
+/** The advice for a rich dough whose rise was short or long: its own sign, since the plan's yeast does not move. */
+export function fixedYeastAdvice(outcome: BakeOutcome | null, fr: boolean): string | null {
+  if (outcome === 'under') return fr ? 'Cette fois, attendez que la pâte façonnée ait presque doublé avant d’enfourner, même après l’heure prévue.' : 'This time, wait until the shaped dough has nearly doubled before baking, even past the planned time.';
+  if (outcome === 'over') return fr ? 'Cette fois, enfournez dès que la pâte façonnée a presque doublé, même avant l’heure prévue.' : 'This time, bake as soon as the shaped dough has nearly doubled, even before the planned time.';
+  return null;
 }
 
 /** "Repeat exactly" / « Refaire à l’identique ». */

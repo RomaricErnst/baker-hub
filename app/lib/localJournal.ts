@@ -388,6 +388,18 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
   return folds.filter(f => !ticked.has(f.id) && f.at > lastTick).sort((a, b) => a.at - b.at);
 }
 
+/** Round 129 (Aisha, three times: "11:15am Now: Mix flour and water, rest 30 min" on Home at 12:05 while the bar said "Add
+ *  starter and salt"): inside a mix that starts with an autolyse, once the starter (or yeast) and salt go in, Home names that
+ *  moment as the bar does (`mixSub` in BakeGuide), until the mixing ends. */
+function mixSecondHalf(entry: JournalEntry, mixAt: number, now: number, locale: string): { at: number; label: string } | null {
+  const handsOn = (entry.session?.computedRecipe as { handsOn?: { id?: unknown; at?: unknown; end?: unknown }[] } | null | undefined)?.handsOn;
+  const time = (id: string, key: 'at' | 'end' = 'at') => { const a = Array.isArray(handsOn) ? handsOn.find(x => x?.id === id)?.[key] : undefined; return typeof a === 'number' && Number.isFinite(a) ? a : null; };
+  const autolyse = time('autolyse'), mix = time('mix'), finish = time('mix-finish', 'end') ?? time('mix-finish') ?? (mix ?? 0) + 3600000;
+  if (autolyse === null || mix === null || mix <= autolyse || Math.abs(autolyse - mixAt) > 15 * 60000 || now < mix || now >= finish) return null;
+  const fr = locale.startsWith('fr'), sourdough = entry.session?.yeastType === 'sourdough';
+  return { at: mix, label: sourdough ? (fr ? 'Levain et sel' : 'Add starter and salt') : fr ? 'Levure et sel' : 'Add yeast and salt' };
+}
+
 /** Round 94 (owner, review of #234: "the brown card opens the named step"): what a bake's home card NAMES and what its
  *  tap OPENS, one answer so they cannot disagree. `at` is the time the guide is opened at (`rowOpensStep`: it opens the
  *  fold page within 5 minutes of it, else the step planned at it) and `label` is the title of that page (the guide's own
@@ -411,13 +423,14 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
     : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at) });
   const beside = open?.aside ? { aside: open.ask } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
-  if (open && openStep) return { at: openStep.at, label: name(openStep), current: true, ...(open.due ? { ask: open.ask } : {}) };
+  if (open && openStep) return { ...(open.ask === 'mix' && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
   const folds = pendingFolds;
   const mark = clockMark(steps, now);
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's first action (never its rise: round 125).
-  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked);
+  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked), half = marked.mix ? mixSecondHalf(entry, marked.at, now, locale) : null;
+    if (half) return { ...half, current: true, ...beside };
     return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...beside }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
   const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
