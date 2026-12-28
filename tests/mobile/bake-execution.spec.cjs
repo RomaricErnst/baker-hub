@@ -124,7 +124,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  const again=page.locator(HOME_RESUME).first();if(await again.isVisible())await again.tap();
  // Round 112 (C2): the reload lands on the Recipe, whose card now asks as Home does; Preparation's own copy is in its
  // hidden, still mounted section. The baker sees one question: visible ones are counted.
- await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/).filter({visible:true})).toHaveCount(1);
+ await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/).filter({visible:true}).or(page.locator('[data-mix-aside]:visible'))).toHaveCount(1); // round 126: small, beside a later step
  expect((await stored(page)).execution).toBeUndefined();
 });
 

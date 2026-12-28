@@ -216,12 +216,16 @@ export function mixClosesAt(actions: readonly { id: string; at: Date | number }[
 
 /** Round 112 (C2, C3): the one open question about a dough never recorded, for Home's card, the bar and the Recipe's
  *  status card. A poolish or biga never recorded is asked about first (the earlier fact); once it is answered, the mix. */
-export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga'; due: boolean } | null {
+export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean; /** The folds' times. */ foldTimes?: readonly number[] }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga'; due: boolean; aside?: true } | null {
   const mix = missedMixStep(steps, now, undefined, [], o.closesAt ?? null);
   if (!mix) return null;
   // Round 118 (4): held on the mix from 15 minutes in (no later step is Now for a dough not mixed, round 110); ASKED only
   // once the mix's own time and 15 minutes have passed (Home asked "Did you mix the dough?" during the 30-minute rest).
   if (now - mix.at <= (mix.askAfterMs ?? 0)) return { step: mix, ask: 'mix', due: false };
   const pref = o.prefRecorded ? undefined : steps.find(s => (s.asks === 'poolish' || s.asks === 'biga') && !s.done && s.at < mix.at);
-  return pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga', due: true } : { step: mix, ask: 'mix', due: true };
+  // Round 126 (owner, 28 Dec 2026, replacing 24 Dec: four of eight fresh bakers forgot one answer and Home hid the folds and
+  // the shaping for hours): once a later fold or hands-on step has come, that step is named and the question goes beside it.
+  const later = (at: number) => at > mix.at + 60000 && at <= now;
+  const aside = steps.some(s => s.action && !s.mix && later(s.at)) || (o.foldTimes ?? []).some(later);
+  return { ...(pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga' } : { step: mix, ask: 'mix' as const }), due: true, ...(aside ? { aside: true as const } : {}) };
 }

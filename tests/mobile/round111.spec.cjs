@@ -35,21 +35,21 @@ for(const lang of ['en','fr']){
   await page.waitForTimeout(800);
   // 10:37pm: both folds and the shaping are past on the clock. Home still asks, and names no later step.
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-17T22:37')));await page.goto(url);
-  await expect(card.locator('[data-home-step]')).toHaveText(ASK,{timeout:20000});
-  await expect(card).not.toContainText(L(/Fold|shape/i,/Rabat|façonn/i));
+  // Round 126 (owner, 28 Dec 2026): the shaping leads, the question a small line beside it.
+  await expect(card.locator('[data-home-aside]')).toHaveText(ASK,{timeout:20000});
+  await expect(card.locator('[data-home-step]')).toContainText(L(/shape/i,/façonn/i));
   await noOverflow(page);
   await shot(page,`111-home-still-asks-${lang}`);
   // Its tap opens the mix; the bar names it, never "Rising"; the page asks once.
   await card.tap();
+  await page.locator('[data-mix-aside]:visible').tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(MIX,{timeout:20000});
-  await expect(bar).toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/));
   await expect(bar).not.toContainText(L('Rising','En pousse'));
   const late=page.locator('[data-late-question]').filter({visible:true});
   await expect(late).toHaveCount(1);
   // Never a gate: every section opens, and the bar says the same on each (My choices included).
   for(const [re,name] of [[L(/^Recipe/,/^Recette/),'recipe'],[L(/^My choices/,/^Mes choix/),'choices'],[L(/^Baking & serving/,/^Cuisson & service/),'oven']]){
    await toSection(page,re);
-   await expect(bar).toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/),{timeout:20000});
    await expect(bar).not.toContainText(L('Rising','En pousse'));
    if(name==='choices'){await noOverflow(page);await shot(page,`111-my-choices-bar-${lang}`);}
   }
@@ -58,6 +58,7 @@ for(const lang of ['en','fr']){
   // She answers with the time: "Finished mixing just now · 10:37pm". The clock leads again, and the update line
   // names the mix by that minute (the grid read 10:30pm beside the step's 10:37pm).
   await toSection(page,L(/^Preparation/,/^Préparation/));
+  await expect(late.or(page.locator('[data-mix-aside]:visible')).first()).toBeVisible({timeout:20000});if(!await late.count())await page.locator('[data-mix-aside]:visible').tap();
   await expect(late).toHaveCount(1,{timeout:20000});
   await late.locator('[data-late-now]').tap();
   await expect(page.locator('section[data-direct-step]:visible [data-done-one-time]')).toHaveText(L(/Done at 10:37pm$/,/Terminé à 22h37$/),{timeout:20000});
@@ -83,7 +84,7 @@ for(const lang of ['en','fr']){
   await page.waitForTimeout(800);
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T15:16'))); // round 112 (C1): before the take-out, where the question closes (it was 17:16)
   await page.goto(url);
-  await expect(card).toContainText(L('Due Thu 8:00pm','Prévu jeu. 20h00'),{timeout:20000});
+  await expect(card.locator('[data-home-aside]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000}); // round 126: beside the take-out to come
   await page.evaluate(()=>document.fonts.ready);
   // Round 114: the name is one line that may shorten (CSS), the due time a line of its own: nothing is measured any more.
   expect(await card.locator('[data-home-time]').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);

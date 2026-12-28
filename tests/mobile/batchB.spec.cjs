@@ -195,8 +195,9 @@ for(const lang of ['en','fr']){
   // and Home STILL asks: a dough nobody mixed has no fold to do. The bar names the mix, never "Rising"; nothing is
   // recorded by the clock.
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-17T21:16')));await page.goto(lang==='fr'?'/fr':'/');
-  await expect(card.locator('[data-home-step]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000});
-  await expect(card).not.toContainText(L('Fold 1','Rabat 1'));
+  // Round 126 (owner, 28 Dec 2026): the fold leads, the question a small line beside it.
+  await expect(card.locator('[data-home-aside]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000});
+  await expect(card).toContainText(L('Fold 1','Rabat 1'));
   expect((await stored(page)).execution).toBeFalsy();
   // She answers ("Done at 8:00pm (as planned)"): the clock leads again.
   await card.tap();

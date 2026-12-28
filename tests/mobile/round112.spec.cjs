@@ -114,16 +114,16 @@ for(const lang of ['en','fr']){
   await page.waitForTimeout(800);
   // 10:50pm: the fold, the shaping and the fridge-in are past; Home and the Recipe still ask the same question.
   await at(page,'2026-12-25T22:50',fr);
-  await expect(step).toHaveText(MIX,{timeout:20000});
+  // Round 126 (owner, 28 Dec 2026): the fridge step leads, the question a small line on Home and on the step's page.
+  await expect(page.locator('[data-home-aside]')).toHaveText(MIX,{timeout:20000});
   await page.locator(HOME_RESUME).first().tap();
-  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
+  await expect(page.locator('[data-mix-aside]:visible')).toHaveCount(1,{timeout:20000});
   await toSection(page,L(/^Recipe/,/^Recette/));
-  await expect(page.locator('[data-recipe-next]:visible')).toHaveAccessibleName(L(/^Start Dough · Now/,/^Pétrir.* · Maintenant/),{timeout:20000}); // round 114: the Recipe's button opens the step, which asks; no second card
   // The baker sees one question on every section (the guide's own copy is in the hidden, still mounted Preparation).
   const seen=page.getByText(L(/^Have you mixed the dough\?$/,/^Avez-vous pétri la pâte.\?$/)).filter({visible:true});
   await expect(seen).toHaveCount(0);
   await noOverflow(page);await shot(page,`C2-after-recipe-asks-${lang}`);
-  for(const re of [L(/^Preparation/,/^Préparation/)]){await toSection(page,re);await expect(seen).toHaveCount(1,{timeout:20000});}
+  for(const re of [L(/^Preparation/,/^Préparation/)]){await toSection(page,re);await expect(page.locator('[data-mix-aside]:visible')).toHaveCount(1,{timeout:20000});}
   // Sat 10:03am: out of the fridge. The question has closed on its own; nothing is recorded; every way in opens the take-out.
   await at(page,'2026-12-26T10:03',fr);
   await expect(step).toHaveText(L(/^((Now|Next): )?Take the (shaped )?dough out/,/^((Maintenant|Ensuite)\s:\s)?Sorti/),{timeout:20000});

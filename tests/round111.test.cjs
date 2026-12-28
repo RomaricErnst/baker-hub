@@ -19,7 +19,7 @@ test('the mix question stays until it is answered: no later step\'s time ends it
  // The guide's mark is that step, whatever the clock's own mark is (one mark for the bar and the page's Now).
  assert.equal(G.clockMark(steps,NOW+4*H+MIN).step,3);
  // Round 112: through `openMixQuestion` (a poolish never recorded first; closed at the take-out or the oven).
- assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step\.step\) mark = \{ step: unmixed\.step\.step, kind: 'now', held: true \};/);
+ assert.match(guide,/if \(unmixed && !unmixed\.aside && mark\.step !== unmixed\.step\.step\) mark = \{ step: unmixed\.step\.step, kind: 'now', held: true \};/);
  // A ticked fold is an answer too.
  assert.match(guide,/const unmixed = onMixComplete && !folds\.some\(f => doneFolds\.has\(f\.id\)\) \? openMixQuestion\(/);
 });

@@ -128,7 +128,7 @@ test('C1: the question closes at the take-out, the preheat or the bake; a fold, 
  assert.ok(steps.every(s=>!s.done));
  // Home: the same, from the guide's saved plan or, without one, the recipe's own moments.
  for(const plan of [{steps:titled(steps),mixClosesAt:closesAt},{steps:titled(steps)}]){
-  assert.equal(J.homeTarget(entry({}),plan,NOW+14*H-5*MIN,'en').ask,'mix');
+  const late=J.homeTarget(entry({}),plan,NOW+14*H-5*MIN,'en');assert.equal(late.ask,undefined);assert.equal(late.aside,'mix'); // round 126 (owner): the due step leads, the question beside it
   const t=J.homeTarget(entry({}),plan,NOW+14*H+5*MIN,'en');assert.equal(t.ask,undefined);assert.equal(t.label,'Take the shaped dough out of the fridge');
  }
 });
@@ -137,10 +137,10 @@ test('C3: a poolish or biga never recorded is asked about first, on its own page
   const pref={step:0,at:NOW-12*H,action:true,phase:'preparation',asks:kind,done:false,title:'Make it'};
   const plan={steps:[pref,...titled(steps)],mixClosesAt:NOW+14*H};
   const first=J.homeTarget(entry({}),plan,NOW+H,'en');
-  assert.deepEqual([first.ask,first.at],[kind,NOW-12*H]);
+  assert.deepEqual([first.ask??first.aside],[kind]);
   // Recorded: the mix's question, though the saved plan has not caught up.
   const then=J.homeTarget(entry({execution:{method:kind}}),plan,NOW+H,'en');
-  assert.deepEqual([then.ask,then.at],['mix',NOW]);
+  assert.deepEqual([then.ask??then.aside],['mix']);
   assert.equal(J.homeTarget(entry({}),plan,NOW+14*H+MIN,'en').ask,undefined); // both close together
  }
 });

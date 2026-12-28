@@ -2212,11 +2212,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-'));
     // Round 112: one question for Home, the bar and the Recipe (`openMixQuestion`): the poolish or biga first when it was
     // never recorded, then the mix; closed on its own once the dough would be out of the fridge or the oven's time has come.
-    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? openMixQuestion(clockSteps(), now, { closesAt: mixClosesAt(schedule.availabilityActions), prefRecorded: !!preparationMade || !!prefStarted }) : null;
-    // Owner, 24 Dec 2026: until the baker answers, no fold, fridge-in or shaping before the cold is Now.
-    if (unmixed && mark.step !== unmixed.step.step) mark = { step: unmixed.step.step, kind: 'now', held: true };
+    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? openMixQuestion(clockSteps(), now, { closesAt: mixClosesAt(schedule.availabilityActions), prefRecorded: !!preparationMade || !!prefStarted, foldTimes: folds.map(f => +f.at) }) : null;
+    // Owner, 28 Dec 2026 (round 126, it replaced 24 Dec's rule): a later fold or hands-on step that has come is Now, the
+    // question beside it (`mixAside`).
+    if (unmixed && !unmixed.aside && mark.step !== unmixed.step.step) mark = { step: unmixed.step.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
-    return { step, kind, held, mixAsked: !!unmixed?.due, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
+    return { step, kind, held, mixAsked: !!unmixed?.due, ...(unmixed?.aside ? { mixAside: { step: unmixed.step.step, ask: unmixed.ask } } : {}), cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
   markRef.current = guideMark;
   // Round 70 (A, owner 16 Dec): until the plan's first step is due (the bar's clock rule: its quarter-hour time has come)
@@ -2639,6 +2640,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return <button type="button" className="bh-act" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}>
       {`‹ ${fr ? 'Revenir\u00a0: ' : duePageNow ? 'Back to now: ' : 'Back to: '}${title}`}</button>;
   };
+  /** Round 126 (owner): the mix never confirmed, on the page of the step that is due: one small line to its own question. */
+  const mixAsideLine = (key: number): ReactNode => { const aside = guideMark?.mixAside, page = aside ? pageKeyOf(aside.step) || aside.step : 0;
+    return !aside || !page || page === key || !inList(page) ? null
+      : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
   /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
    *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
   const [ballsNotOut, setBallsNotOut] = useState(false);
@@ -2785,7 +2790,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;

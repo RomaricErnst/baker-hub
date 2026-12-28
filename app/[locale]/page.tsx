@@ -4484,13 +4484,14 @@ export default function Home() {
       {removal && removedRowIndex === 0 && removal}
       {p && pp && (() => { const photo = photoOf(p), began = startedAt(p); return <div className="bh-home-card" data-due={due(p) || undefined}>
         <button type="button" data-home-primary data-live-bake={p.entry.id} data-live-jar={p.jarWith?.length ? p.jarWith.map(entry => entry.id).join(' ') : undefined} data-live-ask={p.ask}
-          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
+          aria-label={[lead(p), ...(p.aside ? [missedStepQuestion(p.aside, fr)] : []), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
           {photo && <span className="bh-photo bh-home-photo" data-home-photo><img src={photo} alt="" decoding="async" fetchPriority="high"/></span>}
           <span className="bh-home-panel">
             {p.ask || p.cooling ? <><span data-home-step className="bh-home-question">{p.ask ? lead(p) : p.label}</span>
               <span data-home-time className="bh-home-line">{p.ask ? (line => line[0].toUpperCase() + line.slice(1))(dueLine(p)) : sliceWords(p.cooling!.kind, p.cooling!.slice === null ? null : whenOf(p.cooling!.slice), fr)}</span></>
             : <><span data-home-time className={began ? 'bh-home-question' : 'bh-home-time'}>{began ? `${fr ? 'Début ' : 'Started '}${whenOf(began)}` : whenOf(p.at)}</span>
               <span data-home-step className="bh-home-line">{`${began ? '' : word(p)}${stepOf(p)}`}</span></>}
+            {p.aside && <span data-home-aside style={{ display: 'block', fontSize: 15, lineHeight: 1.4 }}>{missedStepQuestion(p.aside, fr)}</span>}
             <span data-home-name className="bh-home-name">{[pp.name, pp.tail.replace(/(\d) /g, '$1\u00a0')].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
@@ -7696,7 +7697,7 @@ export default function Home() {
       const under=mixStarted?mixExecution??execution:prefStarted?execution:null;
       // Only on the started step itself: on Saturday the take-out read Friday's "Started 7:15pm" (round 117).
       if(under&&guideClock.at-under.actualAt<=RECORDED_ON_PLAN_MS&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
-      if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until she answers, the bar names no later step (round 111)
+      if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until a later step has come (round 126)
       if(barWait&&barNowLine?.due&&barNext)return dueLine(barNext.title);
       if((guideClock.kind==='now'||guideClock.at<=now)&&!barWait)return dueLine(guideClock.title);
       if(clockNext)return nextLine(clockNext.title,new Date(clockNext.at),'exact' in clockNext&&!!clockNext.exact);

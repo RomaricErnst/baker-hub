@@ -273,6 +273,8 @@ export interface LiveJournalBake {
   /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
    *  late, unrecorded Start Dough too ("Did you mix the dough?"). */
   ask?: 'poolish' | 'biga' | 'feed' | 'mix';
+  /** Round 126 (owner): the same question, small, beside the step that is due (`openMixQuestion`, `aside`). */
+  aside?: 'poolish' | 'biga' | 'mix';
   /** Round 104: the row comes from a bake saved without its hands-on steps (only its preferment, mix and bake are known
    *  here), so the step it shows may not be the guide's due step: its tap resumes (the guide opens the due step, which
    *  the bar names) instead of naming a step. A question (`ask`) still names its step. */
@@ -393,7 +395,7 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
  *  action due now and not ticked (the guide's Now or held Now on an action, or a due fold: "Now · Fold 2"); else the next
  *  action, a fold included ("11:15am · Preheat"), even while a wait or rise is under way: a wait is never a destination. */
 export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }, now: number, locale: string):
-  { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask'] } | null {
+  { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask']; aside?: LiveJournalBake['aside'] } | null {
   const steps = plan.steps;
   // Round 122 (p1, p6): with one half of a page done ("Shape and refrigerate", shaped), the card names what is left.
   const name = (s: { step: number; title: string; page?: string }) =>
@@ -406,24 +408,25 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   // Round 112: the one question (`openMixQuestion`), the guide's own: closed at the take-out or the oven's time (C1), and a
   // poolish or biga never recorded asked about before the mix, on its own page (C3).
   const open = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null
-    : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none' });
-  const openStep = open ? steps.find(s => s.step === open.step.step) : undefined;
+    : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at) });
+  const beside = open?.aside ? { aside: open.ask } : {};
+  const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
   if (open && openStep) return { at: openStep.at, label: name(openStep), current: true, ...(open.due ? { ask: open.ask } : {}) };
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
   const folds = pendingFolds;
   const mark = clockMark(steps, now);
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's first action (never its rise: round 125).
-  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) { const label = name(marked);
-    return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true }; }
+  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked);
+    return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...beside }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
   const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
-  if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true };
+  if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true, ...beside };
   const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
   const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
   const fold = folds.find(f => f.at > now);
-  if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false };
-  return next ? { at: next.at, label: name(next), current: false } : null;
+  if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false, ...beside };
+  return next ? { at: next.at, label: name(next), current: false, ...beside } : null;
 }
 
 /** Round 94: a bake saved without the guide's steps, read as the guide would list it: the plan's hands-on moments
@@ -549,12 +552,12 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
       continue;
     }
     // Round 94: the card's step and its tap are one answer (`homeTarget`).
-    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
+    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(target.aside ? { aside: target.aside } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
     if (plan) continue;
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
     const derived = locale ? sessionClockPlan(entry, locale, now) : null;
     const fromPlan = derived ? homeTarget(entry, derived, now, locale!) : null;
-    if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.ask ? { ask: fromPlan.ask } : coarseAfterMix(entry, derived!, fromPlan.at) ? { resume: true } : {}) }); continue; }
+    if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.aside ? { aside: fromPlan.aside } : {}), ...(fromPlan.ask ? { ask: fromPlan.ask } : coarseAfterMix(entry, derived!, fromPlan.at) ? { resume: true } : {}) }); continue; }
     if (derived) continue;
     const steps = (entry.session.computedRecipe?.timelineSteps ?? [])
       .filter(step => Number.isFinite(step.time) && typeof step.label === 'string' && step.label)
