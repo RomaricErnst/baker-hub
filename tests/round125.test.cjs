@@ -20,9 +20,15 @@ test('soft doughs shaped cold stay out of the fridge two hours at least below 28
 test('one word for the top element',()=>{
   a.equal(ovenTopWord('watch the cheese: the grill moves fast',true),'watch the cheese: the broiler moves fast');
 });
-test('a hands-on step under an hour late is not hidden by the rise after it',()=>{
+test('a hands-on step stays 20 minutes into the rise after it',()=>{
   const {clockMark}=require('../app/utils/guideProgress.ts'),s=(step,h,m,action,done=false)=>({step,at:at(16,h,m),phase:'preparation',action,done});
   const day=[s(1,12,15,true),s(2,13,0,false),s(3,14,30,true),s(4,14,45,false),{...s(5,16,15,true),phase:'cooking'}];
-  a.equal(clockMark(day,at(16,14,59)).step,3);a.equal(clockMark(day,at(16,15,35)).step,4);
+  a.equal(clockMark(day,at(16,14,59)).step,3);a.equal(clockMark(day,at(16,15,6)).step,4);
   a.equal(clockMark(day,at(16,13,5)).step,2,'the mix has its own question');
+});
+test('an oven already on lets the bake move off the quarter hour',()=>{
+  const {pastBroken}=require('../app/utils/remainingPlan.ts'),act=(id,h,m)=>({id,at:new Date(at(16,h,m))});
+  const old=[act('cold-out',16,15),act('preheat',18,0),act('bake',19,0)],done=[at(16,16,15),at(16,18,0)];
+  a.equal(pastBroken(old,[act('cold-out',16,15),act('preheat',17,55),act('bake',19,25)],done,at(16,18,30)),null);
+  a.equal(pastBroken(old,[act('cold-out',16,30),act('preheat',18,0),act('bake',19,25)],done,at(16,18,30)),'done');
 });

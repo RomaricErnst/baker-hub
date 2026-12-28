@@ -62,7 +62,7 @@ test('3: several pizzas from one oven read first and last out', () => {
   // where the column is narrow.
   a.match(page,/\[`Pizzas out ~\$\{range\}`,`Out ~\$\{range\}`\]/);
   a.match(page,/\[`Pizzas prêtes vers \$\{range\}`,`Prêtes vers \$\{range\}`,`Prêtes \$\{range\}`\]/);
-  a.match(page,/const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1/);
+  a.match(page,/const pizzaLastAt = pizzaEatAt&&eatTime&&pizzasBaked>1/);
 });
 
 test('4: a tray or stone takes two loaves together; a Dutch oven one at a time, with the second load and its slice time', () => {

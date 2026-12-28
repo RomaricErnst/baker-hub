@@ -123,9 +123,11 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
           unit: undefined,
         };
       }
-      if (!styleNote && !ing.prepNote) { const names = forPizzas[taskKey] ??= { en: [], fr: [] };
+      { const names = forPizzas[taskKey] ??= { en: [], fr: [] }, bare = !styleNote && !ing.prepNote;
         if (!names.en.includes(pizza.name.en)) { names.en.push(pizza.name.en); names.fr.push(pizza.name.fr); }
-        taskMap[taskKey].text = `For ${names.en.join(', ')}.`; taskMap[taskKey].textFr = `Pour ${names.fr.join(', ')}.`; }
+        // With a preparation, the pizzas are named while they are one or two (Mei: 26 rows, never which pizza).
+        const say = bare || names.en.length <= 2;
+        taskMap[taskKey].text = `${bare ? '' : `${note.en} `}${say ? `For ${names.en.join(', ')}.` : ''}`.trim(); taskMap[taskKey].textFr = `${bare ? '' : `${note.fr} `}${say ? `Pour ${names.fr.join(', ')}.` : ''}`.trim(); }
       if (ing.qtyPerPizza) {
         const multiplier = toppingMultiplier(ing, styleKey);
         taskMap[taskKey].totalAmount = (taskMap[taskKey].totalAmount ?? 0) + ing.qtyPerPizza.amount * qty * multiplier;

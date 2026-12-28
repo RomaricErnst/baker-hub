@@ -191,6 +191,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   recipe?: import('../utils').RecipeResult | null;
   /** Round pizzas: the diameter the baker chose with the quantity, in cm. */
   pizzaDiameterCm?: number;
+  /** Round 125: the pizzas really baked (chosen, on the bake's day); the balls keep `numItems`. */
+  bakeCount?: number;
   /** Round 63 (item 9): the starter check's way to the existing Adjust timing ("Still rising" / "Already falling"). */
   onStarterCheck?: () => void;
   /** Round 118 (2): a dough never put in the fridge, its fermentation by now as a share of the plan's (lateShaping.ts). */
@@ -1442,7 +1444,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   feedRatio = 1, starterLocation = 'rt', levainBulkFactor,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
-  leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
+  leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, bakeCount, trayCm, onStarterCheck,
   progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
@@ -2042,7 +2044,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 124 (p3: shaped late, out at 6:00pm, "From 6:00pm, press…"): never on balls just out of the fridge: 45 minutes
   // after the take-out (their warm-up in the plan), at the latest a quarter hour before the bake.
   const pokeWarm = !isBread && schedule?.coldRetard2End ? Math.min(+schedule.coldRetard2End + 45 * 60000, +schedule.bakeStart - 900000) : 0;
-  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(Math.max(pokeAt, pokeWarm) / 900000) * 900000) : null;
+  // Round 125 (Somchai, 32 °C: dinner an hour later moved the first test an hour too): a hot kitchen's balls are tested from 1 h 15 out.
+  const pokeCap = kitchenTemp >= 28 && schedule?.coldRetard2End ? +schedule.coldRetard2End + 75 * 60000 : Infinity;
+  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(Math.max(Math.min(pokeAt, pokeCap), pokeWarm) / 900000) * 900000) : null;
   // Round 112 (B1): in a hot kitchen a shaped bread can be ready before its oven: what to do with it, one line.
   const readyEarly: StepItem[] = isBread && kitchenTemp >= HOT_PROOF_KITCHEN_C ? [{ bold: l === 'fr' ? 'Prête plus tôt\u00a0? Remettez-la au frigo jusqu’à ce que le four soit chaud.' : 'Ready early? Back in the fridge until the oven is hot.', note: '' }] : [];
   // Round 65 (P8): a pan pizza rises in its pan, not as balls.
@@ -2920,6 +2924,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     alt={l === 'fr' ? 'Pâtons prêts : larges, lisses et bombés, presque collés.' : 'Balls ready to use: wide, smooth and domed, almost touching.'}/> : null;
   const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} />{ballsReadyPhoto}</div> : null;
   let stepNum = 0;
+  // Round 125 (Mei): the oven due at the same minute as the rest of the balls was named nowhere on that page.
+  const ovenNow = !!ballsRest && !!schedule.preheatStart && Math.abs(+schedule.preheatStart - ballsRest.at) < 8 * 60000 && !(String(+schedule.preheatStart) in tickedAt);
   let lastStep = 0;
   let cookingStepNumber = 0;
   const cookingStepTotal = breadProtocol?.method === 'unleavened' ? 2 : isBread ? 3 + (hasPoachStep ? 1 : 0) : 2;
@@ -4033,9 +4039,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       {ballsRest && <StepCard number={n()} {...sc()} icon={<IconProof />} title={ballsRest.title} passive action time={new Date(ballsRest.at)} accent="#7A8C6E">
         <div data-balls-rest><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={l === 'fr' ? [
           { bold: 'Sortez le reste des pâtons du réfrigérateur.', note: 'couverts, à température ambiante' },
+          ...(ovenNow ? [{ bold: 'Allumez aussi le four maintenant.', note: '' }] : []),
           { bold: 'Enfournez d’abord les pâtons sortis en premier.', note: '' },
         ] : [
           { bold: 'Take the rest of the balls out of the fridge.', note: 'covered, at room temperature' },
+          ...(ovenNow ? [{ bold: 'Turn the oven on now too.', note: '' }] : []),
           { bold: 'Bake the balls that came out first, first.', note: '' },
         ]} /></Section></div>
       </StepCard>}
@@ -4156,9 +4164,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {/* Round 82: the proof's readiness sign, on the page of the action that ends the proof ("Before baking: …"); the
             bagels' proof ends at their poach, so theirs is on the poach. */}
         {!hasPoachStep && proofReady}
+        {/* Round 125 (Mei: the oven on at 6:22pm for a 7:00pm bake, "Full 60 min preheat" beside "in 40 min"). */}
+        {(() => { const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), on = tickedAt[String(from)], full = bake - from;
+          if (!Number.isFinite(on) || !(full >= 20 * 60000) || on - from < 10 * 60000 || on - from > full / 2 || stepIsDone(lastStep) || Date.now() > on + full) return null;
+          const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale);
+          return <p data-late-oven role="status" style={{margin:'0 0 8px',fontSize:15,color:D.char}}>{l === 'fr' ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`}</p>; })()}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
-        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
+        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), bakeCount ?? numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
           return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}</span> : null}{/* Round 122 (p7): said while the pizzas bake too, when it is needed. */ballsWait && ballsWait.staggerMin == null && bakeAt && !stepIsDone(lastStep) && +lastPizzaOut(p, bakeAt, +bakeAt) > ballsWait.useBy + 300000 ? <span data-balls-hold style={{ display: 'block' }}>{l === 'fr' ? 'Remettez les derniers pâtons au frigo en attendant leur tour.' : 'Put the last balls back in the fridge until their turn.'}</span> : null}</p>; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}
