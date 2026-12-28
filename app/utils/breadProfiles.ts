@@ -551,10 +551,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Let the dough become bubbly and jiggly. Oil your fingers and dimple without flattening it."
+        "Let the dough become bubbly and jiggly. Oil your fingers and dimple without flattening it. Optional: press in rosemary, flaky salt, olives or halved cherry tomatoes."
       ],
       "fr": [
-        "Attendez une pâte bulleuse et souple. Huilez les doigts et creusez des empreintes sans l’aplatir."
+        "Attendez une pâte bulleuse et souple. Huilez les doigts et creusez des empreintes sans l’aplatir. Facultatif : enfoncez-y romarin, fleur de sel, olives ou tomates cerises coupées en deux."
       ]
     },
     "preheat": {

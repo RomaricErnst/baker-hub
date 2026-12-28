@@ -123,6 +123,12 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   // them is the one to do, so an unticked mix is never skipped to the rise (18 Nov 2026 retention round 4).
   const latest = due.length ? due[due.length - 1].at : undefined;
   const s = due.length ? due.find(d => d.at === latest)! : pending[0];
+  // Round 125 (Aisha: "Spread the dough in the tray" gone at 2:59pm for 2:30pm, the dough still in its bowl): the rise that
+  // follows a hands-on step a quarter hour later never takes its place while the step is under an hour late.
+  if (s.at <= now && !s.action && s.phase !== 'cooking') {
+    const late = [...due].reverse().find(d => d.action && d.phase !== 'cooking' && !d.mix && !d.asks);
+    if (late && now - late.at < HAND_STEP_KEEP_MS && due.some(d => d.action && d.at < late.at) /* the mix has its own question */ && !due.some(d => d.action && d.at > late.at)) return { step: late.step, kind: 'now', held: false };
+  }
   if (s.at <= now && s.action && s.phase !== 'cooking') { const rest = restOrNow(sorted, s, now); if (rest) return rest; }
   return { step: s.step, kind: s.at <= now ? 'now' : 'next', held: false };
 }
@@ -134,6 +140,7 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
 export const REST_GRACE_MS = 2 * 3600000;
 export const LONG_REST_MS = 4 * 3600000;
 const PAIR_MS = 15 * 60000;
+const HAND_STEP_KEEP_MS = 3600000;
 function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): ClockMark | null {
   if (now - s.at < REST_GRACE_MS) return null;
   // The step after the rest, whatever its kind (the take-out can be the final rise's own step). Nothing is

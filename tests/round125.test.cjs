@@ -20,3 +20,9 @@ test('soft doughs shaped cold stay out of the fridge two hours at least below 28
 test('one word for the top element',()=>{
   a.equal(ovenTopWord('watch the cheese: the grill moves fast',true),'watch the cheese: the broiler moves fast');
 });
+test('a hands-on step under an hour late is not hidden by the rise after it',()=>{
+  const {clockMark}=require('../app/utils/guideProgress.ts'),s=(step,h,m,action,done=false)=>({step,at:at(16,h,m),phase:'preparation',action,done});
+  const day=[s(1,12,15,true),s(2,13,0,false),s(3,14,30,true),s(4,14,45,false),{...s(5,16,15,true),phase:'cooking'}];
+  a.equal(clockMark(day,at(16,14,59)).step,3);a.equal(clockMark(day,at(16,15,35)).step,4);
+  a.equal(clockMark(day,at(16,13,5)).step,2,'the mix has its own question');
+});

@@ -593,13 +593,17 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
   const [value,setValue]=useState<string|null>(null);
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
   const link={minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:500,color:D.terra,cursor:'pointer'} as const;
-  if(value===null)return <p data-done-time style={{margin:'-8px 0 8px'}}><button type="button" style={link} onClick={()=>setValue(local(stated?at:Math.min(Date.now(),at)<Date.now()-5*60000?Math.floor(Date.now()/300000)*300000:Math.min(Date.now(),at)))}>{stated?(fr?'Modifier l’heure':'Change time'):(fr?'À une autre heure ?':'Different time?')}</button></p>;
+  if(value===null)return <p data-done-time style={{margin:'-8px 0 8px'}}><button type="button" style={link} onClick={()=>setValue(local(stated||Date.now()-at>3*3600000/* round 125: hours later it opens on the plan's day, not today */?at:Math.min(Date.now(),at)<Date.now()-5*60000?Math.floor(Date.now()/300000)*300000:Math.min(Date.now(),at)))}>{stated?(fr?'Modifier l’heure':'Change time'):(fr?'À une autre heure ?':'Different time?')}</button></p>;
   const parsed=+new Date(value),valid=!!value&&Number.isFinite(parsed);
   return <p data-done-time style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-8px 0 8px'}}>
     <input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
     <button type="button" disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{if(parsed>Date.now())return;onChange(parsed);setValue(null);}}>{fr?'Enregistrer':'Set time'}</button>
+    {valid&&parsed>Date.now()&&<FutureTimeNote fr={fr}/>}
   </p>;
 }
+
+/** Round 125 (Hanna: a time still to come, "Set time" did nothing): why it is not taken. */
+function FutureTimeNote({fr}:{fr:boolean}){return <span role="status" data-future-time style={{flexBasis:'100%',fontSize:15,color:D.ash}}>{fr?'Cette heure est encore à venir\u00a0: vérifiez le jour.':'That time is still to come: check the day.'}</span>;}
 
 /** A timed action tapped more than 15 minutes after its planned time: two plain buttons, no primary between them, and
  *  "Different time?" beside them (round 26, owner B1.2: a late tap can mean "I forgot to tick" or "I mixed late"; only
@@ -627,10 +631,10 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
     {value===null
-      ?<span style={{display:'inline-flex',alignItems:'center',whiteSpace:'nowrap'}}><button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
+      ?<span style={{display:'inline-flex',alignItems:'center',whiteSpace:'nowrap'}}><button type="button" style={link} onClick={()=>setValue(local(Date.now()-plannedAt>3*3600000?plannedAt:Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
         {onNotYet&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-not-yet style={link} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button></>}</span>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
-        <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid&&parsed<=Date.now())onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
+        <button type="button" disabled={!valid} style={plain} onClick={()=>{/* Round 125: "Have you mixed?" asks when it was done (5:35pm typed read "Done at 6:15pm"). */if(valid&&parsed<=Date.now())onAt(parsed-(onTime?0:finishLeadMs??0));}}>{fr?'Enregistrer':'Set time'}</button>{valid&&parsed>Date.now()&&<FutureTimeNote fr={fr}/>}</>}
   </div>;
 }
 
@@ -2855,7 +2859,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 121 (p1: the mix answered hours late, the button said "Fold 1 · Now" under a bar saying "Fold 2" or "Shape"): when
     // the page due now is further on, and what lies between are folds already past, the button goes there.
     const between = directDue && nextPage ? dayOrder.slice(dayOrder.indexOf(readStep) + 1, dayOrder.indexOf(directDue)) : [];
-    if (!guidePreview && nextPage && directDue && directDue !== nextPage && between.length && pageDone(readStep) && between.every(k => !!foldOfPage(k) && !pageDone(k) && pageAt(k) < Date.now())) nextPage = directDue;
+    if (!guidePreview && nextPage && directDue && directDue !== nextPage && between.length && pageDone(readStep) && between.every(k => !pageDone(k) && pageAt(k) < Date.now()) /* round 125: whatever lies between, once past ("Fold 1 · Now" the next day) */) nextPage = directDue;
     if (nextPage) { const at = pageAt(nextPage), exact = !!foldOfPage(nextPage) && batchTimes, asked = pageActions(readStep).some(n => !stepIsDone(n) && !!timeOfStep(n) && dueNowAt(timeOfStep(n))),
       // A step still asking about itself leads: the one after it is never the brown one.
       dueNext = !guidePreview && !asked && !!at && dueNowAt(at, exact) && !pageDone(nextPage);
@@ -2901,7 +2905,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // "Ready when"), so no "grown by half to three quarters" under it (20 Nov 2026 round 6, Wei Ling).
     : (t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step);
   const riseSetupOnMix = directOn && !briefBulk && !!schedule.bulkFermStart;
-  const riseSetupBlock = riseSetupOnMix ? <div data-rise-setup><Section icon="" title={`${formatPlanClock(schedule.bulkFermStart, _fmtLocale)} · ${simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}`}><Steps items={riseSetupItems} /></Section></div> : null;
+  const riseSetupBlock = riseSetupOnMix ? <div data-rise-setup><Section icon="" title={`${formatClock(waitFrom(schedule.bulkFermStart), _fmtLocale)} · ${simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}`}><Steps items={riseSetupItems} /></Section></div> : null;
   /** Round 82: a page holds the shaping and the fridge (the shaping's own "cover and refrigerate" is then the fridge's
    *  part), or the shaping and the proof after it (its "cover and leave at room temperature" is the proof's part). */
   const fridgeOnShapePage = compoundPage && !!readPage && readPage.actions.slice(1).some(n => isFridgeIn(titleOfStep(n)));
