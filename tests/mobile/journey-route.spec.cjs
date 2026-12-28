@@ -171,6 +171,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (r
  await nav.getByRole('button',{name:L(/^Shopping/,/^Liste de courses/)}).first().tap();
  await expect(page2.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
  await expect(page2.getByRole('button',{name:L(/fillings/i,/garnitures/i)}).filter({visible:true})).toHaveCount(0);
+ // The list first (round 123: the check passed before the list was there).
+ await expect(page2.locator('[data-shop-row]:visible').first()).toBeVisible();await page2.waitForTimeout(500);
  await expect(page2.getByText(L(/avocado/i,/avocat/i)).filter({visible:true})).toHaveCount(0);
  await bar(page2).getByRole('button').last().tap();
  await expect(page2.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));

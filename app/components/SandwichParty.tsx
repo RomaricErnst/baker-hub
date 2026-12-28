@@ -178,7 +178,8 @@ export default function SandwichParty({calmForward, bakeLine, forward, prepBar, 
     <input aria-label={`${t('Quantité','Quantity')} ${tr(recipe.name)}`} type="number" inputMode="numeric" min={0} max={99} value={count(snapshot.qtys[recipe.id])} onChange={event=>setQuantity(recipe,Number(event.target.value))}/>
     <button className={styles.button} type="button" aria-label={`${t('Ajouter','Add one')} ${tr(recipe.name)}`} disabled={count(snapshot.qtys[recipe.id])>=99} onClick={()=>setQuantity(recipe,count(snapshot.qtys[recipe.id])+1)}>+</button>
   </div>;
-  const shopping = aggregateSandwichShopping(snapshot.qtys,snapshot.ingredientOverrides,family?.id);
+  // Round 123: a bread with no fillings buys none (saved tartines put avocado on a loaf's list: no family read as every family).
+  const shopping = aggregateSandwichShopping(family?snapshot.qtys:{},snapshot.ingredientOverrides,family?.id);
   const breadSlices = selected.reduce((sum,recipe)=>sum+(recipe.breadSlices??0)*count(snapshot.qtys[recipe.id]),0);
   const breadGrams = selected.reduce((sum,recipe)=>sum+recipe.breadGrams*count(snapshot.qtys[recipe.id]),0);
   // Baked weight cannot be inferred precisely from raw dough. Exceeding the
