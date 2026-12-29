@@ -192,7 +192,7 @@ test('no "not calibrated for enriched doughs" note remains', () => {
 test('enriched doughs knead longer by hand', () => {
   assert.equal(data.kneadMinFor('hand', 'brioche'), 25);
   assert.equal(data.kneadMinFor('hand', 'pain_mie'), 15);
-  assert.equal(data.kneadMinFor('stand', 'brioche'), data.kneadMinFor('stand', 'pain_complet'));
+  assert.equal(data.kneadMinFor('stand', 'brioche'), 20); // round 131: the butter goes in piece by piece
   assert.equal(data.kneadMinFor('hand', 'pain_complet'), data.MIXER_TYPES.hand.kneadMin);
 });
 

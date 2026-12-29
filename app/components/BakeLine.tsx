@@ -288,7 +288,10 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
   model.spells.filter(s => !s.preferment).forEach((s, i) => {
     const last = segs[segs.length - 1];
     const firstRoom = s.kind === 'room' && !segs.some(x => x.place !== 'pref');
-    if (last && last.place === s.kind && last.to === s.from) { last.to = s.to; last.label = `${last.label.replace(/\s\d.*$/, '')} ${durationWords(last.to - last.from, locale)}`; return; }
+    // Round 131 (Paul twice: a loaf shaped late read "Fridge 17¼ h" over a list saying 5 h 15 and 12 h): out, shaped and
+    // back within the quarter leaves no room time to draw, but the two fridge spells stay two.
+    const shapedBetween = !!last && model.rows.some(r => r.keys.some(k => /^divide/.test(k)) && Math.abs(+r.at - s.from) <= 15 * 60000);
+    if (last && last.place === s.kind && last.to === s.from && !(s.kind === 'fridge' && shapedBetween)) { last.to = s.to; last.label = `${last.label.replace(/\s\d.*$/, '')} ${durationWords(last.to - last.from, locale)}`; return; }
     segs.push({ key: `s${i}`, kind: s.kind, place: s.kind, from: s.from, to: s.to, label: s.kind === 'oven' ? '' : `${word(s.kind, firstRoom)} ${durationWords(s.to - s.from, locale)}` });
   });
   // The oven closes the strip even when the bake's length is not known.
