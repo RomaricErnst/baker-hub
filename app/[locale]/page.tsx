@@ -6,6 +6,7 @@ import { minutesPerPizza, finishMinutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import { BLOCKER_SHAPED } from '../utils/planShapes';
 import {usePageTop,pageBarsBottom,type PageAnchor} from '../hooks/usePageTop';
 import {rememberPlace,findPlace,type AnchorMemo} from '../utils/pageAnchor';
 import * as React from 'react';
@@ -3730,10 +3731,12 @@ export default function Home() {
   const prefermentRule=(at:number,from:PlanPoint,lastResort=false):RemainingAnswer|null=>{
     if(!commercialMethod||commercialMethod==='none')return null;
     const was=actionsOf(from.mix,from.bake,from.shape);
-    return remainingPlan({step:'preferment',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,
+    const ask=(last:boolean)=>remainingPlan({step:'preferment',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,
       prefWindow:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake,from.shape);return r?{ok:r.valid,actions:r.schedule?.availabilityActions??[]}:null;},
-      nights:nightCount,allowedNights:nightCount(was),lastResort});
+      nights:nightCount,allowedNights:nightCount(was),lastResort:last});
+    // TRIAL: a dough shaped by the busy times alone never ends with no plan for a step a little after 22:00.
+    return ask(lastResort)??(BLOCKER_SHAPED.has(styleKey??'')&&!lastResort?ask(true):null);
   };
   /** Round 117 (F1): the recipe of a dough not mixed yet, its poolish or biga as made: only the final dough is dosed anew
    *  (the rule `recipe` follows before the mix). */

@@ -368,17 +368,30 @@ export interface BlockerBuild { shape: DoughShape; bulkH: number | null; firstFr
  *  shaping at the first free moment after the busy time: the balls stay out when the bake is within their own time out
  *  (`maxOutH`), else go back in. The first rise is cut only when neither fits, by as little as clears the clash and never
  *  under `minBulkH`. No clock time decides: only the busy times. */
-export function selectBlockerShape(engine: ScheduleResult, build: (b: BlockerBuild) => ScheduleResult, o: { bakeAt: number; maxOutH: number; minOutH: number; fullBulkH: number; minBulkH: number; mayCut: boolean; keepShapedSpell: boolean }, j: ShapeJudge): ScheduleResult {
+export function selectBlockerShape(engine: ScheduleResult, build: (b: BlockerBuild) => ScheduleResult, o: { bakeAt: number; maxOutH: number; minOutH: number; fullBulkH: number; minBulkH: number; longestBulkH: number; shortSpellH: number; mayCut: boolean; keepShapedSpell: boolean }, j: ShapeJudge): ScheduleResult {
   if (!(j.spells(engine) > 0)) return engine;
   const ok = (p: ScheduleResult) => !p.preparationInvalid && j.spells(p) > 0 && !j.conflicts(p);
   const at = (bulkH: number | null): ScheduleResult | null => {
-    const one = build({ shape: 'shapeFirst', bulkH, firstFree: false });
-    if (ok(one) && j.spells(one) === 1) return one;
+    // A short interruption: the dough waits on the counter, within the published first rise (`longestBulkH`), rather than
+    // go into the fridge and out again.
+    for (let h = bulkH; ; h = (h ?? o.fullBulkH) + .25) {
+      if (h !== null && h > (bulkH ?? o.longestBulkH) + 1e-9) break;
+      const one = build({ shape: 'shapeFirst', bulkH: h, firstFree: false });
+      if (ok(one) && j.spells(one) === 1) return one;
+      if (bulkH !== null) break;
+    }
     const two = build({ shape: 'engine', bulkH, firstFree: true });
     const outH = (o.bakeAt - +two.divideBallTime) / 3600000;
     if (!o.keepShapedSpell && outH <= o.maxOutH && outH >= o.minOutH) {
       const stay = build({ shape: 'bulkCold', bulkH, firstFree: true });
       if (ok(stay) && Math.abs(+stay.divideBallTime - +two.divideBallTime) < 60000) return stay;
+    }
+    // A second fridge stay too short to serve (the engine's own limit, America's Test Kitchen: 4 to 24 h after balling):
+    // the whole dough stays in and is shaped when the balls would have come out.
+    const backH = two.coldRetard2Start && two.coldRetard2End ? (+two.coldRetard2End - +two.coldRetard2Start) / 3600000 : 0;
+    if (!o.keepShapedSpell && backH > 0 && backH < o.shortSpellH) {
+      const late = build({ shape: 'bulkCold', bulkH, firstFree: false });
+      if (ok(late) && j.spells(late) === 1) return late;
     }
     return ok(two) ? two : null;
   };

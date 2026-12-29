@@ -629,9 +629,9 @@ const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
  *  the shorter ones (1 outside that search). */
 let shorterProof = 1;
 /** TRIAL: the first rise (hours) and the shaping search of the blocker-shaped plan being built (selectBlockerShape). */
-let cutBulkH: number | null = null, shapeFirstFree = false, fullRiseOnly = false;
-/** TRIAL: plans built inside keep the whole first rise: a shorter one is looked for only when nothing else fits. */
-export function withFullFirstRise<T>(run: () => T): T { const was = fullRiseOnly; fullRiseOnly = true; try { return run(); } finally { fullRiseOnly = was; } }
+let cutBulkH: number | null = null, shapeFirstFree = false, riseFloorH = 0.5;
+/** TRIAL: plans built inside keep at least this first rise (hours; Infinity: the whole one). */
+export function withFirstRiseFloor<T>(hours: number, run: () => T): T { const was = riseFloorH; riseFloorH = Math.max(0.5, hours); try { return run(); } finally { riseFloorH = was; } }
 
 /** Longest final proof (apprêt) of a style's shaped pieces in this kitchen (hours).
  * A style with `shapedProofH24` (baguette, 20 Nov 2026 round 7) proofs at most that many
@@ -1866,7 +1866,7 @@ export function buildSchedule(
 }
 
 /** A yeast dough's first rise before the fridge, hours (the engine's own values). */
-const commercialFirstRiseH = (kitchenTemp: number): number => kitchenTemp >= 30 ? 0.5 : kitchenTemp >= 28 ? 0.75 : 1.5;
+export const commercialFirstRiseH = (kitchenTemp: number): number => kitchenTemp >= 30 ? 0.5 : kitchenTemp >= 28 ? 0.75 : 1.5;
 
 function buildScheduleShaped(
   startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
@@ -1884,12 +1884,12 @@ function buildScheduleShaped(
     styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
     roomAllowed: roomPlanAllowed(styleKey),
     bedtime: isSourdough && availabilityBlocks.some(b => bedtimeBlock(b) && +b.from >= +startTime && +b.from < +eatTime),
-    ...(BLOCKER_SHAPED.has(styleKey) && !isSourdough && planLadder !== 'off' && !(typeof exitLeadMin === 'object' && (isRoomShape(exitLeadMin) || exitLeadMin.oneTrip)) ? {
+    ...(BLOCKER_SHAPED.has(styleKey) && !isSourdough && planLadder !== 'off' && typeof exitLeadMin !== 'object' ? { // an entered amount's fit keeps its own shapes
       blockerShape: (engine: ScheduleResult, j: Parameters<typeof selectBlockerShape>[3]) => {
         const out = ballTimeOut(styleKey, kitchenTemp), full = commercialFirstRiseH(kitchenTemp);
         return selectBlockerShape(engine, b => { cutBulkH = b.bulkH; shapeFirstFree = b.firstFree;
           try { return buildWith(ball)('style', b.shape); } finally { cutBulkH = null; shapeFirstFree = false; } },
-          { bakeAt: +eatTime, maxOutH: out?.maxH ?? 0, minOutH: out?.minH ?? 0, fullBulkH: full, minBulkH: 0.5, mayCut: !fullRiseOnly && typeof exitLeadMin !== 'object', keepShapedSpell: shapedSpellChosen }, j);
+          { bakeAt: +eatTime, maxOutH: out?.maxH ?? 0, minOutH: out?.minH ?? 0, fullBulkH: full, minBulkH: riseFloorH, shortSpellH: SHORT_COLD_SPELL_MAX_H, longestBulkH: kitchenTemp < 28 && typeof exitLeadMin !== 'object' ? 2 : full, mayCut: riseFloorH < full && typeof exitLeadMin !== 'object', keepShapedSpell: shapedSpellChosen }, j);
       } } : {}),
     enteredRoom: isRoomShape(exitLeadMin),
     enteredOneTrip: typeof exitLeadMin === 'object' && !!exitLeadMin?.oneTrip,

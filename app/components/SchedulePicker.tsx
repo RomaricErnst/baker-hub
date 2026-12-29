@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withFullFirstRise, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withFirstRiseFloor, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -36,7 +36,7 @@ import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerT
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
-import { BLOCKER_SHAPED, BULK_RETARD_COOL_C, BULK_RETARD_COOL_SHARE, BULK_RETARD_MIN_SHARE, bulkRetardMinShare, OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
+import { BLOCKER_SHAPED, bedtimeBlock, BULK_RETARD_COOL_C, BULK_RETARD_COOL_SHARE, BULK_RETARD_MIN_SHARE, bulkRetardMinShare, OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
 import { applyEnabled, runApply, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
@@ -977,6 +977,8 @@ export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks
  * computeAndApplyRecommendation reads, as plain values (its props and state); the picker applies the result and the
  * page anchors an entered amount on the same result, so the anchor is the plan the picker shows for these inputs. */
 export interface CommercialPlanContext extends WarmupInputs {
+  /** TRIAL: the baker's own night is the only night (no 23:00–07:00 of the planner's beside it). */
+  ownNightOnly?: boolean;
   now: number;
   styleKey: string; kitchenTemp: number; fridgeTemp: number; flourStrength: number; tang: string;
   preheatMin: number; preheatExtraMin: number; exitLeadMin?: PlanShape; planLadder?: PlanLadder;
@@ -1015,7 +1017,7 @@ export function commercialPlanInput(c: CommercialPlanContext, candidateBlocks: A
   const input:EditInput={isSourdough:false,formulaValid:execution?c.formulaValid:undefined,completedMixAt:completedMixAt??(execution?.method==='none'?execution.actualAt:undefined),completedPrefermentAt:execution&&execution.method!=='none'?execution.actualAt:undefined,id:'mix',at:start,start,bake,now:c.now,
     blocks:candidateBlocks,kitchenTemp,preheatMin,exitLeadMin:c.exitLeadMin,planLadder:c.planLadder,preheatExtraMin:c.preheatExtraMin,mixerType:c.mixerType,styleKey,numItems:c.numItems,mixingBatches:c.mixingBatches,
     prefHours:hasPrefActive?c.prefOffsetH:0,hasPreferment:hasPrefActive,prefWindow:execution?.prefWindow??prefWindow,pins:execution&&execution.method!=='none'?{preferment:new Date(execution.actualAt)}:undefined,prefWarmupHours:requiredPrefWarmupH(planThermal(c,method,inFridge)),prefCooldownHours:requiredPrefCooldownH(planThermal(c,method,inFridge)),
-    preferDaytime:true,supported:!!STYLE_FERM_DEFAULTS[styleKey]&&(!getBreadProtocol(styleKey)||getBreadProtocol(styleKey)!.supportedPreferments.includes(method as 'none')),
+    preferDaytime:!c.ownNightOnly,supported:!!STYLE_FERM_DEFAULTS[styleKey]&&(!getBreadProtocol(styleKey)||getBreadProtocol(styleKey)!.supportedPreferments.includes(method as 'none')),
     window:bake=>{const bounds=c.yeastTiming?.(bake,candidateBlocks,method)??commercialReadinessWindow({...(STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK),styleKey,busy:overnight&&method==='none'&&candidateBlocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+bake-(completedMixAt??(execution?.method==='none'?execution.actualAt:c.now)))/3600000});return {from:bounds.from!==null?new Date(+bake-bounds.from*3600000):null,to:bounds.to!==null?new Date(+bake-bounds.to*3600000):null};},
     methodValid:times=>commercialPrefermentPlanValid({type:method,inFridge,mixTime:times.start,bakeTime:times.bake,offsetHours:times.prefHours,blocks:candidateBlocks,alreadyStarted:!!execution,mixCompleted:completedMixAt!==undefined}),
   };
@@ -1073,12 +1075,24 @@ export type AutomaticCommercialPlan =
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
-  const plan = () => withUsualShaping(() => automaticCommercialPlanGuarded(c, currentBlocks, et, overrides));
-  // TRIAL: a plan with the whole first rise and no clash first; a shorter rise only when there is none.
+  const plan = (own = false) => withUsualShaping(() => automaticCommercialPlanGuarded(own ? { ...c, ownNightOnly: true } : c, currentBlocks, et, overrides));
+  // TRIAL (owner's order, 29 Dec 2026): (1) clear of the busy times; (2) the cold time the style asks for; (3) fewest
+  // fridge trips (selectBlockerShape). A plan with the whole first rise stands while its cold reaches the style's own
+  // least useful cold (minColdH); below it, a plan with a shorter rise that chills longer takes over.
   if (!BLOCKER_SHAPED.has(c.styleKey) || !currentBlocks.length) return plan();
-  const full = withFullFirstRise(plan);
-  const clean = full.times && !buildSchedule(full.times.start, et, currentBlocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, c.exitLeadMin, c.planLadder).availabilityConflicts?.length;
-  return clean ? full : plan();
+  const full = withFirstRiseFloor(Infinity, () => plan());
+  const read = (p: AutomaticCommercialPlan) => { if (!p.times) return null;
+    const s = buildSchedule(p.times.start, et, currentBlocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, c.exitLeadMin, c.planLadder);
+    return { clear: !s.availabilityConflicts?.length && !s.preparationInvalid, cold: s.totalColdHours }; };
+  const calm = read(full);
+  if (calm?.clear && calm.cold >= (STYLE_FERM_DEFAULTS[c.styleKey]?.minColdH ?? 0)) return full;
+  // The least shortened first rise that gives a clear plan with more cold.
+  const own = currentBlocks.some(bedtimeBlock);
+  for (let floor = commercialFirstRiseH(c.kitchenTemp); floor >= .5 - 1e-9; floor -= .25) {
+    const other = withFirstRiseFloor(floor, () => plan(own)), then = read(other);
+    if (then?.clear && (!calm?.clear || then.cold > calm.cold)) return other;
+  }
+  return full;
 }
 function automaticCommercialPlanGuarded(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const plan = batchesClearOfNight(c, currentBlocks, et, automaticCommercialPlanE1(c, currentBlocks, et, overrides));
