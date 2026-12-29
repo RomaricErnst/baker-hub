@@ -2660,8 +2660,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return !aside || !page || page === key || !inList(page) ? null
       : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
   /** Round 130: beside the oven, the hands-on step before it that was never ticked; its page holds the tick. */
-  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null;
-    return hand && <button type="button" className="bh-act" data-hand-aside onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
+  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null, page = (n: number) => pageKeyOf(n) || n;
+    // Heating and cooking on one page (flatbreads): its own tick is there already.
+    if (hand && clockSteps().some(s => s.phase === 'cooking' && s.step !== hand.step && page(s.step) === page(hand.step))) return null;
+    return hand && <button type="button" className="bh-act" data-hand-aside style={{ whiteSpace: 'normal' }} onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
   /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
    *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
   const [ballsNotOut, setBallsNotOut] = useState(false);

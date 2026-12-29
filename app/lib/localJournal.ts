@@ -423,7 +423,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   // poolish or biga never recorded asked about before the mix, on its own page (C3).
   const open = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null
     : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at) });
-  const hand = open ? null : openHandStep(steps, now), handStep = hand ? steps.find(s => s.step === hand.step) : undefined, handTitle = handStep?.page ?? handStep?.title;
+  const hand = open ? null : openHandStep(steps, now), handStep = hand ? steps.find(s => s.step === hand.step && !steps.some(o => o.step !== s.step && o.phase === 'cooking' && !!s.page && o.page === s.page)) : undefined, handTitle = handStep?.page ?? handStep?.title;
   // Round 130 (Linh twice, Somchai: dinner moved, the balls to put back, Home said only "Next: Take the dough out").
   const out = [...steps].filter(s => s.phase !== 'cooking' && /^(?:Take the dough out|Sortir)/.test(s.title)).pop();
   const ballsBack = (entry.session?.remaining as { backLead?: unknown } | null | undefined)?.backLead !== undefined && !!out && !out.done && out.at > now;
