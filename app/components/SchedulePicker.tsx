@@ -979,6 +979,10 @@ export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks
 export interface CommercialPlanContext extends WarmupInputs {
   /** TRIAL: the baker's own night is the only night (no 23:00–07:00 of the planner's beside it). */
   ownNightOnly?: boolean;
+  /** TRIAL: the least cold (hours) the dough keeps after its biga: the biga takes the longest time that leaves it. */
+  doughColdFloorH?: number;
+  /** TRIAL: the shortest biga tried in this pass (hours, within its window). */
+  bigaLeastH?: number;
   now: number;
   styleKey: string; kitchenTemp: number; fridgeTemp: number; flourStrength: number; tang: string;
   preheatMin: number; preheatExtraMin: number; exitLeadMin?: PlanShape; planLadder?: PlanLadder;
@@ -1013,8 +1017,10 @@ export function commercialPlanInput(c: CommercialPlanContext, candidateBlocks: A
   const {execution,completedMixAt,styleKey,kitchenTemp,fridgeTemp,flourStrength,preheatMin}=c;
   const hasPrefActive=method==='poolish'||method==='biga';
   const entered=c.prefTiming?.(method,inFridge)??null;
-  const prefWindow=entered?{min:entered.min,max:entered.max}:commercialPrefermentWindow(method,inFridge,kitchenTemp,styleKey,fridgeTemp);
-  const input:EditInput={isSourdough:false,formulaValid:execution?c.formulaValid:undefined,completedMixAt:completedMixAt??(execution?.method==='none'?execution.actualAt:undefined),completedPrefermentAt:execution&&execution.method!=='none'?execution.actualAt:undefined,id:'mix',at:start,start,bake,now:c.now,
+  const ownWindow=entered?{min:entered.min,max:entered.max}:commercialPrefermentWindow(method,inFridge,kitchenTemp,styleKey,fridgeTemp),prefWindow=ownWindow&&{...ownWindow};
+  const floorH=c.doughColdFloorH;
+  if(c.bigaLeastH&&prefWindow)prefWindow.min=Math.max(prefWindow.min,c.bigaLeastH);
+  const input:EditInput={isSourdough:false,formulaValid:execution?c.formulaValid:floorH?schedule=>schedule.totalColdHours>=floorH:undefined,completedMixAt:completedMixAt??(execution?.method==='none'?execution.actualAt:undefined),completedPrefermentAt:execution&&execution.method!=='none'?execution.actualAt:undefined,id:'mix',at:start,start,bake,now:c.now,
     blocks:candidateBlocks,kitchenTemp,preheatMin,exitLeadMin:c.exitLeadMin,planLadder:c.planLadder,preheatExtraMin:c.preheatExtraMin,mixerType:c.mixerType,styleKey,numItems:c.numItems,mixingBatches:c.mixingBatches,
     prefHours:hasPrefActive?c.prefOffsetH:0,hasPreferment:hasPrefActive,prefWindow:execution?.prefWindow??prefWindow,pins:execution&&execution.method!=='none'?{preferment:new Date(execution.actualAt)}:undefined,prefWarmupHours:requiredPrefWarmupH(planThermal(c,method,inFridge)),prefCooldownHours:requiredPrefCooldownH(planThermal(c,method,inFridge)),
     preferDaytime:!c.ownNightOnly,supported:!!STYLE_FERM_DEFAULTS[styleKey]&&(!getBreadProtocol(styleKey)||getBreadProtocol(styleKey)!.supportedPreferments.includes(method as 'none')),
@@ -1075,22 +1081,35 @@ export type AutomaticCommercialPlan =
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
-  const plan = (own = false) => withUsualShaping(() => automaticCommercialPlanGuarded(own ? { ...c, ownNightOnly: true } : c, currentBlocks, et, overrides));
+  const plan = (own = false, floorH?: number, leastH?: number) => withUsualShaping(() => automaticCommercialPlanGuarded(own || floorH ? { ...c, ownNightOnly: own, doughColdFloorH: floorH, bigaLeastH: leastH, ...(leastH && c.bigaStorage === 'auto' ? { bigaStorage: 'fridge' as const } : {}) } : c, currentBlocks, et, overrides));
   // TRIAL (owner's order, 29 Dec 2026): (1) clear of the busy times; (2) the cold time the style asks for; (3) fewest
   // fridge trips (selectBlockerShape). A plan with the whole first rise stands while its cold reaches the style's own
   // least useful cold (minColdH); below it, a plan with a shorter rise that chills longer takes over.
-  if (!BLOCKER_SHAPED.has(c.styleKey) || !currentBlocks.length) return plan();
+  if (!BLOCKER_SHAPED.has(c.styleKey)) return plan();
   const full = withFirstRiseFloor(Infinity, () => plan());
   const read = (p: AutomaticCommercialPlan) => { if (!p.times) return null;
     const s = buildSchedule(p.times.start, et, currentBlocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, c.exitLeadMin, c.planLadder);
-    return { clear: !s.availabilityConflicts?.length && !s.preparationInvalid, cold: s.totalColdHours }; };
-  const calm = read(full);
-  if (calm?.clear && calm.cold >= (STYLE_FERM_DEFAULTS[c.styleKey]?.minColdH ?? 0)) return full;
+    // A preferment that would have started already is no plan.
+    const ahead = !!c.execution || !p.times.prefHours || +p.times.start - p.times.prefHours * 3600000 >= c.now;
+    return { clear: ahead && !s.availabilityConflicts?.length && !s.preparationInvalid, cold: s.totalColdHours, prefH: p.times.prefHours ?? 0,
+      night: newNightHandsOn([...(s.availabilityActions ?? []), ...(p.times.prefHours > 0 ? [{ id: 'preferment', at: new Date(+p.times.start - p.times.prefHours * 3600000) }] : [])], currentBlocks).length }; };
+  const calm = read(full), leastColdH = STYLE_FERM_DEFAULTS[c.styleKey]?.minColdH ?? 0;
+  if (calm?.clear && calm.cold >= leastColdH) return full;
+  // Biga and dough share the time to the bake: the biga gives up only the hours the dough lacks (within its own window).
+  if (c.prefermentType === 'biga' && !c.execution) {
+    const own = currentBlocks.some(bedtimeBlock);
+    // The longest biga first, two hours at a time down to the fridge's own least.
+    for (const night of own ? [false, true] : [false]) for (let h = bigaWindow(true).aim - 2; h >= bigaWindow(true).min; h -= 2) {
+      const shared = withFirstRiseFloor(Infinity, () => plan(night, leastColdH, h)), got = read(shared);
+      if (got?.clear && got.cold >= leastColdH && got.night <= (calm?.night ?? 0)) return shared;
+    }
+  }
+  if (!currentBlocks.length) return full;
   // The least shortened first rise that gives a clear plan with more cold.
   const own = currentBlocks.some(bedtimeBlock);
   for (let floor = commercialFirstRiseH(c.kitchenTemp); floor >= .5 - 1e-9; floor -= .25) {
     const other = withFirstRiseFloor(floor, () => plan(own)), then = read(other);
-    if (then?.clear && (!calm?.clear || then.cold > calm.cold)) return other;
+    if (then?.clear && (!calm?.clear || (then.cold > calm.cold && (c.prefermentType !== 'biga' || then.prefH >= Math.min(calm.prefH, bigaWindow(true).min))))) return other;
   }
   return full;
 }
