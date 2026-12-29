@@ -48,7 +48,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await expect(note).toHaveCount(0);
   await expect(page.locator('section[data-direct-step]:visible').first()).toContainText(L('5:45pm','17h45'));
   sheet=await rows();
-  await expect(sheet).toContainText(L(/8:30pm\s*Shape the balls and refrigerate/,/20h30\s*Façonner et mettre au frigo/));
+  await expect(sheet).toContainText(L(/8:15pm\s*Shape the balls and refrigerate/,/20h15\s*Façonner et mettre au frigo/));
  });
 
  test('4: Home asks about a 45-minute mix after an hour; the step answers from 15 minutes in',async({page})=>{

@@ -50,7 +50,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-recipe-choice]')).not.toContainText(L('Home oven','Four de cuisine'));
   await expect(page.locator('[data-recipe-choice]')).not.toContainText(L('instant yeast','levure instantanée'));
   // (3) The start carries its day, today included: Start Dough is tonight, Thursday.
-  await expect(page.locator('[data-start-soon]')).toHaveText(fr?/^Pétrir la pâte · jeu\. 20h00 · dans 1 h 45$/:/^Start Dough · Thu 8:00pm · in 1 h 45$/);
+  await expect(page.locator('[data-start-soon]')).toHaveText(fr?/^Pétrir la pâte · jeu\. 20h15 · dans 2 h$/:/^Start Dough · Thu 8:15pm · in 2 h$/);
   const soonBox=await page.locator('[data-start-soon]').evaluate(el=>({h:el.getBoundingClientRect().height,lh:parseFloat(getComputedStyle(el).lineHeight)||parseFloat(getComputedStyle(el).fontSize)*1.3}));
   expect(soonBox.h,'one line').toBeLessThanOrEqual(soonBox.lh*1.4);
   // (5) The sleep chip's pencil: larger, a target of at least 44 × 44 px.
@@ -119,7 +119,7 @@ for(const lang of ['en','fr']){
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?'Aperçu':'Preview',{timeout:20000}); // round 78: the start is "All steps"' line
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
-  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début jeu\. 20h00$/:/^Preview · starts Thu 8:00pm$/);
+  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début jeu\. 20h15$/:/^Preview · starts Thu 8:15pm$/);
   await page.keyboard.press('Escape');
   // Round 72 (7): the pointer is the Recipe's quiet line, not the preheat step.
   await page.locator('.bh-bake-navigator-trigger').first().tap();

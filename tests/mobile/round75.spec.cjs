@@ -34,9 +34,9 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T10:30'),store:contemporary,lang});
   await toSection(page,L(/^Recipe/,/^Recette/));
   const row=page.locator('[data-key-time="folds"]');
-  await expect(row.locator('[data-plan-time]')).toHaveText(L('5:08–5:21pm','17h08–17h21'));
+  await expect(row.locator('[data-plan-time]')).toHaveText(L('5:08–5:51pm','17h08–17h51'));
   const name=row.locator('[data-key-folds]');
-  await expect(name).toHaveText(L('Fold both batches','Rabat par pétrissée'));
+  await expect(name).toHaveText(L('2 folds per batch','2 rabats par pétrissée'));
   const b=await name.boundingBox(),r=await row.boundingBox();
   expect(b.x+b.width).toBeLessThanOrEqual(r.x+r.width+0.5);
   await expect(page.locator('[data-key-times]')).not.toContainText(L('5:00pm','17h00'));

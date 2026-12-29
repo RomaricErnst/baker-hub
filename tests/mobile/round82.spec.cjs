@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path');
 
 // 20 Dec 2026 round 82 (CLAUDE.md, round 82; owner-approved 19 Dec: "Group instructions when convenient, but preserve every
 // independently timed action and reminder"): one page per kitchen visit. The classic Neapolitan (r73 fixture: Thu 20:00
-// mix, rise with folds 21:15 and 21:45, 22:30 shape, 22:45 into the fridge, Fri 17:15 take-out, 18:45 preheat, 19:30 bake):
+// mix, rise with folds 21:15 and 21:45, 22:15 shape, 22:30 into the fridge, Fri 17:15 take-out, 18:45 preheat, 19:30 bake):
 // the shaping and the fridge are one page with two named controls, each ticked on its own; the folds are two pages; the
 // preheat stays its own page; a reload keeps the ticks; Home and the bar name the individual action. EN/FR, 320 and 390.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
@@ -50,15 +50,15 @@ for(const lang of ['en','fr']){
  const PAGE=L('Shape the balls and refrigerate','Façonner et mettre au frigo');
 
  test(`${lang}: the shaping and the fridge are one page with two named controls; ticking the second leaves the first; a reload keeps it`,async({page})=>{
-  await boot(page,{at:SGT('2026-12-17T22:35'),lang});
+  await boot(page,{at:SGT('2026-12-17T22:20'),lang});
   await toSection(page,fr?/^Préparation/:/^Preparation/);
-  // The due page: the shaping (22:30) and the fridge (22:45), one kitchen visit, named by both.
+  // The due page: the shaping (22:15) and the fridge (22:30), one kitchen visit, named by both.
   await expect(title(page)).toHaveText(PAGE,{timeout:20000});
   await expect(head(page)).toHaveCount(1);
-  await expect(head(page).locator('[data-direct-when]')).toContainText(L('10:30pm · 15 min','22h30 · 15 min'));
+  await expect(head(page).locator('[data-direct-when]')).toContainText(L('10:15pm · 15 min','22h15 · 15 min'));
   await expect(head(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
   // Each action keeps its own line (time and title) and its own named control.
-  await expect(page.locator('[data-direct-action]:visible')).toHaveText([`${L('10:30pm','22h30')}${SHAPE}`,`${L('10:45pm','22h45')}${FRIDGE}`]);
+  await expect(page.locator('[data-direct-action]:visible')).toHaveText([`${L('10:15pm','22h15')}${SHAPE}`,`${L('10:30pm','22h30')}${FRIDGE}`]);
   await expect(controls(page)).toHaveCount(2);await expect(ctl(page,SHAPE)).toHaveText(L('Shaping done','Façonnage fait'));await expect(ctl(page,FRIDGE)).toHaveText(L('Balls in the fridge','Pâtons au frigo')); // round 114: the one due is in the bar, the other on its own line
   for(const c of await controls(page).all()){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await oneLine(c);}
   // The readiness sign of the rise sits on this page, in the instruction.
@@ -66,8 +66,8 @@ for(const lang of ['en','fr']){
   // Coordinator 2: one sentence per fact: the shaping's own "cover and refrigerate" goes when the fridge is on the page.
   await expect(page.locator('section[data-guide-title="'+SHAPE+'"]:visible')).not.toContainText(L('Cover and put in the fridge until the time shown','Couvrez et mettez au frigo jusqu’à l’heure indiquée'));
   await expect(page.locator('section[data-guide-title="'+FRIDGE+'"]:visible')).toContainText(L('Cover the container or tray tightly','Couvrez bien la boîte'));
-  // The green line names the 22:45 action, inside the page, until it is confirmed (owner's pass case at 22:35).
-  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
+  // The green line names the 22:30 action, inside the page, until it is confirmed (owner's pass case at 22:20).
+  await expect(page.getByText(L('10:30pm','22h30')).filter({visible:true}).first()).toBeVisible();
   // One Tips / Ask row for the page, one brown button.
   await expect(page.locator('[data-step-footer]:visible')).toHaveCount(1);
   await expect(bar(page).locator('[data-step-next]')).toHaveCount(1);
@@ -76,19 +76,19 @@ for(const lang of ['en','fr']){
   const before=await ticks(page);
   // Tick the fridge: its own control reads its time and Undo; the shaping stays to do.
   await ctl(page,FRIDGE).locator('input').check();
-  await expect(ctl(page,FRIDGE)).toHaveText(L('In fridge at 10:45pmUndo','Au frigo à 22h45Annuler'));
+  await expect(ctl(page,FRIDGE)).toHaveText(L('In fridge at 10:30pmUndo','Au frigo à 22h30Annuler'));
   await expect(ctl(page,SHAPE)).toHaveText(L('Shaping done','Façonnage fait'));
   await expect(ctl(page,SHAPE).locator('input')).not.toBeChecked();
   await oneLine(ctl(page,FRIDGE));
-  // Coordinator 3 (a): one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45; until 22:45 has
-  // passed the bar says the plain rest state (never "since" a time still ahead), then "since 10:45pm".
+  // Coordinator 3 (a): one time for one fact: the tap within 15 minutes is recorded at the plan's 22:30; until 22:30 has
+  // passed the bar says the plain rest state (never "since" a time still ahead), then "since 10:30pm".
   const navBar=page.locator('.bh-bake-navigator-trigger').first();
   await expect(navBar).toContainText(L('out at 5:15pm','sortie à 17h15')/* round 114: said in full, for a screen reader */);
   await expect(navBar).not.toContainText(L('since','depuis'));
   // Coordinator 4 (b): nothing is due (the dough rests until the take-out): the green "Next", no "Back to".
   await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
   await page.clock.fastForward('00:16:00');
-  await expect(navBar).toContainText(L('since 10:45pm','depuis 22h45'),{timeout:15000});
+  await expect(navBar).toContainText(L('since 10:30pm','depuis 22h30'),{timeout:15000});
   await expect(navBar).not.toContainText(L('10:35pm','22h35'));
   // Refrigeration recorded: tomorrow is next.
   await nextIs(page,expect,L('Dough out','Sortir les pâtons')/* round 114: the bar's short name */,L('Fri 5:15pm','ven. 17h15'));
@@ -122,7 +122,7 @@ for(const lang of ['en','fr']){
   // One row per page; the merged page carries its two actions and times.
   await expect(sheet.locator('[data-sheet-row]')).toHaveCount(7);
   await expect(sheet.locator('[data-sheet-row]').nth(3)).toContainText(PAGE);
-  await expect(sheet.locator('[data-sheet-actions]')).toHaveText(L('10:30pm Shape the balls · 10:45pm Into the fridge','22h30 Façonner · 22h45 Pâtons au frigo'));
+  await expect(sheet.locator('[data-sheet-actions]')).toHaveText(L('10:15pm Shape the balls · 10:30pm Into the fridge','22h15 Façonner · 22h30 Pâtons au frigo'));
   await expect(sheet.locator('[data-sheet-wait]').first()).toBeVisible();
   await shot(page,`all-steps-${lang}`);
   await sheet.locator('[data-sheet-row]').first().tap();
@@ -159,7 +159,7 @@ for(const lang of ['en','fr']){
   await expect(fold).toHaveCount(1);
   await expect(fold).toHaveText(L('Fold done','Rabat fait'));
   await oneLine(fold);
-  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:15pm','22h15'));
   // Coordinator (b): fold 2 is due; read from fold 1 (before it), the way back names it.
   await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(L('Fold 1','Rabat 1'));
@@ -168,8 +168,8 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Fold 2','Rabat 2'));
   await fold.locator('input').check();
   await expect(fold).toHaveText(L('Folded at 9:45pmUndo','Rabat fait à 21h45Annuler'));
-  // 22:35: the bar names the shaping (one action), never the page's name.
-  await page.clock.setSystemTime(new Date(SGT('2026-12-17T22:35')));
+  // 22:20: the bar names the shaping (one action), never the page's name.
+  await page.clock.setSystemTime(new Date(SGT('2026-12-17T22:20')));
   await page.reload();
   const res=page.locator(HOME_RESUME).first();
   if(await res.isVisible({timeout:3000}).catch(()=>false))await res.tap();
