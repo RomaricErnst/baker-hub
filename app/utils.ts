@@ -7,7 +7,7 @@ import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, isDeepNight, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
-import { bedtimeBlock, bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
+import { BLOCKER_SHAPED, selectBlockerShape, bedtimeBlock, bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
   type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
 export { bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
 // ══════════════════════════════════════════
@@ -628,6 +628,10 @@ const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
 /** Round 131: a brioche's full rise is wanted, not demanded: where it puts the take-out in a busy time, buildSchedule tries
  *  the shorter ones (1 outside that search). */
 let shorterProof = 1;
+/** TRIAL: the first rise (hours) and the shaping search of the blocker-shaped plan being built (selectBlockerShape). */
+let cutBulkH: number | null = null, shapeFirstFree = false, fullRiseOnly = false;
+/** TRIAL: plans built inside keep the whole first rise: a shorter one is looked for only when nothing else fits. */
+export function withFullFirstRise<T>(run: () => T): T { const was = fullRiseOnly; fullRiseOnly = true; try { return run(); } finally { fullRiseOnly = was; } }
 
 /** Longest final proof (apprêt) of a style's shaped pieces in this kitchen (hours).
  * A style with `shapedProofH24` (baguette, 20 Nov 2026 round 7) proofs at most that many
@@ -1229,7 +1233,7 @@ function buildSchedulePhases(
   // that independent of the commercial dough minimum. This temperature
   // adjustment is a planning estimate; the protocol still uses rise cues.
   // A baker-chosen starter % scales this bulk (starterBulkFactor, 1 by default).
-  const commercialBulkH = isVeryHot ? 0.5 : isTropical ? 0.75 : 1.5;
+  const commercialBulkH = cutBulkH ?? commercialFirstRiseH(kitchenTemp);
   const initialBulkH = isSourdough
     ? sourdoughBulkH(styleKey, kitchenTemp) * starterFactor
     : rtScale === 1 || proofFit ? commercialBulkH : Math.max(0.5, Math.round(commercialBulkH * rtScale * 4) / 4);
@@ -1363,7 +1367,7 @@ function buildSchedulePhases(
     // proof. Keep the existing bulk/folds and total cold budget. The 15-minute
     // floor separates the two fridge actions; it is not a maturation minimum.
     const flexibleColdSplit = ['neapolitan', 'contemporary', 'newyork', 'pizza_romana'].includes(styleKey);
-    const searchDivideFrom = !shapeFirst && relevantBlocks.length && flexibleColdSplit && divideIsBlocked(r15(earliestDivide))
+    const searchDivideFrom = !shapeFirst && relevantBlocks.length && flexibleColdSplit && (shapeFirstFree || divideIsBlocked(r15(earliestDivide)))
       ? new Date(+coldRetard1Start + 15 * 60000) : earliestDivide;
     let divideBallTime: Date = earliestDivide;
     let availableDivide: Date | null = null;
@@ -1861,6 +1865,9 @@ export function buildSchedule(
     && fridgeSpellCount(longer) === fridgeSpellCount(plan) && Math.abs(out(longer) - out(plan)) <= (own - usual) * 60000 ? longer : plan;
 }
 
+/** A yeast dough's first rise before the fridge, hours (the engine's own values). */
+const commercialFirstRiseH = (kitchenTemp: number): number => kitchenTemp >= 30 ? 0.5 : kitchenTemp >= 28 ? 0.75 : 1.5;
+
 function buildScheduleShaped(
   startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
   kitchenTemp: number, preheatMin: number, mixerType: MixerType, styleKey: string, numItems: number | undefined,
@@ -1877,6 +1884,13 @@ function buildScheduleShaped(
     styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
     roomAllowed: roomPlanAllowed(styleKey),
     bedtime: isSourdough && availabilityBlocks.some(b => bedtimeBlock(b) && +b.from >= +startTime && +b.from < +eatTime),
+    ...(BLOCKER_SHAPED.has(styleKey) && !isSourdough && planLadder !== 'off' && !(typeof exitLeadMin === 'object' && (isRoomShape(exitLeadMin) || exitLeadMin.oneTrip)) ? {
+      blockerShape: (engine: ScheduleResult, j: Parameters<typeof selectBlockerShape>[3]) => {
+        const out = ballTimeOut(styleKey, kitchenTemp), full = commercialFirstRiseH(kitchenTemp);
+        return selectBlockerShape(engine, b => { cutBulkH = b.bulkH; shapeFirstFree = b.firstFree;
+          try { return buildWith(ball)('style', b.shape); } finally { cutBulkH = null; shapeFirstFree = false; } },
+          { bakeAt: +eatTime, maxOutH: out?.maxH ?? 0, minOutH: out?.minH ?? 0, fullBulkH: full, minBulkH: 0.5, mayCut: !fullRiseOnly && typeof exitLeadMin !== 'object', keepShapedSpell: shapedSpellChosen }, j);
+      } } : {}),
     enteredRoom: isRoomShape(exitLeadMin),
     enteredOneTrip: typeof exitLeadMin === 'object' && !!exitLeadMin?.oneTrip,
     // Round 53: a levain window no longer than the same-day room plan's (hot kitchen, sameDayLevainWindowH) is that plan.

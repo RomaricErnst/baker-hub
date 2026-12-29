@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withFullFirstRise, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -36,7 +36,7 @@ import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerT
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
-import { BULK_RETARD_COOL_C, BULK_RETARD_COOL_SHARE, BULK_RETARD_MIN_SHARE, bulkRetardMinShare, OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
+import { BLOCKER_SHAPED, BULK_RETARD_COOL_C, BULK_RETARD_COOL_SHARE, BULK_RETARD_MIN_SHARE, bulkRetardMinShare, OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
 import { applyEnabled, runApply, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
@@ -1073,7 +1073,12 @@ export type AutomaticCommercialPlan =
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
-  return withUsualShaping(() => automaticCommercialPlanGuarded(c, currentBlocks, et, overrides));
+  const plan = () => withUsualShaping(() => automaticCommercialPlanGuarded(c, currentBlocks, et, overrides));
+  // TRIAL: a plan with the whole first rise and no clash first; a shorter rise only when there is none.
+  if (!BLOCKER_SHAPED.has(c.styleKey) || !currentBlocks.length) return plan();
+  const full = withFullFirstRise(plan);
+  const clean = full.times && !buildSchedule(full.times.start, et, currentBlocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, c.exitLeadMin, c.planLadder).availabilityConflicts?.length;
+  return clean ? full : plan();
 }
 function automaticCommercialPlanGuarded(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const plan = batchesClearOfNight(c, currentBlocks, et, automaticCommercialPlanE1(c, currentBlocks, et, overrides));
