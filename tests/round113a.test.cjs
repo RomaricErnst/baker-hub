@@ -21,15 +21,18 @@ const build = (mix, bake, shape, extra = 0) => U.withLongerPreheat(U.buildSchedu
 const recipeFor = plan => U.calculateRecipe('neapolitan', 'home_oven_standard', 6, 260, 21, 'normal', plan, 6, 'instant', 'custom', 'hand');
 const yeast = plan => recipeFor(plan).yeast.convertedGrams;
 const WINDOW = { min: 9.5, max: 13 };
-const prefermentAt = at => R.remainingPlan({ step: 'preferment', at, planned: { mix: MIX, bake: BAKE }, doughMs: BAKE - MIX, prefWindow: WINDOW,
-  check: (mix, bake) => ({ ok: +mix - at >= WINDOW.min * H && +mix - at <= WINDOW.max * H, actions: build(+mix, +bake).availabilityActions }), nights, allowedNights: nights(build(MIX, BAKE).availabilityActions) });
+const prefermentAt = (at, steps) => R.remainingPlan({ step: 'preferment', at, planned: { mix: MIX, bake: BAKE }, doughMs: BAKE - MIX, prefWindow: WINDOW,
+  check: (mix, bake) => ({ ok: +mix - at >= WINDOW.min * H && +mix - at <= WINDOW.max * H, actions: build(+mix, +bake).availabilityActions }), nights, allowedNights: { ...nights(build(MIX, BAKE).availabilityActions), ...(steps ? { steps } : {}) } });
 /** A dough mixed at `at` with the yeast of the plan it was weighed for. */
 const mixedAt = (at, used = yeast(build(MIX, BAKE)), bakeAt = BAKE) => R.remainingPlan({ step: 'mix', at, planned: { mix: MIX, bake: bakeAt }, doughMs: BAKE - MIX, prefWindow: null,
   check: (mix, bake) => { const plan = build(+mix, +bake), need = yeast(plan); const ok = E.recordedYeastFits(used, need, YEAST_DOSE_B); return { ok, early: !ok && used > need, actions: plan.availabilityActions }; },
   nights, allowedNights: nights(build(at, bakeAt).availabilityActions) });
 
 test('R1, R4 · p7 finding 1: a poolish made at 10:00 for 7:00 moves the mix to the nearest its window allows; dinner stays', () => {
-  const plan = prefermentAt(CET('2027-01-15T10:00'));
+  // Round 132: the balls go in at 22:04 there (they were shaped at 1:45am), a little past 22:00, so the page asks again
+  // with such a step allowed (`prefermentRule`): the same mix, dinner kept.
+  assert.equal(prefermentAt(CET('2027-01-15T10:00')), null);
+  const plan = prefermentAt(CET('2027-01-15T10:00'), Infinity);
   assert.deepEqual(plan, { mix: CET('2027-01-15T19:30'), bake: BAKE, sameBake: true, ok: true });
   // An hour late the planned mix is still in the window: nothing moves.
   assert.deepEqual(prefermentAt(CET('2027-01-15T08:00')), { mix: MIX, bake: BAKE, sameBake: true, ok: true });

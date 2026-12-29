@@ -71,7 +71,7 @@ test('the cold-phase pitfall appears only when the plan has a long cold rest',()
  // 30 °C, 7 h: since round 8 the hot same-day plan has one fridge spell, the shaped balls' (6 h is room-only now).
  const short=plan(30,7),long=plan(20,30);
  assert.ok((short.coldRetard1Start||short.coldRetard2Start)&&short.totalColdHours>0&&short.totalColdHours<8,'short cold plan');
- assert.ok(long.coldRetard1Start&&long.totalColdHours>=8,'long cold plan');
+ assert.ok((long.coldRetard1Start||long.coldRetard2Start)&&long.totalColdHours>=8,'long cold plan');
  assert.doesNotMatch(render('neapolitan','en',{kitchen:30,schedule:short}),/Rushing the cold phase/);
  assert.doesNotMatch(render('neapolitan','fr',{kitchen:30,schedule:short}),/Précipiter la phase froide/);
  assert.doesNotMatch(render('neapolitan','en',{kitchen:20,schedule:long}),/Rushing the cold phase/);

@@ -218,7 +218,7 @@ test('round 44: each option says in words how many steps fall in the busy time, 
  assert.equal(L.busyStepsLine(model,[night],'en'),'No steps while you sleep');
  assert.equal(L.busyStepsLine(model,[night],'fr'),'Aucune étape pendant la nuit');
  // Two night steps: a Keep plan kneaded at 10pm.
- const late=utils.buildSchedule(at(4,21,30),new Date(+bake-150*60000),[night],22,45,'hand','neapolitan',4,1,undefined,1,undefined,'all');
+ const late=utils.buildSchedule(at(4,22,15)/* round 132: a 21:30 mix now fits before the night */,new Date(+bake-150*60000),[night],22,45,'hand','neapolitan',4,1,undefined,1,undefined,'all');
  const ev=keyPlanEvents(late.availabilityActions,false,{});const f=ev.find(e=>e.key==='mix');
  const busy=(k,t)=>busyHit({id:k,at:t},+night.from,+night.to);
  const keep=L.buildBakeLine({locale:'en',start:f.at,startKey:'mix',startLabel:f.label,steps:ev.filter(e=>e!==f).map(e=>({key:e.key,at:e.at,label:e.label,busy:busy(e.key,e.at)})),bakeAt:new Date(+bake-150*60000),actions:late.availabilityActions,blocks:[night]});

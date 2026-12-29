@@ -140,9 +140,10 @@ for(const locale of ['en','fr']){
   const errors=await open(page,data,locale,B3_NOW,8);
   const close=page.locator('[data-preferment-too-close]:visible');
   await expect(close).toBeVisible({timeout:30000});
-  await expect(close.locator('p')).toHaveText(fr?/^Une biga au frigo demande environ/:/^A biga in the fridge needs about/);
+  // Round 132: one line, then what fits, best first.
+  await expect(close.locator('p')).toHaveText(fr?/^Pas assez de temps pour une bonne biga/:/^Not enough time for a good biga/);
   const options=close.locator('[data-preferment-fallback]');
-  await expect(options).toHaveCount(4);
+  await expect(options).toHaveCount(3); // round 132: a poolish would leave the dough under 12 h of cold, so it is not offered
   await expect(close.locator('[data-preferment-fallback="cool"]')).toHaveText(L(fr,'Keep the biga, in a cool spot at 16–18 °C','Garder la biga, dans un endroit frais à 16–18 °C'));
   // Light: no primary button inside the sheet.
   await expect(close.locator('.bh-apply-plan')).toHaveCount(0);

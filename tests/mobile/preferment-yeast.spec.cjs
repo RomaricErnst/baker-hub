@@ -103,7 +103,7 @@ test('the final dough of a poolish takes an entered amount and the mix moves wit
  const final=fineTune.locator('[data-yeast-override] input');
  const auto=Number((await final.getAttribute('placeholder')).match(/^([\d.]+) · auto$/)[1]);
  // Round 11 (D2): up to the readiness band the fridge absorbs an amount at the calculated knead; four times the yeast cannot be absorbed.
- await final.fill(String(Math.round(auto*4*1000)/1000));await final.blur();
+ await final.fill(String(Math.round(auto*3.5*1000)/1000)/* round 132: the calculated amount is a little higher; the limit (0.76 %) is unchanged */);await final.blur();
  await expect.poll(async()=>(await stored(page)).yeastPctOverride).toBeGreaterThan(0);
  // Round 13 (item 7): four times the yeast is more, so no "less yeast, longer rise".
  // Round 17 (finding 5): when its plan has night steps the one night line replaces the helper line.

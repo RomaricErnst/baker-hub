@@ -4,7 +4,8 @@ const {utils}=require('./load-production.cjs');
 const {isTimeBlocked, actionConflicts, findAvailabilityConflicts}=require('../app/utils/scheduleAvailability.ts');
 const date=s=>new Date(`2026-09-${s}Z`);
 const block=(from,to)=>({from:date(from),to:date(to),label:'Busy'});
-const input=(blocks=[],mixerType='hand')=>({startTime:date('27T16:00'),eatTime:date('28T18:00'),availabilityBlocks:blocks,kitchenTemp:22,preheatMin:60,mixerType,styleKey:'neapolitan',now:date('26T12:00')});
+const input=(blocks=[],mixerType='hand')=>({startTime:date('27T16:00'),eatTime:date('28T18:00'),availabilityBlocks:blocks,kitchenTemp:22,preheatMin:60,mixerType,styleKey:'newyork'/* round 132: Neapolitan follows the busy times alone (round132.test) */,now:date('26T12:00')});
+const nea=(...a)=>({...input(...a),styleKey:'neapolitan'});
 const build=i=>utils.buildSchedule(i.startTime,i.eatTime,i.availabilityBlocks,i.kitchenTemp,i.preheatMin,i.mixerType,i.styleKey);
 
 test('availability has half-open points/spans and ignores completed history',()=>{
@@ -17,19 +18,19 @@ test('availability has half-open points/spans and ignores completed history',()=
 });
 
 test('known mixing spans catch interruptions but passive autolyse stays free',()=>{
- const passive=build(input([block('27T16:05','27T16:30')]));
+ const passive=build(nea([block('27T16:05','27T16:30')]));
  assert.equal(passive.availabilityConflicts.length,0);
- const final=build(input([block('27T16:35','27T16:38')]));
+ const final=build(nea([block('27T16:35','27T16:38')]));
  assert.ok(final.availabilityConflicts.some(c=>c.action.id==='mix-finish'));
- const machine=build(input([block('27T16:05','27T16:10')],'stand'));
+ const machine=build(nea([block('27T16:05','27T16:10')],'stand'));
  assert.ok(machine.availabilityConflicts.some(c=>c.action.id==='mix'));
- const plain=build(input());
+ const plain=build(nea());
  assert.equal(plain.mixingDurationH,40/60);
  assert.deepEqual(plain.availabilityActions.filter(a=>a.id.startsWith('mix')).map(a=>[a.at.toISOString(),a.end.toISOString()]),[
  ['2026-09-27T16:00:00.000Z','2026-09-27T16:02:00.000Z'],
  ['2026-09-27T16:32:00.000Z','2026-09-27T16:40:00.000Z'],
  ]);
- const noKnead=build(input([block('27T16:00','27T16:05')],'no_knead'));
+ const noKnead=build(nea([block('27T16:00','27T16:05')],'no_knead'));
  assert.ok(noKnead.availabilityConflicts.some(c=>c.action.id==='mix'&&!c.action.end));
 });
 
@@ -53,7 +54,7 @@ test('split cold keeps both phases, scans shaping span, and only repairs affecte
  assert.ok(+repaired.coldRetard2End>+exit);
  assert.equal(repaired.availabilityConflicts.length,0);
  // Round 59: Neapolitan balls keep at least their minimum time out of the fridge (to the bake), not 1 h of proof before the preheat.
- assert.ok(+repaired.bakeStart-+repaired.coldRetard2End>=utils.ballTimeOut('neapolitan',22).minH*3600000);
+ assert.ok(+repaired.bakeStart-+repaired.coldRetard2End>=utils.ballTimeOut('newyork',22).minH*3600000);
 });
 
 test('impossible same-bake cold exit stays a conflict; explicit repair is rebuilt and verified',()=>{
@@ -99,7 +100,7 @@ test('blocked late shaping moves earlier without sacrificing the second cold',()
  assert.ok(+s.coldRetard2Start<+date('27T22:00'));
  assert.ok(+s.divideBallTime>=+s.coldRetard1Start);
  assert.ok(+s.coldRetard2End-+s.coldRetard2Start>=2*3600000);
- assert.ok(+s.bakeStart-+s.coldRetard2End>=utils.ballTimeOut('neapolitan',22).minH*3600000); // round 59: the balls' minimum time out
+ assert.ok(+s.bakeStart-+s.coldRetard2End>=utils.ballTimeOut('newyork',22).minH*3600000); // round 59: the balls' minimum time out
  assert.equal(+s.bakeStart,+i.eatTime);
  const impossible=build(input([block('27T18:00','28T15:00')]));
  assert.ok(impossible.coldRetard1Start&&impossible.coldRetard2Start);

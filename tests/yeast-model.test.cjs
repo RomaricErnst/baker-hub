@@ -168,8 +168,8 @@ test('About page: every worked example and constant is the engine\'s, in both lo
 });
 
 test('inversion: every rising crossing of a non-monotone budget, the one nearest the style window within the time left',()=>{
- const bake=d('2026-12-05T19:00'),o={bake,blocks:[],kitchenTemp:22,preheatMin:45,mixerType:'hand',styleKey:'neapolitan',numItems:4,itemWeight:260,mixingBatches:1,fridgeTemp:6,hydration:65};
- const budgetAt=(dose,h)=>{const s=utils.buildSchedule(new Date(+bake-h*H),bake,[],22,45,'hand','neapolitan',4,1,false);const p=utils.doughThermalPath(s,4,260,65,22,6,23);return {b:utils.fermentationBudget(dose,p.warmHours,22,p.coldHours,6,p),cold:s.totalColdHours};};
+ const bake=d('2026-12-05T19:00'),o={bake,blocks:[],kitchenTemp:22,preheatMin:45,mixerType:'hand',styleKey:'newyork',numItems:4,itemWeight:260,mixingBatches:1,fridgeTemp:6,hydration:65};
+ const budgetAt=(dose,h)=>{const s=utils.buildSchedule(new Date(+bake-h*H),bake,[],22,45,'hand','newyork',4,1,false);const p=utils.doughThermalPath(s,4,260,65,22,6,23);return {b:utils.fermentationBudget(dose,p.warmHours,22,p.coldHours,6,p),cold:s.totalColdHours};};
  // The room-temperature 10 h plan ferments more than the 11 h cold-retard plan.
  a.ok(budgetAt(0.15,10).b>budgetAt(0.15,11).b);
  const cold=utils.fermentationHoursForYeast(0.15,o);

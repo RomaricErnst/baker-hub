@@ -62,23 +62,23 @@ test('E1 in the night rules: the baker\'s own nights read E1, the clock night ke
 
 test('E1 in the engine: shaping may end at 23:00 and the balls go in at 23:00 under a 23:00 night (shaping that would cross it moves)', () => {
   const nights = [night, { label: 'Friday night', from: SG('2026-11-27T23:00:00'), to: SG('2026-11-28T07:00:00') }];
-  const s = utils.buildSchedule(at('20:15'), SG('2026-11-27T11:30:00'), nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
+  const s = utils.buildSchedule(at('20:30')/* round 132 */, SG('2026-11-27T11:30:00'), nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
   const byId = Object.fromEntries(s.availabilityActions.map(a => [a.id, a]));
   assert.equal(hhmm(byId.divide.at), 'Thu 22:45'); assert.equal(+byId.divide.end, +night.from);
   assert.equal(+byId['cold-in-2'].at, +night.from);
   assert.deepEqual(s.availabilityConflicts, []);
   // Fifteen minutes later the shaping would cross 23:00: it is not planned there (no long step overlaps the night).
-  const later = utils.buildSchedule(at('20:30'), SG('2026-11-27T11:30:00'), nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
+  const later = utils.buildSchedule(at('20:45'), SG('2026-11-27T11:30:00'), nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
   for (const a of later.availabilityActions) if (!av.isQuickAction(a.id) && a.id !== 'bake') assert.equal(nights.some(b => av.busyHit(a, +b.from, +b.to)) && !later.availabilityConflicts.some(c => c.action === a), false, a.id);
   // A fridge return exactly at a busy start: shaping ends then (engine-availability.test.cjs has the 22:30 block).
-  const blocked = utils.buildSchedule(new Date('2026-09-27T16:00Z'), new Date('2026-09-28T18:00Z'), [{ from: new Date('2026-09-27T22:30Z'), to: new Date('2026-09-27T22:45Z'), label: 'Busy' }], 22, 60, 'hand', 'neapolitan');
+  const blocked = utils.buildSchedule(new Date('2026-09-27T16:00Z'), new Date('2026-09-28T18:00Z'), [{ from: new Date('2026-09-27T22:30Z'), to: new Date('2026-09-27T22:45Z'), label: 'Busy' }], 22, 60, 'hand', 'newyork');
   assert.equal(+blocked.coldRetard2Start, +new Date('2026-09-27T22:30Z'));
   // The automatic plan for B3's lunch keeps main's 20:00: the clock's 23:00–07:00 daytime preference still reads the 23:00
   // fridge step as overnight (E1 changes only what the baker's busy times allow).
   const ctx = { now: +SG('2026-11-26T19:30:00'), styleKey: 'neapolitan', kitchenTemp: 22, fridgeTemp: 6, flourStrength: 1.2, tang: 'balanced', preheatMin: 45, preheatExtraMin: 0,
     planLadder: 'hot', mixerType: 'hand', numItems: 4, mixingBatches: 1, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: 24 };
   // Round 59: 20:30 (the balls' shorter time out; was main's 20:00).
-  assert.equal(hhmm(sp.automaticCommercialPlan(ctx, nights, SG('2026-11-27T11:30:00'), {}).times.start), 'Thu 20:30');
+  assert.equal(hhmm(sp.automaticCommercialPlan(ctx, nights, SG('2026-11-27T11:30:00'), {}).times.start), 'Thu 20:15'/* round 132: the balls are in at 22:45 */);
 });
 
 test('round-19 finding 5: Bake again plans from today\'s inputs; the 11:00pm fridge step is no clash', () => {
