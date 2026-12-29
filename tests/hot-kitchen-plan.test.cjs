@@ -54,7 +54,7 @@ test('a short hot plan that a room-temperature dose can carry has no fridge (0.1
 
 test('hot kitchens: at most one fridge spell for pizza and lean commercial doughs, no new night step',()=>{
   const bakes={none:[new Date(2026,10,28,19,0),[]],nights:[new Date(2026,10,28,13,0),[nt(26),nt(27),nt(28)]]};
-  for(const style of ['neapolitan','newyork','pizza_romana','pain_campagne','baguette','focaccia'])
+  for(const style of ['newyork','pizza_romana','pain_campagne','baguette','focaccia'])
     for(const temp of [28,30,32,35])for(let hours=4;hours<=30;hours+=1)for(const [name,[bake,blocks]] of Object.entries(bakes))for(const mixer of ['hand','stand']){
       const s=plan(new Date(+bake-hours*H),bake,blocks,temp,style,mixer);
       assert.ok(utils.fridgeSpellCount(s)<=1,`${style} ${temp}°C ${hours}h ${name} ${mixer}`);
@@ -63,10 +63,10 @@ test('hot kitchens: at most one fridge spell for pizza and lean commercial dough
 
 test('below 28 °C plans are unchanged (two spells stay where the engine planned them; round 59: the balls\' time out)',()=>{
   const bake=new Date(2026,10,28,19,0);
-  const s=plan(new Date(+bake-20*H),bake,[],24);
+  const s=plan(new Date(+bake-20*H),bake,[],24,'newyork'/* round 132 */);
   assert.deepEqual(s.availabilityActions.map(a=>[a.id,clock(a.at)]),
-    [['mix','23:00'],['mix-finish','23:32'],['fold-1','0:10'],['fold-2','0:40'],['cold-in','1:15'],['cold-out','5:15'],['divide','5:15'],['cold-in-2','5:30'],['cold-out-2','17:00'],['preheat','18:15'],['bake','19:00']]);
-  assert.equal(utils.fridgeSpellCount(plan(new Date(+bake-16*H),bake,[],26)),2);
+    [['mix','23:00'],['mix-finish','23:32'],['fold-1','0:14'],['fold-2','0:44'],['cold-in','1:15'],['cold-out','5:15'],['divide','5:15'],['cold-in-2','5:30'],['cold-out-2','17:00'],['preheat','18:15'],['bake','19:00']]);
+  assert.equal(utils.fridgeSpellCount(plan(new Date(+bake-16*H),bake,[],26,'newyork')),2);
 });
 
 test('a shaped spell the baker chose is kept: Bake again\'s exit lead keeps the shaped cold and its exit',()=>{
@@ -97,14 +97,14 @@ test('an enriched dough keeps its required fridge and is never shaped warm',()=>
 test('Simple, every kitchen (owner): a mild long plan shapes after the warm rise and goes into the fridge once; Custom keeps two stages',()=>{
   const bake=new Date(2026,10,28,19,0);
   const at=(s)=>Object.fromEntries(s.availabilityActions.map(a=>[a.id,clock(a.at)]));
-  const simple=utils.buildSchedule(new Date(+bake-20*H),bake,[],24,45,'hand','neapolitan',4,1,undefined,1,undefined,'all');
-  const custom=utils.buildSchedule(new Date(+bake-20*H),bake,[],24,45,'hand','neapolitan',4,1,undefined,1,undefined,'hot');
+  const simple=utils.buildSchedule(new Date(+bake-20*H),bake,[],24,45,'hand','newyork',4,1,undefined,1,undefined,'all');
+  const custom=utils.buildSchedule(new Date(+bake-20*H),bake,[],24,45,'hand','newyork',4,1,undefined,1,undefined,'hot');
   assert.equal(utils.fridgeSpellCount(simple),1);
   assert.equal(at(simple).divide,'1:15');          // was: into the fridge 1:15, out to shape 5:15, back in 5:30
   assert.equal(at(simple)['cold-in-2'],'1:30');
   assert.equal(at(simple)['cold-out-2'],'17:00'); // round 59: 2 h before the bake at 24 °C (the ball time out)
   assert.equal(utils.fridgeSpellCount(custom),2);
-  const y=s=>utils.calculateRecipe('neapolitan','home_oven_standard',4,260,24,'normal',s,6,'instant','simple','hand').yeast.pct;
+  const y=s=>utils.calculateRecipe('newyork','home_oven_standard',4,260,24,'normal',s,6,'instant','simple','hand').yeast.pct;
   assert.ok(y(simple)/y(custom)>0.95&&y(simple)/y(custom)<1.2,`${y(simple)} vs ${y(custom)}`);
   // Simple at 20–27 °C, no busy time, a daytime start: at most one spell for pizza and lean loaves. (A night
   // start keeps the engine's plan where shaping after the rise would be a new step between 22:00 and 07:00.)

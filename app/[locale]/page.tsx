@@ -6,6 +6,7 @@ import { minutesPerPizza, finishMinutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import { BLOCKER_SHAPED } from '../utils/planShapes';
 import {usePageTop,pageBarsBottom,type PageAnchor} from '../hooks/usePageTop';
 import {rememberPlace,findPlace,type AnchorMemo} from '../utils/pageAnchor';
 import * as React from 'react';
@@ -3730,10 +3731,12 @@ export default function Home() {
   const prefermentRule=(at:number,from:PlanPoint,lastResort=false):RemainingAnswer|null=>{
     if(!commercialMethod||commercialMethod==='none')return null;
     const was=actionsOf(from.mix,from.bake,from.shape);
-    return remainingPlan({step:'preferment',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,
+    const ask=(last:boolean,allowed=nightCount(was))=>remainingPlan({step:'preferment',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,
       prefWindow:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake,from.shape);return r?{ok:r.valid,actions:r.schedule?.availabilityActions??[]}:null;},
-      nights:nightCount,allowedNights:nightCount(was),lastResort});
+      nights:nightCount,allowedNights:allowed,lastResort:last});
+    // TRIAL: a dough shaped by the busy times alone keeps its bake for a step a little after 22:00 (never one more in 23:00–06:00).
+    return ask(lastResort)??(BLOCKER_SHAPED.has(styleKey??'')&&!lastResort?ask(false,{...nightCount(was),steps:Infinity}):null);
   };
   /** Round 117 (F1): the recipe of a dough not mixed yet, its poolish or biga as made: only the final dough is dosed anew
    *  (the rule `recipe` follows before the mix). */
@@ -5775,6 +5778,32 @@ export default function Home() {
     return {later,laterDay,coolAtBake};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[tooCloseKey]);
+  // TRIAL (owner, 29 Dec 2026): a biga or poolish short of time at this bake, its dough under the style's least useful cold
+  // (minColdH), says so and offers what does fit, best first: a poolish, then direct dough, a later bake last. Read from the
+  // planner itself with the baker's busy times; the Neapolitan doughs only.
+  const prefShortKey=tab==='custom'&&advancedStep===8&&BLOCKER_SHAPED.has(styleKey??'')&&eatTime&&!execution&&!mixExecution&&mixerType&&yeastType&&yeastType!=='sourdough'&&(prefermentType==='biga'||prefermentType==='poolish')
+    ?JSON.stringify([prefermentType,+eatTime,kitchenTemp,fridgeTemp,styleKey,planPreheatMin,exitLeadOnly,mixerType,numItems,selectedMixingBatches,bigaStorage,poolishStorage,flourStrength,prefermentFlourPct,blocks.map(b=>[+b.from,+b.to,b.label]),Math.floor(Date.now()/900000)]):null;
+  const prefShort=React.useMemo(()=>{
+    if(!prefShortKey||!eatTime||!styleKey||!mixerType)return null;
+    const now=Date.now(),busy=uncovered(blocks),least=STYLE_FERM_DEFAULTS[styleKey]?.minColdH??0;
+    const at=(method:PrefermentType,bake:Date,around=busy)=>{try{
+      const plan=automaticCommercialPlan({now,styleKey,kitchenTemp,fridgeTemp,flourStrength,tang,preheatMin:planPreheatMin,preheatExtraMin:shownPreheatExtraMin,exitLeadMin:exitLeadOnly,planLadder:'all',
+        mixerType:mixerType as MixerType,numItems,mixingBatches:selectedMixingBatches,prefermentType:method,poolishStorage:method===prefermentType?poolishStorage:'auto',bigaStorage:method===prefermentType?bigaStorage:'auto',
+        prefOffsetH:0,prefInFridge:method==='biga',...(method===prefermentType?poolishInputs:{})},around,bake,{});
+      if(!plan.times)return null;
+      const s=buildSchedule(plan.times.start,bake,around,kitchenTemp,planPreheatMin,mixerType as MixerType,styleKey,numItems,selectedMixingBatches,false,1,exitLeadOnly,'all');
+      const first=+plan.times.start-(plan.times.prefHours??0)*3600000;
+      return s.availabilityConflicts?.length||s.preparationInvalid||first<now?null:{mix:plan.times.start,first:new Date(first),coldH:s.totalColdHours};
+    }catch{return null;}};
+    const own=at(prefermentType,eatTime);
+    // A cool spot the baker chose is the short, classic biga: its plan stands.
+    if(own&&(own.coldH>=least||(prefermentType==='biga'&&bigaStorage==='cool')))return {short:false as const};
+    const enough=(p:ReturnType<typeof at>)=>p&&p.coldH>=least?p:null;
+    const poolish=prefermentType==='biga'?enough(at('poolish',eatTime)):null,direct=enough(at('none',eatTime));
+    const nextDay=new Date(+eatTime+86400000),carried=uncovered(blocksForLaterBake(blocks,new Date(now),nextDay,loadProfile()?.blockers??DEFAULT_BLOCKERS));
+    return {short:true as const,ownColdH:own?.coldH??null,poolish,direct,later:enough(at(prefermentType,nextDay,carried))?nextDay:null};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[prefShortKey]);
   function prefermentTooClose(){
     if(!prefermentTooCloseBase)return null;
     const {needH,leftH}=prefermentTooCloseBase;
@@ -9239,7 +9268,26 @@ export default function Home() {
                   // 14 Nov 2026: a preferment chosen for a bake that is too close (from My choices,
                   // or after the bake time) left the baker on a plan starting in the past. Say so
                   // here and offer what fits: the poolish, then direct dough, or a later bake.
-                  const close=prefermentTooClose();if(!close||prefermentType==='none'||prefermentType==='levain')return null;
+                  const choose=(pt:PrefermentType)=>{choosePreferment(pt);confirmSetting('method',pt);setPlanReplanPending(true);};
+                  const btn={minHeight:44,padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,background:'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',textAlign:'left'} as const;
+                  const close=prefermentTooClose();if(prefermentType==='none'||prefermentType==='levain')return null;
+                  // The planner's own answer for a Neapolitan dough: only what fits, the best first.
+                  if(prefShort?.short&&(prefShort.poolish||prefShort.direct||prefShort.later)){
+                    const biga=prefermentType==='biga',row=(kind:'poolish'|'none'|'cool'|'later',label:string,note:string|null,onClick:()=>void,best:boolean)=>
+                      <button key={kind} type="button" data-preferment-fallback={kind} style={{...btn,display:'grid',gap:2,...(best?{border:'1.5px solid var(--terra)'}:{})}} onClick={onClick}><span style={best?{fontWeight:650}:undefined}>{label}</span>{note&&<span style={{fontSize:14,color:'var(--ash)'}}>{note}</span>}</button>;
+                    const mixAt=(d:Date)=>fr?`pétrissage ${formatBakeDateTime(d,locale)}`:`mix ${formatBakeDateTime(d,locale)}`;
+                    const rows=[
+                      prefShort.poolish&&((best:boolean)=>row('poolish',fr?'Faire un poolish':'Make a poolish instead',mixAt(prefShort.poolish!.mix),()=>choose('poolish'),best)),
+                      prefShort.direct&&((best:boolean)=>row('none',fr?'Pâte directe, sans préferment':'Direct dough, no preferment',mixAt(prefShort.direct!.mix),()=>choose('none'),best)),
+                      close?.coolFits&&((best:boolean)=>row('cool',fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C',null,()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);},best)),
+                      prefShort.later&&((best:boolean)=>row('later',fr?`Garder ${biga?'la biga':'le poolish'} et cuire ${formatBakeDateTime(prefShort.later!,locale)}`:`Keep the ${biga?'biga':'poolish'} and bake ${formatBakeDateTime(prefShort.later!,locale)}`,null,()=>{setEatTime(prefShort.later!);setPlanReplanPending(true);},best)),
+                    ].filter(Boolean) as ((best:boolean)=>React.ReactNode)[];
+                    return <div data-preferment-too-close data-preferment-short role="status" style={{marginTop:16,padding:'14px 16px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
+                      <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{fr?`Pas assez de temps pour ${biga?'une bonne biga':'un bon poolish'} avant cette cuisson.`:`Not enough time for a good ${biga?'biga':'poolish'} before this bake.`}</p>
+                      {rows.map((r,i)=>r(i===0))}
+                    </div>;
+                  }
+                  if(!close)return null;
                   const {needH,leftH,poolishFits,later,laterNight,laterDay,coolFits,split}=close;
                   const name=prefermentType==='biga'?'biga':'poolish';
                   const hours=(h:number)=>formatDuration(Math.max(1,Math.round(h)),locale);
@@ -9247,8 +9295,6 @@ export default function Home() {
                   const left=(h:number)=>h>48?formatCountdown(Math.round(h),locale):hours(h);
                   // The total is the sum of the parts as shown (24 h + 16 h reads "about 40 h", never 41).
                   const total=(a:number,b:number)=>formatDuration(Math.max(1,Math.round(a))+Math.max(1,Math.round(b)),locale);
-                  const choose=(pt:PrefermentType)=>{choosePreferment(pt);confirmSetting('method',pt);setPlanReplanPending(true);};
-                  const btn={minHeight:44,padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,background:'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',textAlign:'left'} as const;
                   return <div data-preferment-too-close role="status" style={{marginTop:16,padding:'14px 16px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
                     <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{split?(fr
                       ?`${prefermentType==='biga'?'La biga':'Le poolish'} ${split.where==='cool'?'au frais':split.where==='fridge'?'au frigo':'à température ambiante'} (${hours(split.prefH)}), puis la pâte (${hours(split.doughH)}) : environ ${total(split.prefH,split.doughH)} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`

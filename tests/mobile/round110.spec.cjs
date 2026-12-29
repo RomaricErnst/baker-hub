@@ -75,7 +75,7 @@ for(const lang of ['en','fr']){
   await page.locator('[data-logo-home]').first().tap();
   await expect(card).toBeVisible({timeout:20000});
   await expect(card).not.toContainText(L('Fold 1','Rabat 1'));
-  await expect(card).toContainText(L(/10:30pm/,/22h30/));
+  await expect(card).toContainText(L(/10:15pm/,/22h15/));
   await shot(page,`1-1-home-${lang}`);
  });
 

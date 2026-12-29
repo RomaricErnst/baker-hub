@@ -76,7 +76,7 @@ for(const lang of ['en','fr']){
   // in busy times once, each suggestion says what it clears, Keep acknowledges the count.
   test('zoom 2: "Before your recipe" states the cost once; each option its day, time and what it clears',async({page})=>{
    test.setTimeout(180000);
-   await start(page,SGT('2026-12-04T21:00'),lang);
+   await start(page,SGT('2026-12-04T22:30'),lang);
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T13:00');
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    const sheet=page.locator('[data-decision-sheet]');

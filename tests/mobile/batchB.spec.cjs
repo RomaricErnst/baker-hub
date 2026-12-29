@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
   await expect(rescue(page).locator('p')).toHaveCount(1);
   await expect(late).toHaveCount(0);
-  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\. At night, this plan has a fold at 10:30pm, the dough into the fridge at 11:00pm\. Shaping moves to Fri 18 Dec · 3:15pm\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\. La nuit, ce planning a un rabat à 22h30, la pâte au frigo à 23h00\. Façonnage ven\. 18 déc\. · 15h15\.$/)); // round 117 (F6): the night steps, before the tap
+  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\. At night, this plan has a fold at 10:30pm, the dough into the fridge at 11:00pm\. Shaping moves to Fri 18 Dec · 7:00am\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\. La nuit, ce planning a un rabat à 22h30, la pâte au frigo à 23h00\. Façonnage ven\. 18 déc\. · 7h00\.$/)); // round 117 (F6): the night steps, before the tap
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);

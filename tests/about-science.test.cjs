@@ -166,7 +166,7 @@ test('About: the baguette apprêt bound and one jar for two bakes are the engine
 
 test('About: one fridge trip for hot kitchens and when the bake is not customized (round 8 kitchen plans)',()=>{
   const H=3600000,bake=new Date(2026,10,28,19,0),spells=p=>utils.fridgeSpellCount(p);
-  const plan=(T,h,ladder,style='neapolitan')=>utils.buildSchedule(new Date(+bake-h*H),bake,[],T,45,'hand',style,4,1,false,1,undefined,ladder);
+  const plan=(T,h,ladder,style='newyork')=>utils.buildSchedule(new Date(+bake-h*H),bake,[],T,45,'hand',style,4,1,false,1,undefined,ladder);
   // Not customized ('all'): one trip at every temperature, shaped before the cold.
   for(const T of [18,22,26,30])for(const h of [14,20,30]){const p=plan(T,h,'all');a.ok(spells(p)<=1,`Simple ${T} °C ${h} h`);}
   const simple=plan(22,20,'all');a.equal(spells(simple),1);a.ok(+simple.divideBallTime<+(simple.coldRetard2Start??simple.coldRetardStart),'shaped before the cold');

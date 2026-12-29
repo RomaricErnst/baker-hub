@@ -151,14 +151,14 @@ for(const lang of ['en','fr']){
   await search(page).fill('T65 Tradition');
   const tr=rowOf(page,'Grands Moulins de Paris T65 Tradition').first().locator('[data-flour-fit]');
   await expect(tr).toHaveAttribute('data-fit-kind','direct-only');
-  await expect(tr).toHaveText(L('Published for a direct dough, not a poolish','Publié pour une pâte directe, pas un poolish'));
+  await expect(tr).toHaveText(L(/^Would shorten your plan · fridge 19.h.30, not 20.h.30$/,/^Raccourcirait votre planning · frigo 19.h.30 au lieu de 20.h.30$/));
   await shot(page,`plan-direct-only-${lang}`,page.locator('[data-flour-results]'));
   // Estimates are grey and name the dough's fridge hours.
   await search(page).fill('Nuvola');
   // A plan shorter than the mill's figure (owner, 21 Dec): grey and neutral, never "Fine".
   const nu=rowOf(page,'Caputo Nuvola').first().locator('[data-flour-fit]');
   await expect(nu).toHaveAttribute('data-fit-kind','published-long');
-  await expect(nu).toHaveText(L('Published for 48\u00a0h in the fridge; your plan has 20\u00a0h\u00a045','Publié pour 48\u00a0h au froid\u202f; votre planning en prévoit 20\u00a0h\u00a045'));
+  await expect(nu).toHaveText(L('Published for 48\u00a0h in the fridge; your plan has 20\u00a0h\u00a030','Publié pour 48\u00a0h au froid\u202f; votre planning en prévoit 20\u00a0h\u00a030'));
   const nv=rowOf(page,'Caputo Nuvola Super').locator('[data-flour-fit]');
   await expect(nv).toHaveText(fr?/^Devrait tenir ce planning \(estimation\) · frigo \d+\u00a0h(\u00a0\d+)?$/:/^Estimated to hold this plan · fridge \d+\u00a0h(\u00a0\d+)?$/);
   await noOverflow(page);

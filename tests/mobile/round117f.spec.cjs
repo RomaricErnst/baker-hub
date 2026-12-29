@@ -36,7 +36,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await open(page,P.pref18,'2027-01-16T08:35:00+01:00',fr);
    const card=await notYet(page);
    await expect(card).toHaveAttribute('data-rescue','same');
-   await expect(card.locator('[data-rescue-line]')).toHaveText(L('Start the dough now with 1.1 g of yeast (was 1.7 g): the bake stays at 8:00pm.','Pétrissez maintenant avec 1,1 g de levure (au lieu de 1,7 g) : la cuisson reste à 20h00.'));
+   await expect(card.locator('[data-rescue-line]')).toHaveText(L('Start the dough now with 1.1 g of yeast (was 2.6 g): the bake stays at 8:00pm.','Pétrissez maintenant avec 1,1 g de levure (au lieu de 2,6 g) : la cuisson reste à 20h00.'));
    await noOverflow(page);await shot(page,`f1-not-yet-${lang}`);
    await card.locator('[data-rescue-start]').tap();
    await expect.poll(async()=>(await session(page)).startTime).toBe(Date.parse('2027-01-16T08:30:00+01:00'));

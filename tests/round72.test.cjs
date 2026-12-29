@@ -82,7 +82,7 @@ test('3: baking paper only if rated for the heat; bread: out after 5 min, never 
 });
 
 test('4: two mixer batches: the guide shows the engine\'s minutes (21 min, 4:43pm, the rise 4:51pm, folds 5:08pm and 5:21pm)', () => {
-  const plan=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'hot');
+  const plan=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'off'/* round 132: the engine's own two stages */);
   a.equal(Math.round(plan.mixingDurationH*60),21);
   a.deepEqual(plan.batchMixWindows.map(w=>+w.start),[+S('2026-12-30T16:30'),+S('2026-12-30T16:43')]);
   a.equal(+plan.bulkFermStart,+S('2026-12-30T16:51'));
@@ -139,7 +139,7 @@ test('1 (coordinator): "Find a bake time starting now" offers the requested hour
   const {findBakeStartingNow}=require('../app/utils/startNow.ts');
   const av=require('../app/utils/scheduleAvailability.ts');
   const nights=acts=>{const n=av.newNightHandsOn(acts,[]);return {steps:n.length,wakeUps:n.filter(x=>av.isDeepNight(x)).length};};
-  const plan=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'hot');
+  const plan=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'off'/* round 132: the engine's own two stages */);
   const allowed=nights(plan.availabilityActions); // the plan on screen: 3 steps after 22:00, no wake-up
   a.deepEqual(allowed,{steps:3,wakeUps:0});
   const find=now=>{const real=Date.now;Date.now=()=>+now;try{return findBakeStartingNow({at:+now,requestedBake:+S('2026-12-31T19:30'),doughMs:27*3600000,prefWindow:win,nights,allowedNights:allowed,budgetMs:60000,
@@ -150,6 +150,7 @@ test('1 (coordinator): "Find a bake time starting now" offers the requested hour
   // The reviewer's tap (Thu 17 Dec 10:30): 7:30pm plans on no day without shaping in the night (Fri 7:30pm puts the take-out
   // and shaping at 1:45–2:15am), so the earliest bake that plans without a wake-up: Fri 18 Dec 10:30am.
   const thu=find(new Date(+S('2026-12-17T10:30')+6000));
-  a.equal(thu.sameHour,false);a.equal(thu.bake,+S('2026-12-18T10:30'));
+  // Round 132: shaped before the night, 7:30pm the next day now plans.
+  a.equal(thu.sameHour,true);a.equal(thu.bake,+S('2026-12-18T19:30'));
   a.match(page,/findBakeStartingNowAt\(\{at,requestedBake:\+eatTime/);
 });

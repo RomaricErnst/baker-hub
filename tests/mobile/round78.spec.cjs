@@ -8,7 +8,7 @@ const fs=require('node:fs'),path=require('node:path');
 // 19 Dec 2026 round 78 (CLAUDE.md, round 78): Preparation as a direct guide. One step fills the page; "‹ Previous" and
 // "Next ›" move one step in the displayed order and record nothing; the green line names the next outstanding timed
 // action; "All steps ›" opens the overview as a dialog with "Reading" and "Now" marks. The reviewer's pass tests on the
-// classic Neapolitan (r73 fixture: Thu 20:00 mix, folds 21:15/21:45, 22:30 shape, 22:45 fridge, Fri 17:15 take-out,
+// classic Neapolitan (r73 fixture: Thu 20:00 mix, folds 21:15/21:45, 22:15 shape, 22:30 fridge, Fri 17:15 take-out,
 // 18:45 preheat, 19:30 bake). EN/FR, 320 and 390.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
@@ -80,7 +80,7 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(page.locator(':focus')).toHaveAttribute('data-direct-title','true');
   await page.locator('.bh-direct-bar [data-step-prev]').tap();
-  // Round 82: the shaping (22:30–22:45) and the fridge (22:45) are one kitchen visit, one page named by both.
+  // Round 82: the shaping (22:15–22:30) and the fridge (22:30) are one kitchen visit, one page named by both.
   await expect(title(page)).toHaveText(L('Shape the balls and refrigerate','Façonner et mettre au frigo'));
   await nextStep(page);
   // Round 81 (owner): Preparation ends before the oven: the take-out is its last page (the oven's steps are Baking &
@@ -101,21 +101,21 @@ for(const lang of ['en','fr']){
   // ‹ Preparation / Next step › (measured in round81.spec).
  });
 
- test(`${lang}: at 22:35 the due shaping, the 22:45 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{
-  await boot(page,{at:SGT('2026-12-17T22:35'),lang});
+ test(`${lang}: at 22:20 the due shaping, the 22:30 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-17T22:20'),lang});
   await toPrep(page,fr);
-  // Round 82: the due shaping shares its page with the 22:45 fridge (one kitchen visit); the green line sits under the
+  // Round 82: the due shaping shares its page with the 22:30 fridge (one kitchen visit); the green line sits under the
   // page's last part, so it is read on the page, not inside the head's section.
   const PAGE=L('Shape the balls and refrigerate','Façonner et mettre au frigo');
   await expect(title(page)).toHaveText(PAGE);
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
+  await expect(page.getByText(L('10:30pm','22h30')).filter({visible:true}).first()).toBeVisible();
   const w=page.viewportSize().width;
   // Leave the app and return: still there.
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   await expect(title(page)).toHaveText(PAGE);
-  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
+  await expect(page.getByText(L('10:30pm','22h30')).filter({visible:true}).first()).toBeVisible();
   const before=await recorded(page);
   // Read tomorrow's take-out: Ahead, one way back to the due step, nothing recorded.
   // Round 82: the take-out is the next page (the fridge is on the shaping's page).
@@ -142,7 +142,7 @@ for(const lang of ['en','fr']){
   await expect(sheet.locator('[data-sheet-now] [data-sheet-mark="reading"]')).toHaveCount(0);
   // Round 82: the folds are rows of their own; the shaping's row lists its two actions and times.
   await expect(sheet.locator('[data-sheet-row]').filter({hasText:L('Fold 2','Rabat 2')})).toContainText(L('9:45pm','21h45'));
-  await expect(sheet.locator('[data-sheet-actions]')).toContainText(L('10:30pm Shape the balls · 10:45pm Into the fridge','22h30 Façonner · 22h45 Pâtons au frigo'));
+  await expect(sheet.locator('[data-sheet-actions]')).toContainText(L('10:15pm Shape the balls · 10:30pm Into the fridge','22h15 Façonner · 22h30 Pâtons au frigo'));
   await expect(sheet.locator('[data-sheet-wait]').first()).toBeVisible();
   await expect(sheet.locator('[data-sheet-summary] [data-add-calendar]')).toBeVisible();
   await expect(sheet.getByRole('button',{name:L('Close','Fermer')})).toBeFocused();
@@ -182,7 +182,7 @@ for(const lang of ['en','fr']){
   await toPrep(page,fr);
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
   // Owner (review-2 p. 3): fold 2 is the action at hand, so the green line names what follows it.
-  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:15pm','22h15'));
   const fold2=page.locator('[data-fold-tick="fold-2"]:visible');
   await expect(fold2).toBeVisible();
   const b=await fold2.boundingBox(),h=page.viewportSize().height;
@@ -196,6 +196,6 @@ for(const lang of ['en','fr']){
   expect(await recorded(page)).toBe(before);
   // Fold 2 ticked: likewise, what follows it.
   await page.locator('[data-fold-tick="fold-2"]:visible').tap();
-  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:15pm','22h15'));
  });
 }

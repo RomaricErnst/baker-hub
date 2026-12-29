@@ -54,7 +54,8 @@ test('item 3 (D2), round 59: at 22 °C the amounts the fridge absorbs keep the c
   }
   // A proof fit lengthens the time out only, up to the balls' maximum: the bulk and its fridge entry stay.
   const start = new Date(+o.bake - 23 * H);
-  const calc = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
+  // Round 132: the calculated plan shapes by the busy times alone; the fit is compared with its own unscaled shape.
+  const calc = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, { rtScale: 1, proof: true }, 'hot');
   const kept = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, { rtScale: 1.4, proof: true }, 'hot');
   assert.equal(+kept.coldRetard1Start || +kept.coldRetardStart, +calc.coldRetard1Start || +calc.coldRetardStart, 'same fridge entry');
   assert.ok(+kept.coldRetard2End < +calc.coldRetard2End, 'out of the fridge earlier');

@@ -137,7 +137,7 @@ for(const lang of ['en','fr']){
    const s=await stored(page);expect(s.startTime).toBe(CET('2027-01-15T18:00'));expect(s.execution.stated).toBe(false);expect(s.execution.answer).toBeFalsy();
    // The last quarter hour before the shaping (8:30pm): Home names the shaping, not the fold.
    await openAt(page,lang,CET('2027-01-15T20:20'));
-   await expect(card(page)).toContainText(L('8:30pm','20h30'));await expect(card(page)).not.toContainText(L('Fold','Rabat'));
+   await expect(card(page)).toContainText(L('8:15pm','20h15'));await expect(card(page)).not.toContainText(L('Fold','Rabat'));
   });
   test(`${lang}: started at 7:10pm the knead step lasts what it says`,async({page})=>{
    await install(page,simple,CET('2027-01-15T19:10'));await openAt(page,lang);await enter(page);

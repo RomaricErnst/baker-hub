@@ -19,7 +19,7 @@ const L='app/[locale]';
 
 // The reviewer's bake (round 72's fixture): Contemporary Neapolitan, 10 × 260 g, 18 °C, stand mixer (2 batches),
 // mix Wed 30 Dec 4:30pm, bake Thu 31 Dec 7:30pm.
-const plan=()=>utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'hot');
+const plan=()=>utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',10,2,false,1,undefined,'off'/* round 132: the engine's own two stages */);
 
 test('1: the engine staggers the batches\' folds; Key times and the calendar read its minutes', () => {
   const s=plan();

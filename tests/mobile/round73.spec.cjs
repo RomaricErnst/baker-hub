@@ -56,7 +56,7 @@ for(const lang of ['en','fr']){
   const yeastRow=(await page.locator('[data-recipe-plan]:visible, [data-whole-dough], body').first().innerText());
   const grams=(await page.locator('[data-why-row="yeast"] dt').innerText()).replace(/^(Yeast|Levure) /,'');
   expect(yeastRow).toContain(grams);
-  await expect(page.locator('[data-why-row="yeast"] dd')).toHaveText(L(/^For 22°C and 23 h 30 from mixing to baking, 18 h 30 of it in the fridge\.$/,/^Pour 22\u00a0°C et 23 h 30 du pétrissage à la cuisson, dont 18 h 30 au réfrigérateur\.$/));
+  await expect(page.locator('[data-why-row="yeast"] dd')).toHaveText(L(/^For 22°C and 23 h 30 from mixing to baking, 18 h 45 of it in the fridge\.$/,/^Pour 22\u00a0°C et 23 h 30 du pétrissage à la cuisson, dont 18 h 45 au réfrigérateur\.$/));
   await expect(page.locator('[data-why-row="kitchen"] dd')).toContainText(L('23°C after mixing','23\u00a0°C après le pétrissage'));
   // The quiet line's pointer is inside, and the way to About.
   await expect(why.locator('[data-oven-customize]')).toHaveCount(0); // said once, above

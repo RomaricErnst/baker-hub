@@ -323,6 +323,8 @@ export interface ShapeRequest extends ShapeContext {
   enteredOneTrip: boolean;
   /** The window is no longer than the same-day levain plan's (only read for a levain plan). */
   sameDayFits: () => boolean;
+  /** TRIAL: the shaping decided by the busy times alone (selectBlockerShape). */
+  blockerShape?: (engine: ScheduleResult, j: ShapeJudge) => ScheduleResult;
   /** The style's apprêt bound after the fridge, hours (styleMaxFinalProofHours). */
   styleBoundH: () => number;
 }
@@ -356,6 +358,51 @@ export function levainShortColdPlan(plan: ScheduleResult, buildRoom: () => Sched
   return room.totalColdHours === 0 && bulkFits && keeps ? room : plan;
 }
 
+/** TRIAL (29 Dec 2026, owner; not to be merged without his yes): the yeast doughs whose shaping follows the baker's busy
+ *  times alone, in Simple and Custom, whatever the preferment. */
+export const BLOCKER_SHAPED: ReadonlySet<string> = new Set(['neapolitan', 'contemporary']);
+/** How a blocker-shaped plan is built: the first rise cut to `bulkH` (null: the style's own), the shaping at the first
+ *  free moment after the whole dough went into the fridge. */
+export interface BlockerBuild { shape: DoughShape; bulkH: number | null; firstFree: boolean }
+/** Shape at the end of the first rise when nothing blocks it (one fridge trip); else the whole dough in the fridge and
+ *  shaping at the first free moment after the busy time: the balls stay out when the bake is within their own time out
+ *  (`maxOutH`), else go back in. The first rise is cut only when neither fits, by as little as clears the clash and never
+ *  under `minBulkH`. No clock time decides: only the busy times. */
+export function selectBlockerShape(engine: ScheduleResult, build: (b: BlockerBuild) => ScheduleResult, o: { bakeAt: number; maxOutH: number; minOutH: number; fullBulkH: number; minBulkH: number; longestBulkH: number; shortSpellH: number; mayCut: boolean; keepShapedSpell: boolean }, j: ShapeJudge): ScheduleResult {
+  if (!(j.spells(engine) > 0)) return engine;
+  const ok = (p: ScheduleResult) => !p.preparationInvalid && j.spells(p) > 0 && !j.conflicts(p);
+  const at = (bulkH: number | null): ScheduleResult | null => {
+    // A short interruption: the dough waits on the counter, within the published first rise (`longestBulkH`), rather than
+    // go into the fridge and out again.
+    for (let h = bulkH; ; h = (h ?? o.fullBulkH) + .25) {
+      if (h !== null && h > (bulkH ?? o.longestBulkH) + 1e-9) break;
+      const one = build({ shape: 'shapeFirst', bulkH: h, firstFree: false });
+      if (ok(one) && j.spells(one) === 1) return one;
+      if (bulkH !== null) break;
+    }
+    const two = build({ shape: 'engine', bulkH, firstFree: true });
+    const outH = (o.bakeAt - +two.divideBallTime) / 3600000;
+    if (!o.keepShapedSpell && outH <= o.maxOutH && outH >= o.minOutH) {
+      const stay = build({ shape: 'bulkCold', bulkH, firstFree: true });
+      if (ok(stay) && Math.abs(+stay.divideBallTime - +two.divideBallTime) < 60000) return stay;
+    }
+    // A second fridge stay too short to serve (the engine's own limit, America's Test Kitchen: 4 to 24 h after balling):
+    // the whole dough stays in and is shaped when the balls would have come out.
+    const backH = two.coldRetard2Start && two.coldRetard2End ? (+two.coldRetard2End - +two.coldRetard2Start) / 3600000 : 0;
+    if (!o.keepShapedSpell && backH > 0 && backH < o.shortSpellH) {
+      const late = build({ shape: 'bulkCold', bulkH, firstFree: false });
+      if (ok(late) && j.spells(late) === 1) return late;
+    }
+    return ok(two) ? two : null;
+  };
+  const full = at(null);
+  if (full) return full;
+  if (o.mayCut) for (let h = o.fullBulkH - .25; h >= o.minBulkH - 1e-9; h -= .25) { const cut = at(h); if (cut) return cut; }
+  // Nothing clears every busy time: the plan with the fewest clashes, one trip first.
+  const all = [build({ shape: 'shapeFirst', bulkH: null, firstFree: false }), build({ shape: 'engine', bulkH: null, firstFree: true }), engine].filter(p => !p.preparationInvalid && j.spells(p) > 0);
+  return all.length ? all.reduce((a, b) => j.conflicts(b) < j.conflicts(a) ? b : a) : engine;
+}
+
 function selectPlanShapeCore(c: ShapeRequest, build: (mode: FinalProofMode, shape?: DoughShape) => ScheduleResult, j: ShapeJudge): ScheduleResult {
   const ferm = c.ferm;
   if (c.enteredRoom && shapeAllowed('enteredRoom', c)) {
@@ -364,6 +411,8 @@ function selectPlanShapeCore(c: ShapeRequest, build: (mode: FinalProofMode, shap
   }
   // Cold-retard plans start at least 10 h before the bake (the solver's dough window), so no plan they make changes.
   if (c.isSourdough && c.sameDayFits()) return build('style', 'sameDay');
+  if (c.blockerShape) { const room = shapeAllowed('hotRoom', c) && !c.shapedSpellChosen ? selectLadderShape(build('style'), s => build('style', s), ladderFor(c).filter(r => r.accept === 'roomDose'), j) : null;
+    return room && !(room.totalColdHours > 0) ? room : c.blockerShape(build('style'), j); }
   const ladder = ladderFor(c);
   const styleBound = () => styleBoundPlan(mode => build(mode), c.styleBoundH, j);
   if (c.enteredOneTrip && shapeAllowed('enteredOneTrip', c)) {
