@@ -1813,6 +1813,14 @@ function shapeJudge(blocks: AvailabilityBlock[], kitchenTemp: number): ShapeJudg
   };
 }
 
+/** Speed only: within one search (`run`) the same dough schedule is built once. The key holds every input, the busy
+ *  times by identity, and the module's own search settings. */
+let scheduleMemo: { plans: Map<string, ScheduleResult>; blocks: Map<AvailabilityBlock[], number> } | null = null;
+export function withScheduleMemo<T>(run: () => T): T {
+  if (scheduleMemo) return run();
+  scheduleMemo = { plans: new Map(), blocks: new Map() };
+  try { return run(); } finally { scheduleMemo = null; }
+}
 /** Build canonical phases, then describe only work with an existing time budget.
  * Which shape the plan takes (no fridge, one trip, two trips, the same-day levain plan, a style's own apprêt, an
  * entered amount's room or one-trip plan) is chosen by the plan-shape table's one selection path (round 54,
@@ -1831,6 +1839,15 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
+  const memo = scheduleMemo;
+  if (memo) {
+    let id = memo.blocks.get(availabilityBlocks); if (id === undefined) { id = memo.blocks.size; memo.blocks.set(availabilityBlocks, id); }
+    const key = [+startTime, +eatTime, id, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, JSON.stringify(exitLeadMin), planLadder,
+      shorterProof, cutBulkH, shapeFirstFree, riseFloorH, usualShaping, mainEdgesActive()].join('|');
+    const known = memo.plans.get(key); if (known) return { ...known };
+    scheduleMemo = null;
+    try { const built = buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); memo.plans.set(key, built); return { ...built }; } finally { scheduleMemo = memo; }
+  }
   if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks);
   const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,

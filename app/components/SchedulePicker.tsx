@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withFirstRiseFloor, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withFirstRiseFloor, withScheduleMemo, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -1080,6 +1080,9 @@ export type AutomaticCommercialPlan =
  * instead unless the E1 plan has no more of them and no more wake-ups (23:00–06:00): E1 never adds a night step. A plan
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
+  return withScheduleMemo(() => automaticCommercialPlanSearch(c, currentBlocks, et, overrides));
+}
+function automaticCommercialPlanSearch(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
   const plan = (own = false, floorH?: number, leastH?: number) => withUsualShaping(() => automaticCommercialPlanGuarded(own || floorH ? { ...c, ownNightOnly: own, doughColdFloorH: floorH, bigaLeastH: leastH, ...(leastH && c.bigaStorage === 'auto' ? { bigaStorage: 'fridge' as const } : {}) } : c, currentBlocks, et, overrides));
   // TRIAL (owner's order, 29 Dec 2026): (1) clear of the busy times; (2) the cold time the style asks for; (3) fewest
@@ -1098,19 +1101,29 @@ export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks:
   // Biga and dough share the time to the bake: the biga gives up only the hours the dough lacks (within its own window).
   if (c.prefermentType === 'biga' && !c.execution) {
     const own = currentBlocks.some(bedtimeBlock);
-    // The longest biga first, two hours at a time down to the fridge's own least.
-    for (const night of own ? [false, true] : [false]) for (let h = bigaWindow(true).aim - 2; h >= bigaWindow(true).min; h -= 2) {
-      const shared = withFirstRiseFloor(Infinity, () => plan(night, leastColdH, h)), got = read(shared);
-      if (got?.clear && got.cold >= leastColdH && got.night <= (calm?.night ?? 0)) return shared;
+    // The longest biga first, two hours at a time down to the fridge's own least. Speed only: a biga that cannot fit
+    // between now and the dough's own hours is not searched, nor is any length when the shortest has no clear plan.
+    const roomH = (+et - c.now) / 3600000 - leastColdH - commercialFirstRiseH(c.kitchenTemp), { aim, min } = bigaWindow(true);
+    for (const night of own ? [false, true] : [false]) {
+      const at = (h: number) => { const p = withFirstRiseFloor(Infinity, () => plan(night, leastColdH, h)); return { p, got: read(p) }; };
+      const least = min <= roomH ? at(min) : null;
+      if (!least?.got?.clear) continue;
+      for (let h = aim - 2; h >= min; h -= 2) {
+        if (h > roomH) continue;
+        const { p, got } = h === min ? least : at(h);
+        if (got?.clear && got.cold >= leastColdH && got.night <= (calm?.night ?? 0)) return p;
+      }
     }
   }
   if (!currentBlocks.length) return full;
   // The least shortened first rise that gives a clear plan with more cold.
   const own = currentBlocks.some(bedtimeBlock);
-  for (let floor = commercialFirstRiseH(c.kitchenTemp); floor >= .5 - 1e-9; floor -= .25) {
-    const other = withFirstRiseFloor(floor, () => plan(own)), then = read(other);
-    if (then?.clear && (!calm?.clear || (then.cold > calm.cold && (c.prefermentType !== 'biga' || then.prefH >= Math.min(calm.prefH, bigaWindow(true).min))))) return other;
-  }
+  // Speed only: when the shortest rise gives none, no longer one does.
+  const rise = (floor: number) => { const p = withFirstRiseFloor(floor, () => plan(own)), then = read(p);
+    return then?.clear && (!calm?.clear || (then.cold > calm.cold && (c.prefermentType !== 'biga' || then.prefH >= Math.min(calm.prefH, bigaWindow(true).min)))) ? p : null; };
+  const least = rise(.5);
+  if (least) for (let floor = commercialFirstRiseH(c.kitchenTemp); floor > .5 + 1e-9; floor -= .25) { const p = rise(floor); if (p) return p; }
+  if (least) return least;
   return full;
 }
 function automaticCommercialPlanGuarded(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
