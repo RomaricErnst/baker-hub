@@ -3977,7 +3977,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
             : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
-          passive action={hasCold} wait={!proofTakesOut} time={finalProofWindow(schedule, numItems).start}
+          passive action={hasCold && (proofTakesOut || isTwoPhase)} wait={!proofTakesOut} time={finalProofWindow(schedule, numItems).start}
           duration={finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 

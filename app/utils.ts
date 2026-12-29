@@ -625,6 +625,10 @@ const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
   batbout: 0.75, fougasse: 0.75, kebab_bread: 1, pan_bagnat: 1, panuozzo: 1,
 };
 
+/** Round 131: a brioche's full rise is wanted, not demanded: where it puts the take-out in a busy time, buildSchedule tries
+ *  the shorter ones (1 outside that search). */
+let shorterProof = 1;
+
 /** Longest final proof (apprêt) of a style's shaped pieces in this kitchen (hours).
  * A style with `shapedProofH24` (baguette, 20 Nov 2026 round 7) proofs at most that many
  * hours at 24 °C, converted to the kitchen by the yeast model's activity and rounded to the
@@ -641,7 +645,7 @@ export function styleMaxFinalProofHours(styleKey: string, kitchenTemp: number, h
   const generic = maxFinalProofHours(kitchenTemp, hasColdRetard);
   const ref = isSourdough ? undefined : STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24 ?? (hasColdRetard ? undefined : ROOM_SHAPED_PROOF_H24[styleKey]);
   if (!ref) return generic;
-  const toBakeH = Math.round(ref * yeastActivity(SHAPED_PROOF_REF_C) / yeastActivity(kitchenTemp) * 4) / 4;
+  const toBakeH = Math.round(ref * shorterProof * yeastActivity(SHAPED_PROOF_REF_C) / yeastActivity(kitchenTemp) * 4) / 4;
   return Math.min(generic, Math.max(1, toBakeH - Math.max(0, preheatH)));
 }
 
@@ -909,7 +913,7 @@ const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHReq
   pain_au_seigle: { ...BREAD_FERMENTATION_DEFAULTS.pain_au_seigle, shapedProofH24: 1.25 },
   pain_seigle:   { coldH: 0,  rtH: 5 },                          // RT only: sweet 5h
   fougasse:      { coldH: 8,  rtH: 2 },                          // sweet: 10h
-  brioche:       { coldH: 8,  rtH: 2, coldHRequired: true, shapedProofH24: 2 },     // sweet: 10h
+  brioche:       { coldH: 8,  rtH: 2, coldHRequired: true, shapedProofH24: 2.25 },     // sweet: 10h
   pain_mie:      { coldH: 8,  rtH: 2, coldHRequired: true, shapedProofH24: 1.75 },     // sweet: 10h
   pain_viennois: { coldH: 6,  rtH: 2, coldHRequired: true, shapedProofH24: 1.5 },     // sweet: 8h
 };
@@ -974,7 +978,22 @@ function accountScheduleTime(schedule: ScheduleResult): ScheduleResult {
  * `{ rtScale }` is a baker-entered yeast amount's fit (round 8, owner D2): the commercial dough's bulk and
  * final-proof bound are scaled together so the knead stays near the calculated plan's and the fridge time
  * absorbs the difference (`enteredYeastTiming`). Sourdough ignores the fit. */
-export type PlanShape = number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean };
+export type PlanShape = number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean;
+  /** Round 131: the plan made for this bake, kept step by step while only the oven's steps follow the new bake: the last
+   *  rise takes the difference (`holdForBake`). `rtScale` is 1 and unread. */
+  held?: { bake: number; shape?: PlanShape } };
+/** Round 131 (Dan, Omar, Nadia: a dough already shaped, its bake moved 15 to 90 minutes, refused because the engine would
+ *  have shaped it at another time): the same plan with its bake moved; no step before the oven changes. */
+export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: AvailabilityBlock[]): ScheduleResult {
+  const by = +bake - +schedule.bakeStart;
+  if (!by) return schedule;
+  const move = <T extends Date | null | undefined>(d: T): T => (d ? new Date(+d + by) : d) as T;
+  const OVEN = new Set(['preheat', 'poach', 'roll', 'bake']);
+  const actions = (schedule.availabilityActions ?? []).map(a => OVEN.has(a.id) ? { ...a, at: move(a.at), ...(a.end ? { end: move(a.end) } : {}) } : { ...a, ...(a.fridgeRemovalBake !== undefined ? { fridgeRemovalBake: +bake } : {}) });
+  return { ...schedule, preheatStart: move(schedule.preheatStart), bakeStart: new Date(+bake), poachStart: move(schedule.poachStart), rollStart: move(schedule.rollStart),
+    finalProofHours: schedule.finalProofHours + by / 3600000, totalRTHours: schedule.totalRTHours + by / 3600000,
+    coldExitConflict: null, availabilityActions: actions, availabilityConflicts: findAvailabilityConflicts(actions, blocks) };
+}
 /** Bounds of an entered yeast's fit: half to twice the engine's room-temperature phases. */
 export const RT_SCALE_MIN = 0.5, RT_SCALE_MAX = 2;
 /** A proof fit (round 13) lengthens the time out of the fridge alone, up to three times the style's and within the
@@ -1808,9 +1827,21 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
+  if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks);
   const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
   const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);
+  if (styleKey === 'brioche' && shorterProof === 1 && availabilityBlocks.length) {
+    const whole = (scale: number) => { shorterProof = scale; try { return buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); } finally { shorterProof = 1; } };
+    let best = whole(1.0001);
+    for (const scale of [0.85, 0.7]) {
+      if (!best.availabilityConflicts?.length) break;
+      const next = whole(scale);
+      if (!next.preparationInvalid && next.availabilityConflicts!.length < best.availabilityConflicts.length) best = next;
+    }
+    return best;
+  }
   const plan = build(usual);
   if (own === usual || usualShaping) return plan;
   // Round 113 (owner's condition): the style's own shaping time stands only where it costs the baker nothing: no new

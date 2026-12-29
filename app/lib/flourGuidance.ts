@@ -24,6 +24,10 @@ const recommendations: Record<string, {fr:string;en:string}> = {
 // US names (round 29, H1: en-US read "Strong bread flour", a UK term; US mills sell "bread flour", 12.5–13 % protein:
 // King Arthur 12.7 %, Gold Medal Better for Bread 12–13 %), whole wheat, all-purpose, not self-rising.
 const usRecommendations: Record<string, string> = {
+  // Round 131 (Dan twice: "W250–280 means nothing on an American bag"): the protein these bags print, not W.
+  contemporary: '00 or bread flour (12.5–13.5% protein, e.g. Caputo Nuvola)',
+  pizza_romana: '00 or bread flour (12–13% protein)',
+  roman: 'Strong 00 or bread flour (13% protein or more)',
   newyork: 'Bread flour (12.5%+ protein)',
   sourdough: 'Bread flour (12.5%+ protein) or strong 00 flour',
   // Round 50 (11): American names only (an American list read "French T65 or equivalent").
@@ -41,6 +45,10 @@ const usRecommendations: Record<string, string> = {
 // Round 52 (P2, Edinburgh: "White bread flour (French T65 or equivalent)" is not on a UK shelf): British names for a
 // British reader (en-GB), as the shops label them.
 const ukRecommendations: Record<string, string> = {
+  // Round 131: British bags print protein, not W.
+  contemporary: '00 or strong white bread flour (12.5–13.5% protein, e.g. Caputo Nuvola)',
+  pizza_romana: '00 or strong white bread flour (12–13% protein)',
+  roman: 'Strong 00 or white bread flour (13% protein or more)',
   newyork: 'Strong white bread flour (13% protein or more)',
   sourdough: 'Strong white bread flour or strong 00 flour',
   pain_campagne: 'Strong white bread flour (85%) and rye flour (15%)',

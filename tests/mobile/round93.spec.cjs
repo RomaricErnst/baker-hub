@@ -171,7 +171,7 @@ for(const lang of ['en','fr']){
   const w=info.project.use.viewport?.width??390,h=info.project.use.viewport?.height??664;
   const open=async(patch)=>{const ctx=await browser.newContext({viewport:{width:w,height:h},locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',hasTouch:true,isMobile:true,serviceWorkers:'block'});const page=await ctx.newPage();return {ctx,page,card:await toRecipe(page,{store:withSession(patch)})};};
   let {ctx,page,card}=await open({styleKey:'contemporary'});
-  await expect(card.locator('[data-flour-guidance] > span')).toHaveText(L(['00 or type 0 pizza flour · medium strength','W 250–340 · e.g. Caputo Nuvola'],['Farine à pizza 00 ou type 0 · force moyenne','W 250–340 · par ex. Caputo Nuvola']),{useInnerText:true});
+  await expect(card.locator('[data-flour-guidance] > span')).toHaveText(L(['00 or strong white bread flour','12.5–13.5% protein · e.g. Caputo Nuvola'],/* round 131: a British bag prints protein */['Farine à pizza 00 ou type 0 · force moyenne','W 250–340 · par ex. Caputo Nuvola']),{useInnerText:true});
   await noOverflow(page);await ctx.close();
   ({ctx,page,card}=await open({bakeType:'bread',styleKey:'baguette',numItems:3,itemWeight:300}));
   await expect(card.locator('[data-total-yield]')).toHaveText(L('3 baguettes × 300 g','3 baguettes de 300 g'),{useInnerText:true});

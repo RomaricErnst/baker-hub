@@ -685,6 +685,10 @@ export function kneadMinFor(mixerType: keyof typeof MIXER_TYPES, styleKey?: stri
   // Butter goes into these doughs in stages, after the dough has gained
   // strength: by hand that takes far longer than a lean dough's 10 minutes.
   if (mixerType === 'hand' && styleKey && HAND_KNEAD_ENRICHED_MIN[styleKey]) return HAND_KNEAD_ENRICHED_MIN[styleKey];
+  // Round 131 (Paul: 15 min on the plan for weighing, developing and 226 g of butter): Joy of Baking 20–25 min in a stand
+  // mixer, King Arthur 7–10 min before the butter, then each piece worked in, RecipeTin Eats 35 min.
+  if (styleKey === 'brioche' && mixerType === 'stand') return 20;
+  if (styleKey === 'brioche' && mixerType === 'spiral') return 15;
   const base = MIXER_TYPES[mixerType]?.kneadMin ?? 10;
   if (base === 0) return 0;                       // no-knead stays no-knead
   const published = styleKey ? STYLE_STAND_MIX_MIN[styleKey] : undefined;

@@ -3962,7 +3962,7 @@ export default function Home() {
   const ballsUsedH=remainingNow?remaining?.backUsedH??0:0,ballsMaxH=()=>{const max=ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH;return max===undefined?undefined:Math.max(0,max-ballsUsedH);};
   const ballsBackFor=(bake:Date,done:number[],now=Date.now())=>{
     const exit=schedule?.coldRetard2End?+schedule.coldRetard2End:null,time=bakeType==='pizza'&&styleKey?ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough'):null;
-    if(exit===null||!time||!done.includes(exit)||done.some(t=>t>exit+60000)||now>=+bake)return null;
+    if(exit===null||!time||(!done.includes(exit)&&exit>now)||done.some(t=>t>exit+60000)||now>=+bake)return null;
     const again=Math.round((+bake-time.minH*3600000)/900000)*900000,out=Math.max(0,now-(guideClock?.tickedAt?.[String(exit)]??exit))+ballsUsedH*3600000;
     if(again<now+30*60000||out+(+bake-again)>time.maxH*3600000+60000)return null;
     const found=bakeMoveAt(bake,done.filter(t=>t!==exit),plainLevainFactor,Math.round((+bake-again)/60000));
@@ -3983,7 +3983,29 @@ export default function Home() {
     if(!own.move.ok&&own.move.why==='past'){const gone=(schedule?.availabilityActions??[]).filter(a=>a.id!=='bake'&&a.id!=='preheat'&&+a.at<Date.now()).map(a=>+a.at),kept=gone.length?bakeMoveAt(bake,[...done,...gone],factor):null;if(kept?.move.ok)own=kept;}
     const plain=long&&!(own.move.ok&&own.move.fine)?bakeMoveAt(bake,done,plainLevainFactor):null;
     const short=!!plain&&plain.move.ok&&(plain.move.fine||!own.move.ok);
+    if(!own.move.ok&&!short){const held=heldMove(bake,done,factor);if(held)return {...held,base:{...held.base,...(long?{long:true as const}:{})},long};}
     return {...(short?plain!:own),base:{...own.base,...(long?{long:true as const}:{})},long:long&&!short};
+  };
+  /** Round 131: no plan the engine makes leaves the steps gone by where they are: the plan on screen keeps them, and its last
+   *  rise takes the difference, up to half the dough's room time (an hour at least) later or 45 minutes earlier. */
+  const heldMove=(bake:Date,done:number[],bulkFactor:number)=>{
+    if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey||isUnleavened)return null;
+    const now=Date.now(),old=schedule.availabilityActions??[],exit=schedule.coldRetard2End;
+    // Pizza balls out of the fridge keep their own limit (`ballTimeOut`), read at the first pizza; beyond it they go back in.
+    // Sourdough balls have none in the engine: an hour more at most, half an hour in a hot kitchen (the sweep: a sourdough
+    // pizza with guests 30 min late had no way to move).
+    if(bakeType==='pizza'&&exit&&(done.includes(+exit)||+exit<=now)){
+      const maxH=ballsMaxH(),out=guideClock?.tickedAt?.[String(+exit)]??+exit;
+      if(maxH!==undefined?+bake>out+maxH*3600000:+bake-+eatTime>(kitchenTemp>=28?30:60)*60000)return null;
+    }
+    const base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
+    const from=typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})},by=+bake-from.bake;
+    if(by<-45*60000||by>Math.max(1,schedule.totalRTHours/2)*3600000)return null;
+    const gone=old.filter(a=>!['preheat','poach','roll','bake'].includes(a.id)&&+a.at<now).map(a=>+a.at),used=mixExecution?.recipe??planExecution?.recipe,mix=new Date(moveMixAt);
+    const found=moveBake({old,done:[...done,...gone],now,choices:bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin}).map(c=>({extra:c.extra,shape:{rtScale:1,held:from}})),
+      build:c=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}},
+      fine:plan=>doughVerdict(plan,mix,used)==='ok'&&(yeastType!=='sourdough'||Math.abs(by)<=45*60000)});
+    return found.ok?{move:found,base}:null;
   };
   const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number,lead?:number)=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
@@ -4016,12 +4038,16 @@ export default function Home() {
       // The nearest bake, towards the one planned, that keeps the steps done.
       const dir=+bake>+eatTime?-1:1;let near:Date|null=null;
       for(let t=Math.round(+bake/900000)*900000+dir*900000,n=0;n<96&&(dir<0?t>+eatTime:t<+eatTime);t+=dir*900000,n++){if(bakeMoveFor(new Date(t),done)?.move.ok){near=new Date(t);break;}}
-      if(found.why==='past')return {blocked:true,text:fr?`Une étape tomberait dans le passé.${near?` L’heure la plus proche qui convient : ${clock(near)}.`:''}`:`A step would fall in the past.${near?` Nearest time that works: ${clock(near)}.`:''}`};
+      if(found.why==='past')return {blocked:true,text:fr?`${+bake<+eatTime?'Trop tôt maintenant.':'Trop loin de l’heure prévue pour cette pâte.'}${near?` L’heure la plus proche qui convient : ${clock(near)}.`:''}`:`${+bake<+eatTime?'Too soon now.':'Too far from the planned time for this dough.'}${near?` Nearest time that works: ${clock(near)}.`:''}`};
       return {blocked:true,text:near?(fr?`Des étapes déjà faites bougeraient. L’heure la plus proche qui les garde : ${clock(near)}.`:`Steps you have done would move. Nearest time that keeps them: ${clock(near)}.`)
         :(fr?'Des étapes déjà faites bougeraient avec cette heure.':'Steps you have done would move with this time.')};
     }
     const outOf=(plan:typeof schedule,at:Date)=>{const e=(plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop();return e?(+at-+e.at)/3600000:null;};
     const more=(h:number,where:{en:string;fr:string})=>{const d=formatDuration(Math.round(Math.abs(h)*4)/4,locale);return fr?`${d} de ${h>0?'plus':'moins'} ${where.fr}`:`${d} ${h>0?'more':'less'} ${where.en}`;};
+    // Round 131: a take-out gone by and never ticked, still to come in the new plan: right whether the dough is out or not.
+    const outOld=(schedule.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop(),outNew=(found.plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop();
+    if(outOld&&outNew&&+outOld.at<Date.now()-15*60000&&!done.includes(+outOld.at)&&+outNew.at>Date.now())
+      return {blocked:false,text:fr?`Cuisson à ${clock(bake)}\u00a0: gardez la pâte au frigo jusqu’à ${clock(outNew.at)}, ou remettez-la si elle est sortie.`:`Bake at ${clock(bake)}: keep the dough in the fridge until ${clock(outNew.at)}, or put it back if it is out.`};
     const parts:string[]=[];
     const cold=found.plan.totalColdHours-schedule.totalColdHours;
     if(Math.abs(cold)>=0.25)parts.push(more(cold,{en:'in the fridge',fr:'au frigo'}));
@@ -4039,7 +4065,7 @@ export default function Home() {
     // Round 118 (Lucas): what to do about it, as the staggered take-out does: the cold holds the last balls.
     const hold=tooLong&&+bake<=wait.useBy?(fr?' ; remettez les derniers au frigo en attendant.':'; put the last ones back in the fridge meanwhile.'):null;
     const fine=found.fine&&!tooLong;
-    return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):hold??'.'}`};
+    return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):hold??(typeof found.shape==='object'&&found.shape.held&&+bake>+eatTime?(fr?' ; surveillez-la, elle peut être prête avant.':'; watch it, it may be ready sooner.'):'.')}`};
   }
   function moveBakeAfterMix(bake:Date):boolean {
     if(moveMixAt===undefined||!recipe||!remainingBakeCheck(bake,moveMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',moveMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
@@ -4224,6 +4250,22 @@ export default function Home() {
   // Round 120: a levain % below the kitchen's own is the planner's, for the rise through the night.
   const levainLowered = yeastType === 'sourdough' && starterPctOverride === undefined && autoStarterPct !== undefined && autoStarterPct < referenceStarterPct(kitchenTemp);
   const overnightNote = levainLowered && schedule ? overnightRiseLine(locale === 'fr') : undefined;
+  /** Round 131 (Élise, Camille, Paul, Nadia: a brioche out at 7:00am for 9:00am, the hour lost never said): a soft dough
+   *  whose rise after the fridge a busy time cuts by more than a quarter says so on the bake time, with the bake that gives it
+   *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
+  const shortRise = useMemo(() => {
+    try {
+      if (!schedule || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
+      const exit = schedule.coldRetard2End ?? (schedule.coldRetardHours > 0 ? schedule.coldRetardEnd : null);
+      if (!exit) return null;
+      const free = buildSchedule(startTime, eatTime, [], kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), freeExit = free.coldRetard2End ?? free.coldRetardEnd;
+      const outH = (+eatTime - +exit) / 3600000, freeH = freeExit ? (+eatTime - +freeExit) / 3600000 : 0;
+      if (!(outH <= freeH * 0.75)) return null;
+      const bake = new Date(Math.round((+exit + freeH * 3600000) / 900000) * 900000);
+      return +bake - +eatTime >= 1800000 ? { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake } : null;
+    } catch { return null; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution]);
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -4558,6 +4600,7 @@ export default function Home() {
   const [bakeTimeOpen,setBakeTimeOpen]=useState(false);
   const [redivideOpen,setRedivideOpen]=useState(false);
   /** Round 127: the bake time asked for with the mix late and unconfirmed. */
+  const [askBake,setAskBake]=useState<number|null>(null);
   const [mixAsk,setMixAsk]=useState<false|'bake'|'count'>(false);
   /** The mix's time well past, nothing recorded: what can change depends on the answer (rounds 127, 130). */
   const mixUnanswered=()=>!replanRequested&&!mixExecution&&!(execution?.method==='none')&&recipeGenerated&&!protocolStale&&(commercialMethod||yeastType==='sourdough')&&!isUnleavened&&Date.now()>+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS&&!!eatTime&&Date.now()<+eatTime;
@@ -7931,7 +7974,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                askBake={askBake} onBakeAsked={()=>setAskBake(null)} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -8018,7 +8061,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                askBake={askBake} onBakeAsked={()=>setAskBake(null)} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -8558,6 +8601,8 @@ export default function Home() {
                         so the answer is named first). */}
                     {label}{lastStarterAnswer===answer&&simpleStarterAnswer===answer&&<span data-starter-last data-carry-tag style={{display:'table',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--warm)',borderRadius:20,padding:'3px 10px',marginTop:6}}>{carryNote(fr,'last')}</span>}</button>
                 ))}
+                {/* Round 131 (Nadia twice: "never asks or says it assumes a week"). King Arthur: a couple of feeds a day or two before for a starter kept in the fridge. */}
+                {(simpleStarterAnswer==='fridge'||simpleStarterAnswer==='unknown')&&<p data-starter-assumed style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{fr?'Nous comptons environ une semaine depuis son dernier rafraîchi. Plus longtemps\u00a0? Rafraîchissez-le une fois de plus la veille.':'We count about a week since its last feed. Longer than that? Give it one extra feed the day before.'}</p>}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
                 <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
@@ -8738,6 +8783,8 @@ export default function Home() {
                   </div>}
                   {breadReady&&!simpleDecisionPending&&<FitLine data-bread-ready wrapLast variants={breadReady.variants} spoken={breadReady.spoken} style={{margin:0,fontSize:14,color:'var(--ash)'}}/>}
                   </div>}
+                  {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`${bakerHours(shortRise.outH)} de pousse après le frigo\u00a0; ${bakerHours(shortRise.freeH)} idéalement.`:`${bakerHours(shortRise.outH)} to rise after the fridge; ${bakerHours(shortRise.freeH)} is ideal.`}{' '}
+                    <button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button></p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:48}} onClick={()=>{if(simpleDecisionPending||!scheduleCandidateValid){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>

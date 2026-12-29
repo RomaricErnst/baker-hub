@@ -183,6 +183,8 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
 export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
   const oven = steps.filter(s => s.phase === 'cooking').sort((a, b) => a.at - b.at), last = oven[oven.length - 1];
   if (!oven.length || now < oven[0].at - lateMs || last.done || !steps.some(s => s.done)) return null;
+  // Round 131: the bake's time come and the oven never ticked: a cold oven matters before anything else left open.
+  if (oven.length > 1 && !oven[0].done && now >= last.at) return oven[0];
   const hand = steps.filter(s => s.action && s.phase !== 'cooking' && s.at <= oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();
   return hand && !hand.done && !hand.mix && !hand.asks && now - hand.at > lateMs ? hand : null;
 }
