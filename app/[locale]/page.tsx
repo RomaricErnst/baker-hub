@@ -2285,6 +2285,11 @@ export default function Home() {
     if (session.feed2Time) setFeed2Time(new Date(session.feed2Time));
     if (session.starterFridgeInTime) setStarterFridgeInTime(new Date(session.starterFridgeInTime));
     setSessionRestored(true);
+    // Round 133 (Ben: setup closed and reopened between two steps, "The earliest you can start is Fri 4:00pm … too late" for a
+    // biga that fits): a setup without its recipe yet keeps the answers, never the plan an earlier answer gave; the planner
+    // reads them again, as it does when nothing is closed. Only where Customize never shows the plan before the recipe (entered
+    // from the bake time): times the baker saw or set on the plan step are kept. A levain's own plan and anything recorded stay.
+    setPlanReplanPending(!session.recipeGenerated && !!session.customBakeQuestion && session.tab === 'custom' && !!session.eatTime && session.yeastType !== 'sourdough' && !session.execution && !session.mixExecution);
     setReviewMode(true);
     setActiveStep(session.activeStep ?? 99);
     setAdvancedStep(session.advancedStep ?? 99);
@@ -4258,17 +4263,26 @@ export default function Home() {
    *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
   const shortRise = useMemo(() => {
     try {
-      if (!schedule || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
+      if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
       const exit = schedule.coldRetard2End ?? (schedule.coldRetardHours > 0 ? schedule.coldRetardEnd : null);
       if (!exit) return null;
       const free = buildSchedule(startTime, eatTime, [], kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), freeExit = free.coldRetard2End ?? free.coldRetardEnd;
       const outH = (+eatTime - +exit) / 3600000, freeH = freeExit ? (+eatTime - +freeExit) / 3600000 : 0;
       if (!(outH <= freeH * 0.75)) return null;
       const bake = new Date(Math.round((+exit + freeH * 3600000) / 900000) * 900000);
-      return +bake - +eatTime >= 1800000 ? { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake } : null;
+      // Round 133 (Sofia: "5 h is ideal. Bake at 1:00pm" put the fridge at midnight, in the sleep she had entered): only a bake
+      // whose own plan is clear of her busy times and gives the rise more time; the nearest to the ideal one, else nothing.
+      for (let at = +bake; at - +eatTime >= 1800000; at -= 900000) {
+        const planned = automaticCommercialPlan({ now: Date.now(), styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, planLadder, mixerType: mixerType as MixerType, numItems,
+          mixingBatches: selectedMixingBatches, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: poolishInputs.targetDoughTemp }, uncovered(blocks), new Date(at), {});
+        if (!planned.times) continue;
+        const s = buildSchedule(planned.times.start, new Date(at), blocks, kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), out = s.coldRetard2End ?? s.coldRetardEnd;
+        if (!s.availabilityConflicts?.length && !s.preparationInvalid && out && (at - +out) / 3600000 >= outH + .5) return { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake: new Date(at) };
+      }
+      return null;
     } catch { return null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution]);
+  }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution, blocks]);
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -6508,6 +6522,7 @@ export default function Home() {
       setAdvancedStep(snap.styleKey ? snap.advancedStep ?? snap.advancedHighestStep ?? 1 : 1); setAdvancedHighestStep(snap.advancedHighestStep ?? 1);
       setReviewMode(false); setSetupOverview(false); setShowResults(false);
       setSessionSaved(!rb); setSessionRestored(!rb);
+      if(!rb&&snap.customBakeQuestion&&snap.tab==='custom'&&snap.eatTime&&snap.yeastType!=='sourdough'&&!snap.execution&&!snap.mixExecution)setPlanReplanPending(true);// round 133, as applySession
       setTimeout(endRestore, 200);
     }
     if(!rb)restoreNavigation(snap);
@@ -6678,7 +6693,7 @@ export default function Home() {
       ? (ovenConstruction === 'micro' ? (fr ? 'Four de microboulangerie' : 'Microbakery oven') : (fr ? 'Four vapeur domestique' : 'Home steam oven'))
       : localName(ovenData);
   // Round 35 (owner): Simple bakes in the profile's usual oven when it is not a standard home oven, and says so once,
-  // quietly, on the bake-time screen; Change picks another oven for this bake only (never the profile, never last time).
+  // quietly, on the bake-time screen; Change sets it, and it is remembered (round 133).
   const simpleOvenOptions = (Object.keys(bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as AnyOvenType[])
     .filter(key => breadProtocol ? breadProtocol.equipment.includes(key) : key !== 'griddle');
   // Round 105 (owner): the oven is said once, here, for every Simple bake: the assumed home oven too ("Baking in a home
@@ -6693,13 +6708,13 @@ export default function Home() {
             className="bh-act">{fr?'Modifier':'Change'}</button>
         </p>
         {simpleOvenChoiceOpen && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
-          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Four pour cette fournée':'Oven for this bake'}</legend>
+          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Votre four':'Your oven'}</legend>
           <div style={{display:'grid',gap:6}}>
             {simpleOvenOptions.map(key => {
               const data = (bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES)[key as keyof typeof OVEN_TYPES & keyof typeof BREAD_OVEN_TYPES] as {name:string;nameFr:string} | undefined;
               const active = ovenType === key;
               return <button key={key} type="button" aria-pressed={active} data-usual-oven-option={key}
-                onClick={()=>{ if (key !== ovenType) { setOvenType(key); setSimpleOvenChanged(true); } setSimpleOvenChoiceOpen(false); }}
+                onClick={()=>{ /* round 133 (owner): an oven the baker sets is remembered, for the next bake and for Customize */ setOvenType(key); setSimpleOvenChanged(true); confirmSetting('oven', key); setSimpleOvenChoiceOpen(false); }}
                 style={{minHeight:44,padding:'9px 12px',textAlign:'left',border:`1.5px solid ${active?'var(--terra)':'var(--border)'}`,borderRadius:9,background:active?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:14,cursor:'pointer'}}>
                 {data ? (fr ? data.nameFr : data.name) : key}
               </button>;
@@ -7465,6 +7480,8 @@ export default function Home() {
     // Round 65 (P9): the first step later today gives the shops a time ("Shop by 2:30pm" / « d’ici 14h30 »).
     if(daysAhead<=0){const by=formatClock(at,locale);return cue([fr?`d’ici ${by}`:`Shop by ${by}`]);}
     // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
+    // Round 133 (Aisha: "Shop tomorrow morning" for a dough that starts at 7:00am): an early start is before the shops.
+    if(daysAhead===1&&new Date(now).getHours()>=20&&at.getHours()<10){const by=formatClock(at,locale);return cue([fr?`d’ici demain ${by}`:`Shop by ${by} tomorrow`,fr?`d’ici ${by}`:`Shop by ${by}`]);}
     if(daysAhead===1&&new Date(now).getHours()>=20)return cue([fr?'demain matin':'Shop tomorrow morning']);
     if(daysAhead===1)return cue([fr?'aujourd’hui':'Shop today']);
     const eve=new Date(+firstDay-86400000);

@@ -22,5 +22,6 @@ test('the repair for an 8:00 breakfast brioche is the next morning, not the afte
   mixerType:'hand',styleKey:'brioche',numItems:4,now,allowStartShift:true,mixWindow:b=>({from:new Date(+b-16*H),to:new Date(+b-4*H)})});
  assert.ok(r);
  assert.ok(+r.eatTime<=+D(12,10),`bake ${r.eatTime}`);
- assert.ok(+r.startTime<+D(11,23)&&+r.startTime>=+D(11,17),`mix ${r.startTime}`);
+ // From 16:00: a loaf shaped before bed is mixed in the afternoon (30 Dec 2026; before, the evening only).
+ assert.ok(+r.startTime<+D(11,23)&&+r.startTime>=+D(11,16),`mix ${r.startTime}`);
 });

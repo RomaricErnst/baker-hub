@@ -180,9 +180,17 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
 /** Round 130 (Marc, Mei: the balls still in the fridge, the brioche unshaped, and Home and the oven said only "Preheat the
  *  oven"): once the oven's time has come, the last hands-on step before it that a ticking baker never ticked, more than 15
  *  minutes after its time. Asked in one small line beside the oven, never a gate; a later tick, or the bake's, ends it. */
-export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
+/** Round 133 (Yuki, an hour late to shape: Home and the guide went on to "Next: Preheat the oven"): the shaping before the
+ *  last rise (`shaping`, by its title) is asked about through that rise too, ticks or not, once the clock has left it. */
+export const isShapingTitle = (title: string | undefined): boolean => /shap|divid|spread|fa[cç]onn|divis|étal/i.test(title ?? '') && !/^(?:take|sort)/i.test(title ?? '');
+export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000, shaping?: (s: ClockStep) => boolean): ClockStep | null {
   const oven = steps.filter(s => s.phase === 'cooking').sort((a, b) => a.at - b.at), last = oven[oven.length - 1];
-  if (!oven.length || now < oven[0].at - lateMs || last.done || !steps.some(s => s.done)) return null;
+  if (!oven.length || last.done) return null;
+  if (now < oven[0].at - lateMs) {
+    const before = shaping && steps.filter(s => s.action && s.phase !== 'cooking' && s.at < oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();
+    return before && !before.done && !before.mix && !before.asks && now - before.at >= HAND_STEP_KEEP_MS && shaping(before) ? before : null;
+  }
+  if (!steps.some(s => s.done)) return null;
   // Round 131: the bake's time come and the oven never ticked: a cold oven matters before anything else left open.
   if (oven.length > 1 && !oven[0].done && now >= last.at) return oven[0];
   const hand = steps.filter(s => s.action && s.phase !== 'cooking' && s.at <= oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();

@@ -1,4 +1,4 @@
-import {buildSchedule,hasCoherentScheduleShape,withLongerPreheat,type AvailabilityBlock,type PlanLadder,type PlanShape,type ScheduleResult} from '../utils';
+import {EVENING_BRIOCHE,buildSchedule,hasCoherentScheduleShape,withLongerPreheat,type AvailabilityBlock,type PlanLadder,type PlanShape,type ScheduleResult} from '../utils';
 import type {MixerType} from '../data';
 import {withHotProofPreheat} from './ovenPreheat';
 import {planActions,findAvailabilityConflicts,type AvailabilityAction} from './scheduleAvailability';
@@ -45,7 +45,9 @@ function assessDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):DraftAsses
   if(+schedule.bakeStart!==+bake)return {schedule,valid:false,reason:'timing'};
   if(!hasCoherentScheduleShape(schedule,start)||extraActions.some(action=>!Number.isFinite(+action.at)||+action.at>+start||(action.end!==undefined&&+action.end>+start)))return {schedule,valid:false,reason:'timing'};
   if(!input.methodValid)return {schedule,valid:false,reason:'method'};
-  if(!from||!to||+from>=+to||+start<+from||+start>+to||(schedule.batchMixWindows?.some(batch=>+batch.start>+to)??false))return {schedule,valid:false,reason:'range'};
+  // A brioche shaped the evening before starts the afternoon before: every judge of a plan reads its reach here, and no search is widened.
+  const earliest=from&&schedule.eveningShaped?Math.min(+from,+bake-EVENING_BRIOCHE.reachH*3600000):from?+from:NaN;
+  if(!from||!to||+from>=+to||+start<earliest||+start>+to||(schedule.batchMixWindows?.some(batch=>+batch.start>+to)??false))return {schedule,valid:false,reason:'range'};
   const actions=planActions(schedule.availabilityActions??[],extraActions,input.completedMixAt);
   const conflict=findAvailabilityConflicts(actions,input.blocks,now)[0]?.action;
   if(conflict)return {schedule,valid:false,reason:'busy',conflict};

@@ -528,6 +528,8 @@ export interface ScheduleResult {
   doughMethod?: 'yeasted' | 'unleavened';
   preparationInvalid?: boolean;
   activeCookMinutes?: number;
+  /** TRIAL: a brioche shaped the evening before (eveningBrioche). */
+  eveningShaped?: boolean;
   divisionMinutes?: number;
   rollStart?: Date;
   requiredColdHours?: number;
@@ -629,6 +631,8 @@ const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
  *  the shorter ones (1 outside that search). */
 let shorterProof = 1;
 /** TRIAL: the first rise (hours) and the shaping search of the blocker-shaped plan being built (selectBlockerShape). */
+/** TRIAL (30 Dec 2026, owner): the evening shaping being built (eveningBrioche): shaped, into the fridge, out again. */
+let eveningShape: { divide: number; back: number | null; out: number } | null = null;
 let cutBulkH: number | null = null, shapeFirstFree = false, riseFloorH = 0.5;
 /** TRIAL: plans built inside keep at least this first rise (hours; Infinity: the whole one). */
 export function withFirstRiseFloor<T>(hours: number, run: () => T): T { const was = riseFloorH; riseFloorH = Math.max(0.5, hours); try { return run(); } finally { riseFloorH = was; } }
@@ -1843,7 +1847,7 @@ export function buildSchedule(
   if (memo) {
     let id = memo.blocks.get(availabilityBlocks); if (id === undefined) { id = memo.blocks.size; memo.blocks.set(availabilityBlocks, id); }
     const key = [+startTime, +eatTime, id, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, JSON.stringify(exitLeadMin), planLadder,
-      shorterProof, cutBulkH, shapeFirstFree, riseFloorH, usualShaping, mainEdgesActive()].join('|');
+      shorterProof, cutBulkH, shapeFirstFree, riseFloorH, usualShaping, mainEdgesActive(), eveningShape ? JSON.stringify(eveningShape) : ''].join('|');
     const known = memo.plans.get(key); if (known) return { ...known };
     scheduleMemo = null;
     try { const built = buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); memo.plans.set(key, built); return { ...built }; } finally { scheduleMemo = memo; }
@@ -1861,7 +1865,9 @@ export function buildSchedule(
       const next = whole(scale);
       if (!next.preparationInvalid && next.availabilityConflicts!.length < best.availabilityConflicts.length) best = next;
     }
-    return best;
+    if (exitLeadMin !== undefined || planLadder === 'off') return best;
+    return eveningBrioche(best, availabilityBlocks, kitchenTemp, () => { shorterProof = 1.0001; try { return buildSchedule(startTime, eatTime, [], kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, undefined, planLadder); } finally { shorterProof = 1; } },
+      shape => { eveningShape = shape; shorterProof = 1.0001; try { return build(usual); } finally { eveningShape = null; shorterProof = 1; } });
   }
   const plan = build(usual);
   if (own === usual || usualShaping) return plan;
@@ -1880,6 +1886,75 @@ export function buildSchedule(
     && (longer.availabilityConflicts?.length ?? 0) <= (plan.availabilityConflicts?.length ?? 0)
     && [...nightActionIds(longer, availabilityBlocks)].every(id => night.has(id)) && then.night <= now.night && then.deep <= now.deep && said(longer) <= said(plan)
     && fridgeSpellCount(longer) === fridgeSpellCount(plan) && Math.abs(out(longer) - out(plan)) <= (own - usual) * 60000 ? longer : plan;
+}
+
+/** TRIAL (30 Dec 2026, owner; not to be merged without his yes): a brioche whose morning is too short for its rise is shaped
+ *  the evening before and spends the night in its tin in the fridge (The Clever Carrot, overnight loaf; Alexandra Cooks,
+ *  overnight brioche buns; King Arthur's hotline: "either way will work"). The rise is counted from the shaping to the oven
+ *  with the yeast model: on the counter in the evening, slowly in the fridge, then in the morning. */
+export const EVENING_BRIOCHE = { reachH: 22,
+  /** Only a morning that gives less than this share of the full rise. */ below: 0.75,
+  /** The share the evening plan must give: under it nothing is gained, over it the loaf could collapse overnight. */ min: 0.85, max: 1.15,
+  /** Longest rise on the counter before the fridge, hours (King Arthur's hotline: an hour or two after shaping). */ counterH: 2,
+  /** Least time on the counter in the morning, hours (King Arthur's hotline: at least an hour). */ morningH: 1,
+  /** The dough is chilled this long before it is shaped, so the butter is firm (REQUIRED_COLD_MIN_HOURS). */ chillH: 4,
+  /** Least night in the fridge, hours. */ nightH: 4,
+} as const;
+const BRIOCHE_LOAF_TAU_H = 2;
+const briocheHeq = (kitchenTemp: number, eveningH: number, fridgeH: number, morningH: number): number =>
+  pathHeq(BALL_OUT_FRIDGE_C, [{ hours: eveningH, envC: kitchenTemp, tauH: BRIOCHE_LOAF_TAU_H }, { hours: fridgeH, envC: BALL_OUT_FRIDGE_C, tauH: BRIOCHE_LOAF_TAU_H },
+    { hours: morningH, envC: kitchenTemp, tauH: BRIOCHE_LOAF_TAU_H }].filter(x => x.hours > 0)).heq;
+/** The full rise out of the fridge, hours: the plan with nothing in the way, at most the style's own rise and its hour of
+ *  rest (a long window without busy times takes the dough out earlier than it needs). */
+const briocheFullH = (full: ScheduleResult, kitchenTemp: number): number => Math.min((+full.bakeStart - +(full.coldRetardEnd ?? full.bakeStart)) / 3600000, styleMaxFinalProofHours('brioche', kitchenTemp, true, false, 0) + 1);
+/** The share of the full rise a brioche plan gives from its last shaping to the oven (`full`: the plan with nothing in the way). */
+export function briocheRiseShare(plan: ScheduleResult, full: ScheduleResult, kitchenTemp: number): number {
+  const hours = (a: Date | null | undefined, b: Date | null | undefined) => a && b ? Math.max(0, (+b - +a) / 3600000) : 0;
+  const need = briocheHeq(kitchenTemp, 0, 0, briocheFullH(full, kitchenTemp));
+  const got = plan.coldRetard2Start && plan.coldRetard2End
+    ? briocheHeq(kitchenTemp, hours(plan.divideBallTime, plan.coldRetard2Start), hours(plan.coldRetard2Start, plan.coldRetard2End), hours(plan.coldRetard2End, plan.bakeStart))
+    : briocheHeq(kitchenTemp, 0, 0, hours(plan.coldRetardEnd, plan.bakeStart));
+  return need > 0 ? got / need : 1;
+}
+function eveningBrioche(plan: ScheduleResult, blocks: AvailabilityBlock[], kitchenTemp: number, whole: () => ScheduleResult,
+  build: (shape: { divide: number; back: number | null; out: number }) => ScheduleResult): ScheduleResult {
+  // A plan that already shapes in the evening stands unless a step of it falls in a busy time (baked at 8:00, taken out at 5:45).
+  const clash = !!plan.availabilityConflicts?.length || !!plan.preparationInvalid;
+  if (!plan.coldRetard1Start || !plan.coldRetardEnd || (plan.coldRetard2Start && !clash)) return plan;
+  const full = whole(), Q = 900000, H = 3600000, R = EVENING_BRIOCHE;
+  if (!full.coldRetardEnd || (!plan.coldRetard2Start && briocheRiseShare(plan, full, kitchenTemp) >= R.below)) return plan;
+  const need = briocheHeq(kitchenTemp, 0, 0, briocheFullH(full, kitchenTemp));
+  const inAt = +plan.coldRetard1Start, bake = +plan.bakeStart, shapeMs = (plan.divisionMinutes ?? 15) * 60000;
+  const free = (at: number, id: string, end?: number) => !blocks.some(b => busyHit({ id, at: new Date(at), ...(end ? { end: new Date(end) } : {}) }, +b.from, +b.to));
+  const night = nightActionIds(plan, blocks);
+  const keeps = (next: ScheduleResult) => !next.preparationInvalid && !next.availabilityConflicts?.length && [...nightActionIds(next, blocks)].every(id => night.has(id));
+  // Up already: the dough simply comes out earlier, one trip, as long before the oven as its rise needs.
+  let best = plan;
+  if (!plan.coldRetard2Start) for (let out = Math.ceil((bake - briocheFullH(full, kitchenTemp) * H) / Q) * Q; out < +plan.coldRetardEnd; out += Q) {
+    if (out < inAt + R.chillH * H || !free(out, 'divide', out + shapeMs)) continue;
+    const next = build({ divide: out, back: null, out });
+    if (keeps(next)) { best = next; break; }
+  }
+  if (!plan.coldRetard2Start && briocheRiseShare(best, full, kitchenTemp) >= R.below) return best;
+  // The night: the last busy time the loaf can sleep through between its shaping and the morning.
+  const beds = blocks.filter(b => +b.from >= inAt + R.chillH * H && +b.from < bake && +b.to <= bake - R.morningH * H && +b.to - +b.from >= R.nightH * H);
+  const bed = beds.length ? beds.reduce((a, b) => +b.from > +a.from ? b : a) : null;
+  if (!bed) return best;
+  const tries: { divide: number; back: number; out: number; off: number }[] = [];
+  for (let divide = Math.ceil((inAt + R.chillH * H) / Q) * Q; divide + shapeMs <= +bed.from; divide += Q) {
+    if (!free(divide, 'divide', divide + shapeMs)) continue;
+    for (let back = Math.ceil((divide + shapeMs) / Q) * Q; back <= Math.min(+bed.from, divide + shapeMs + R.counterH * H); back += Q) {
+      if (!free(back, 'cold-in-2')) continue;
+      for (let out = Math.floor((bake - R.morningH * H) / Q) * Q; out >= +bed.to; out -= Q) {
+        if (!free(out, 'cold-out-2')) continue;
+        const share = briocheHeq(kitchenTemp, (back - divide) / H, (out - back) / H, (bake - out) / H) / need;
+        if (share >= R.min && share <= R.max) tries.push({ divide, back, out, off: Math.abs(share - 1) });
+      }
+    }
+  }
+  tries.sort((a, b) => Math.round(a.off * 20) - Math.round(b.off * 20) || (a.back - a.divide) - (b.back - b.divide) || b.divide - a.divide);
+  for (const t of tries.slice(0, 12)) { const next = build(t); if (keeps(next)) return { ...next, eveningShaped: true }; }
+  return best;
 }
 
 /** A yeast dough's first rise before the fridge, hours (the engine's own values). */
@@ -1953,7 +2028,14 @@ function buildScheduleOnce(
   // take it only as a repair around busy times.
   const fromFridge = !poachMinutes && BAKE_FROM_FRIDGE_STYLES.has(styleKey)
     && (isSourdough || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime));
-  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule, divisionMin);
+  let schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule, divisionMin);
+  if (eveningShape && schedule.coldRetard1Start) {
+    const at = (ms: number) => new Date(ms), { divide, back, out } = eveningShape;
+    // `back` null: one stay, out (and shaped) earlier in the same free morning.
+    schedule = back === null ? accountScheduleTime({ ...schedule, coldRetard1End: at(out), coldRetardEnd: at(out), divideBallTime: at(out), finalProofStart: at(out + schedule.restRtHours * 3600000), coldExitConflict: null })
+      : accountScheduleTime({ ...schedule, coldRetard1End: at(divide), divideBallTime: at(divide), coldRetard2Start: at(back), coldRetard2End: at(out), coldRetardEnd: at(out),
+      rtWarmupStart: at(out), rtWarmupEnd: at(out), finalProofStart: at(out), restRtHours: 0, coldExitConflict: null });
+  }
   schedule.divisionMinutes = divisionMin;
   const requiredCold = REQUIRED_COLD_MIN_HOURS[styleKey] ?? 0;
   if (requiredCold) {

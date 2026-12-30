@@ -14,9 +14,10 @@ export function minutesPerPizza(ovenType: string | null | undefined): number {
 }
 
 /** Round 124 (p5, p7: "last pizza 10:45pm", at the steel's pace, on a stone): "stone or steel" is one oven here, so when the
- *  last pizza comes out is read at the stone's pace, the slower one the pace line gives. */
+ *  last pizza comes out is read at the stone's pace, the slower one the pace line gives. Round 133 (Marco: six pizzas out in
+ *  12 min): in a pizza oven each one also takes about 2 min to stretch, launch and take out. */
 export function finishMinutesPerPizza(ovenType: string | null | undefined): number {
-  return minutesPerPizza(ovenType) + (ovenType === 'home_oven_steel' ? 2 : 0);
+  return minutesPerPizza(ovenType) + (ovenType === 'home_oven_steel' || ovenType === 'pizza_oven' ? 2 : 0);
 }
 
 export interface PartyPacing {

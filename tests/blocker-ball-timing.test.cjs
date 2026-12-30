@@ -76,7 +76,9 @@ for(const style of ['neapolitan','newyork','pizza_romana','baguette','focaccia',
     if(s.coldRetard2Start){
      assert.ok(+s.coldRetard1End>=+s.coldRetard1Start,context);
      assert.ok(+s.coldRetard2End>=+s.coldRetard2Start,context);
-     assert.equal(+s.coldRetard2Start-+s.divideBallTime,s.divisionMinutes*M,context);
+     // A brioche shaped before bed may rise up to 2 h on the counter before its fridge (a cool kitchen, 30 Dec 2026).
+     const rise=+s.coldRetard2Start-+s.divideBallTime-s.divisionMinutes*M;
+     if(s.eveningShaped)assert.ok(style==='brioche'&&rise>=0&&rise<=2*H,context);else assert.equal(rise,0,context);
      near(s.totalColdHours,(+s.coldRetard1End-+s.coldRetard1Start+ +s.coldRetard2End-+s.coldRetard2Start)/H,context);
     }
    }

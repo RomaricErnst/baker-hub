@@ -640,8 +640,8 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose,
               padding: '4px 12px', lineHeight: 1.5,
             }}>
               <span style={{ fontWeight: 600, marginRight: '4px' }}>
-                {l === 'fr' ? 'Accord vin :' : 'Wine pairing:'}
-              </span>
+                {l === 'fr' ? 'Accord vin\u00a0:' : 'Wine pairing:'}
+              </span>{' '}
               {pizza.wineNote[l] ?? pizza.wineNote.en}
             </div>
           )}
@@ -1382,14 +1382,15 @@ export function noteWithoutCount(note: string | undefined): string {
   return (note ?? '').replace(/^[^·]*(?:tbsp|c\.à\.s\.)[^·]*(?:· )?/, '');
 }
 export function spoonTotalNote(note: string | undefined, perPizza: number, total: number | undefined, unit: string, fr: boolean): string | null {
-  const m = note?.match(/^(?:about |environ )?(\d+)(?:[–-](\d+))?\s*(tbsp|c\.à\.s\.|slices|tranches)/);
+  const m = note?.match(/^(?:about |environ )?(\d+)(?:[–-](\d+))?\s*(tbsp|c\.à\.s\.|thin slices|slices|tranches fines|tranches|olives)/);
   if (!m || !total || !(perPizza > 0) || (unit !== 'g' && unit !== 'ml')) return null;
   if (!countHolds(note, perPizza)) return '';
   const low = Number(m[1]), high = Number(m[2] ?? m[1]);
-  // Slices (pepperoni) keep their range, scaled to the grams bought.
-  if (m[3] === 'slices' || m[3] === 'tranches') {
+  // Slices (pepperoni) keep their range, scaled to the grams bought; olives and thin slices too (round 133, Claire: 60 g
+  // for two pizzas still read "8–10 olives").
+  if (/slices|tranches|olives/.test(m[3])) {
     const a = Math.max(1, Math.round(low * total / perPizza)), b = Math.max(a, Math.round(high * total / perPizza));
-    return `${a === b ? a : `${a}–${b}`} ${fr ? 'tranches' : 'slices'}`;
+    return `${a === b ? a : `${a}–${b}`} ${m[3]}`;
   }
   const spoons = (low + high) / 2;
   if (!(spoons > 0)) return null;

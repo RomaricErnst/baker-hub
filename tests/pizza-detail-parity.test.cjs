@@ -67,3 +67,9 @@ test('catalogue offers one mortadella choice and topping copy does not impose Ro
  const pizza=getPizzaById('prosciutto_stracciatella_romana');
  assert.doesNotMatch(JSON.stringify([pizza.name,pizza.story]),/Roman|romaine/);
 });
+// Round 133
+test('counted toppings follow the grams bought: olives and thin slices as well as slices',()=>{
+  const {spoonTotalNote:n}=require('../app/components/ToppingSelector.tsx');
+  require('node:assert/strict').equal(n('8–10 olives',30,60,'g',true),'16–20 olives');require('node:assert/strict').equal(n('6–8 thin slices',60,120,'g',false),'12–16 thin slices');
+  require('node:assert/strict').equal(n('6–8 tranches fines',60,120,'g',true),'12–16 tranches fines');require('node:assert/strict').equal(n('8–10 slices',60,180,'g',false),'24–30 slices');
+});

@@ -17,7 +17,7 @@ export function normalizeExitLead(value: unknown): ExitLead | undefined {
 /** This plan's lead: from the final fridge exit to the bake, when the dough warms up on the
  *  counter after a cold proof (not when it bakes straight from the fridge). */
 export function planExitLead(schedule: ScheduleResult | null | undefined, kitchenTemp: number, styleKey: string | null | undefined): ExitLead | undefined {
-  if (!schedule || !styleKey || !schedule.coldRetard2Start || !schedule.coldRetard2End || !schedule.rtWarmupStart) return undefined;
+  if (!schedule || schedule.eveningShaped || !styleKey || !schedule.coldRetard2Start || !schedule.coldRetard2End || !schedule.rtWarmupStart) return undefined;
   return normalizeExitLead({ min: Math.round((+schedule.bakeStart - +schedule.coldRetard2End) / 60000), kitchenTemp, styleKey });
 }
 

@@ -136,8 +136,8 @@ test('6 · party: when the last pizza comes out',()=>{
   const entries=[{pizza:{id:'m',ovenTemp:'high',ingredients:[]},qty:8}];
   const p=PP.partyPacing(entries,'pizza_oven',new Set(),8);
   const bake=new Date(2026,11,19,20,54);
-  a.equal(+PP.lastPizzaOut(p,bake,+bake-3600e3),+new Date(2026,11,19,21,10)); // 8 × 2 min after 8:54pm
-  a.equal(+PP.lastPizzaOut(p,bake,+new Date(2026,11,19,21,0),5),+new Date(2026,11,19,21,5)); // 3 left, from now
+  a.equal(+PP.lastPizzaOut(p,bake,+bake-3600e3),+new Date(2026,11,19,21,25)); // 8 × 4 min after 8:54pm (round 133: the stretch and launch counted)
+  a.equal(+PP.lastPizzaOut(p,bake,+new Date(2026,11,19,21,0),5),+new Date(2026,11,19,21,10)); // 3 left, from now
   a.equal(PP.lastOutLine(p,'9:10pm',false),'8 pizzas, last one out about 9:10pm');
   a.equal(PP.lastOutLine(p,'21h10',true),'8 pizzas, la dernière sort vers 21h10');
   a.match(read('app/components/pizzaParty/BakeTab.tsx'),/data-party-last-out/);
@@ -184,8 +184,8 @@ test('9 · starter check: three plain choices on the last feed, never ticked for
 });
 
 test('10 · scope: a one-off choice is not the next bake\'s silent default',()=>{
-  // Simple's oven for this bake is state only: never the profile, never "last time" (it is not a confirmed setting).
-  a.match(page,/onClick=\{\(\)=>\{ if \(key !== ovenType\) \{ setOvenType\(key\); setSimpleOvenChanged\(true\); \} setSimpleOvenChoiceOpen\(false\); \}\}/);
+  // Round 133 (owner, 30 Dec 2026): an oven the baker sets is remembered; before, Simple's choice was for this bake only.
+  a.match(page,/setOvenType\(key\); setSimpleOvenChanged\(true\); confirmSetting\('oven', key\); setSimpleOvenChoiceOpen\(false\);/);
   // Last time's oven, mixer, yeast and flour are Custom's preselection only (tagged, still to check); the per-family flour is not read.
   a.match(page,/const keptFlour: FlourBlend \| null = null;/);
   a.match(page,/rememberLastEquipment\(\{bakeType,oven:confirmed\('oven',ovenType\)\?ovenType:null/);

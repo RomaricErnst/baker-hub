@@ -22,7 +22,7 @@ import { busyHit, foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
 import { HOT_PROOF_KITCHEN_C } from '../utils/ovenPreheat';
-import { breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
+import { breadTimes, breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { pieceWeightAnswer } from '../utils/pieceTolerance';
@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -638,7 +638,7 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   const five=(ms:number)=>Math.floor(ms/300000)*300000;
   const shownNow=finishLeadMs!==undefined?tappedAt:five(tappedAt);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
-    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
+    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):finishLeadMs!==undefined?/* the planned time is when the mix starts, not when it is done */(fr?`Commencé à ${formatPlanClock(new Date(plannedAt),locale)}, comme prévu`:`Started at ${formatPlanClock(new Date(plannedAt),locale)}, as planned`):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
     {!onTime&&<button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
@@ -2106,7 +2106,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // does not dissolve in the dough: it is stirred into a little of the water kept back from the rest. A liquid preferment
   // (poolish) goes in before the rest, for the water it holds; a stiff one (biga) after it. No extra water in either case.
   const restInMix = preMixAutolyse === 0 && autolyseMinFor(mixerType, styleKey) > 0;
-  const poolishFirst = restInMix && isPoolish;
+  // Round 133 (Claire: 426 g of flour in 213 g of water, then the poolish): the poolish goes in with the water on every mixer.
+  const poolishFirst = isPoolish;
   const mixYeastG = batch?.portion.yeast ?? 0;
   const yeastDilutedInSpoons = measure === 'noScale' && !noScaleYeastSpoon(mixYeastG, 'instant') && !!yeastSpoonDilution(mixYeastG, 'instant', u, l);
   const stirYeast = restInMix && !isSourdough && mixYeastG > 0 && (recipe?.yeast?.yeastType ?? 'instant') === 'instant' && !yeastDilutedInSpoons;
@@ -2134,16 +2135,18 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 124 (p8, two bakes from one jar): what to do with the rest of a fridge starter was only in the Recipe's folded card.
   const jarNote = isSourdough && !sharedStarterFeed && (starterLocation === 'fridge' || (starterEvents ?? []).some(e => e.kind === 'fridge_out'))
     ? (l === 'fr' ? 'Rafraîchissez le reste du levain et remettez-le au frigo.' : 'Feed the rest of the starter and put it back in the fridge.') : '';
+  // Round 133 (Claire): fresh yeast is crumbled in, never added as a lump.
+  const crumbled = recipe?.yeast?.yeastType === 'fresh', laLevure = crumbled ? 'la levure émiettée' : 'la levure', theYeast = crumbled ? 'the crumbled yeast' : 'the yeast';
   const leavenLine = isSourdough ? (l === 'fr' ? 'le levain mûr et le sel' : 'the ripe starter and salt')
     // Since the yeast model (19 Nov 2026) the final dough after a poolish or biga has its own yeast: the method
     // names it (20 Nov 2026 round 6, Thomas: "Levure 2,8 g" was listed, never added in the steps).
     : hasPref && !poolishFirst ? (finalDoughYeast
-      ? (l === 'fr' ? `${isBiga ? 'la biga préparée' : 'le poolish préparé'} et la levure, puis le sel` : `the prepared ${isBiga ? 'biga' : 'poolish'} and the yeast, then the salt`)
-      : (l === 'fr' ? `${isBiga ? 'la biga préparée' : 'le poolish préparé'}, puis le sel` : `the prepared ${isBiga ? 'biga' : 'poolish'}, then the salt`))
+      ? (l === 'fr' ? `${isBiga ? 'la biga en petits morceaux' : 'le poolish préparé'} et ${laLevure}, puis le sel` : `the ${isBiga ? 'biga in small pieces' : 'prepared poolish'} and ${theYeast}, then the salt`)
+      : (l === 'fr' ? `${isBiga ? 'la biga en petits morceaux' : 'le poolish préparé'}, puis le sel` : `the ${isBiga ? 'biga in small pieces' : 'prepared poolish'}, then the salt`))
     : poolishFirst && !finalDoughYeast ? (l === 'fr' ? 'le sel' : 'the salt')
-    : (l === 'fr' ? 'la levure et le sel' : 'the yeast and salt');
+    : (l === 'fr' ? `${laLevure} et le sel` : `${theYeast} and salt`);
   const leavenStep = !stirYeast ? (l === 'fr' ? `Ajoutez ${leavenLine}.` : `Add ${leavenLine}.`)
-    : (isBiga ? (l === 'fr' ? 'Ajoutez la biga préparée. ' : 'Add the prepared biga. ') : '')
+    : (isBiga ? (l === 'fr' ? 'Ajoutez la biga en petits morceaux. ' : 'Add the biga in small pieces. ') : '')
       + (l === 'fr' ? `Délayez la levure dans ${yeastWaterLittle ? 'un peu' : 'une cuillerée'} de l’eau gardée de côté, puis ajoutez-la avec le sel.` : `Stir the yeast into ${yeastWaterLittle ? 'a little' : 'a spoonful'} of the water kept aside, then add it with the salt.`);
   // A mix started late says the rest's length, not a clock time it has already missed: at 6:20 "rest 30 min,
   // until 6:30pm" was wrong by 20 minutes (20 Nov 2026 retention round 5). The plan itself is unchanged.
@@ -2213,6 +2216,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         const holdUntil = under ? Math.min(Infinity, ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > at).map(a => +a.at)) : Infinity;
         return { step: n, at, phase: stepPhaseOf(n), ...(under ? { started: true, ...(Number.isFinite(holdUntil) ? { holdUntil } : {}) } : {}), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix, askAfterMs: mixAskAfterMs } : {}) }; });
   };
+  const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
+  const coolingFrom = (now: number): number | null => {
+    if (!isBread || servedWarm || !coolStep || stepIsDone(coolStep) || now < +schedule.bakeStart) return null;
+    const out = breadTimes(styleKey, pieceWeight, schedule.bakeStart)?.out;
+    return out && (now >= +out || stepIsDone(coolStep - 1)) ? +out : null;
+  };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;
     const now = Date.now();
@@ -2231,6 +2240,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Owner, 28 Dec 2026 (round 126, it replaced 24 Dec's rule): a later fold or hands-on step that has come is Now, the
     // question beside it (`mixAside`).
     if (unmixed && !unmixed.aside && mark.step !== unmixed.step.step) mark = { step: unmixed.step.step, kind: 'now', held: true };
+    // Round 133 (Aisha, Tom, Pierre: Home "Cool the brioche", the bar "Now: Bake the brioche"): a bread out of the oven by the
+    // plan, or its bake ticked, is cooling, as on Home (`breadCoolingNow`).
+    if (coolingFrom(now)) mark = { step: coolStep, kind: 'now', held: false };
     const { step, kind, held } = mark;
     return { step, kind, held, mixAsked: !!unmixed?.due, ...(unmixed?.aside ? { mixAside: { step: unmixed.step.step, ask: unmixed.ask } } : {}), cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
@@ -2247,7 +2259,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const previewStartAt = guidePreview ? previewFirstAt : null;
   // Owner (16 Dec 2026): the preview's first step offers "Start now"; it records the start at the tap and the guide is live.
   const previewFirstStep = guidePreview ? Math.min(...clockSteps().filter(st => st.at === previewFirstAt).map(st => st.step)) : 0;
-  const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? 0 : 0;
+  const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? (guideMark.step === coolStep ? coolingFrom(Date.now()) : null) ?? 0 : 0;
   // Round 55 (Bangkok): inside a mix that starts with an autolyse, once the starter (or yeast) and salt go in, the bar names
   // that moment ("Now: Add starter and salt · 12:00pm" / « Maintenant : Levain et sel · 12h00 ») until the mix ends.
   const mixSub = (() => {
@@ -2660,7 +2672,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return !aside || !page || page === key || !inList(page) ? null
       : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
   /** Round 130: beside the oven, the hands-on step before it that was never ticked; its page holds the tick. */
-  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null, page = (n: number) => pageKeyOf(n) || n;
+  const handAsideLine = (key: number): ReactNode => { const hand = !guidePreview && !lateBalls && !missedFridge && !coolingFrom(Date.now()) ? openHandStep(clockSteps(), Date.now(), undefined, s => isShapingTitle(titleOfStep(s.step))) : null, page = (n: number) => pageKeyOf(n) || n;
+    if (hand && (page(hand.step) === key || phase !== 'cooking' && Date.now() >= +schedule.preheatStart)) return null;
     // Heating and cooking on one page (flatbreads): its own tick is there already.
     if (hand && clockSteps().some(s => s.phase === 'cooking' && s.step !== hand.step && page(s.step) === page(hand.step))) return null;
     return hand && <button type="button" className="bh-act" data-hand-aside style={{ whiteSpace: 'normal' }} onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
@@ -2817,7 +2830,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine()}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;
@@ -4012,9 +4025,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               // Out of the fridge as the oven heats, baked straight after: the plan's own line, not the poke test of a
               // long room-temperature rise (18 Nov 2026 retention round 4, Priya).
               { bold: l === 'fr'
-                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : oneLoafFirst ? 'le premier pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
-                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : oneLoafFirst ? 'the first loaf' : numItems === 2 ? 'both loaves' : 'the loaves'} out of the fridge · preheat the oven · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
-                note: l === 'fr' ? 'couvert pendant la chauffe · étape suivante : Cuisson & service' : 'covered while the oven heats · next: Baking & serving' },
+                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : oneLoafFirst ? 'le premier pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four${ovenType === 'dutch_oven' ? ', cocotte et couvercle dedans' : ''} · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
+                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : oneLoafFirst ? 'the first loaf' : numItems === 2 ? 'both loaves' : 'the loaves'} out of the fridge · preheat the oven${ovenType === 'dutch_oven' ? ' with the Dutch oven and its lid inside' : ''} · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
+                note: l === 'fr' ? 'la pâte reste couverte pendant la chauffe · étape suivante : Cuisson & service' : 'keep the dough covered while the oven heats · next: Baking & serving' },
             ]} /> : <Steps items={[
               /* Round 124 (p5, p7): after "No" to "Balls in the fridge?" there is nothing to take out. */
               ...(isTwoPhase && !(missedFridge?.spell === 2 && notChilled) ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:laterRoundMin?(l==='fr'?`Tout ne tient pas au four ? Sortez la deuxième fournée ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} plus tard.`:`Won’t all fit in the oven? Take the second round out ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} later.`):''} : ballsWait?.staggerMin != null ? { ...(t.raw('finalProof.removeFridge') as { bold: string; note: string }), bold: l === 'fr' ? 'Sortez la moitié des pâtons du frigo' : 'Take half the balls out of the fridge' } /* round 117: as the line above */ : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
