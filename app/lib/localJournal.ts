@@ -13,14 +13,14 @@ import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
-import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { onTimeMs } from '../utils/remainingPlan';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
-import { breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadOutAt, breadTimes, type SliceKind } from '../utils/servingTime';
 import { breadCoolTitle } from '../utils/breadNames';
 import { startedOnly } from '../utils/bakeExecution';
 
@@ -358,7 +358,8 @@ export function journalBakeFinished(entry: JournalEntry): boolean {
  *  served straight from the oven. */
 export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: SliceKind; slice: number | null; until: number } | null {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null || now < entry.eatTime) return null;
-  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
+  const out = breadOutAt(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
+  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime)) ?? (out ? { kind: 'whenCool' as const, out, slice: null } : null);
   if (!times || times.kind === 'serveWarm') return null;
   const until = times.slice ? +times.slice : entry.eatTime + 2 * 3600000;
   if (now >= until) return null;
@@ -421,21 +422,22 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const pendingFolds = homeFolds(entry, plan, locale).filter(f => f.until === undefined || now < f.until), plannedFolds = plan.folds?.length ?? pendingFolds.length;
   // Round 112: the one question (`openMixQuestion`), the guide's own: closed at the take-out or the oven's time (C1), and a
   // poolish or biga never recorded asked about before the mix, on its own page (C3).
+  const mixStep = steps.find(s => s.mix), waiting = entry.session?.yeastType === 'sourdough' && !!mixStep && starterWaiting(guideTickTimes(entry.id), mixStep.at, now);
   const open = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null
-    : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at) });
+    : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at), waiting });
   const hand = open ? null : openHandStep(steps, now, undefined, s => isShapingTitle((s as { title?: string }).title)), handStep = hand ? steps.find(s => s.step === hand.step && !steps.some(o => o.step !== s.step && o.phase === 'cooking' && !!s.page && o.page === s.page)) : undefined, handTitle = handStep?.page ?? handStep?.title;
   // Round 130 (Linh twice, Somchai: dinner moved, the balls to put back, Home said only "Next: Take the dough out").
   const out = [...steps].filter(s => s.phase !== 'cooking' && /^(?:Take the dough out|Sortir)/.test(s.title)).pop();
   const ballsBack = (entry.session?.remaining as { backLead?: unknown } | null | undefined)?.backLead !== undefined && !!out && !out.done && out.at > now;
   const beside = open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
-  if (open && openStep) return { ...(open.ask === 'mix' && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
+  if (open && openStep) return { ...(open.ask === 'mix' && !waiting && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
   const folds = pendingFolds;
   const mark = clockMark(steps, now);
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's first action (never its rise: round 125).
-  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked), half = marked.mix ? mixSecondHalf(entry, marked.at, now, locale) : null;
+  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked), half = marked.mix && !waiting ? mixSecondHalf(entry, marked.at, now, locale) : null;
     if (half) return { ...half, current: true, ...beside };
     return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...(marked.step === hand?.step ? {} : beside) }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);

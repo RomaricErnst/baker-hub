@@ -152,7 +152,7 @@ import { mergeNotes } from '../utils/bakeNotes';
 import { simpleUsualOvenFor, usualOvenLine, assumedOvenLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, customizeRowSub, customizeRowTitle, pizzaMenuName } from '../utils/setupCopy';
 import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
-import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
+import { breadNoun, bakeSubject, jarBakeName, focacciaTraySize } from '../utils/breadNames';
 import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
 import UnitInput from '@/app/components/UnitInput';
@@ -3180,12 +3180,6 @@ export default function Home() {
     if (bakeType === 'pizza' && (!ovenType || ovenType === 'home_oven_standard') && styleKey !== 'pan' && styleKey !== 'roman') { const n = Math.max(1, numItems || 1), heat = tempC(250, units, locale);
       items.push({ tickKey: 'dough_baking_paper', name: locale === 'fr' ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: locale === 'fr' ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
         hint: locale === 'fr' ? `prévu pour ${heat} ; sinon, une planche bien farinée suffit` : `rated for ${heat}; if not, a well-floured board does it` }); }
-    // Round 128 (Hanna, three lists: the bake step turned the loaf onto baking paper and steamed from a second tray).
-    if (bakeType === 'bread' && (LEAN_BREAD_STYLES as readonly string[]).includes(styleKey ?? '')) { const fr = locale === 'fr', n = Math.max(1, breadOvenLoads(styleKey, ovenType, numItems || 1));
-      items.push({ tickKey: 'dough_baking_paper', name: fr ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: fr ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
-        ...(!ovenType || ovenType === 'standard_bread' || ovenType === 'home_oven_standard' ? { hint: fr ? 'et deux plaques\u00a0: une pour le pain, une pour la vapeur' : 'and two trays: one for the bread, one for steam' } : {}) }); }
-    const tin = loafTin(styleKey, itemWeight, units === 'imperial');
-    if (tin) { const n = Math.max(1, numItems || 1); items.push({ tickKey: 'dough_loaf_tin', name: locale === 'fr' ? 'Moule à cake' : 'Loaf tin', amount: `${n}`, hint: locale === 'fr' ? `environ ${tin}` : `about ${tin}` }); }
     // Round 96: the flour and yeast rows open the country sheet; the yeast reads as the country's shelf names it.
     return items.map(item => {
       const flour = item.tickKey === 'dough_0' ? flourKindFor(undefined, styleKey) : item.tickKey?.startsWith('dough_flour_') ? flourKindFor(item.tickKey.slice('dough_flour_'.length), styleKey) : null;
@@ -3215,7 +3209,7 @@ export default function Home() {
       (()=>{const tray=trayOilFor(cr),note=trayOilHint(cr.oil ?? 0,tray,locale,g=>displayWeight(g,units,locale));return {id:'olive_oil', name:fr?'Huile d’olive':'Olive oil', grams:(cr.oil ?? 0)+trayOilGrams(tray), ...(note?{note}:{})};})(),
       {id:'sugar', name:fr?'Sucre':'Sugar', grams:cr.sugar},
       {id:'yeast', name:(()=>{const grams=recipeYeastTotal(cr) ?? 0, hint=yeastBuyingHint(grams, yeastType ?? 'instant', locale, units);return (localIngredientName(`dough:${yeastItemFor(yeastType ?? 'instant')}`, shopPlace, locale) ?? yeastShoppingName(yeastType ?? 'instant', locale))+(hint?` · ${hint}`:'');})(), grams:recipeYeastTotal(cr) ?? 0},
-      ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0})),
+      ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0,...(id==='butter'?{note:fr?'Mou : à sortir du frigo 1 h avant de pétrir':'Soft: out of the fridge 1 h before mixing'}:{})})),
     ];
     if (starterFeedFlour > 0) {
       // The levain's flour comes from the feeds, which have their own line: the dough's first flour line leaves it out,
@@ -3226,6 +3220,15 @@ export default function Home() {
     }
     // What the steps ask for besides the dough (finish, dusting, egg wash).
     rows.push(...breadFinishShopping(styleKey ?? '', numItems, locale));
+    // Round 136 (Aisha, Yuki, Claire, Sofia: the tin first named with cold dough in hand): what the bread needs besides food. The
+    // paper (round 128) and tin (round 130) rows had been put in the pizza list, which a bread never shows.
+    const n = Math.max(1, numItems || 1), imperial = units === 'imperial', tin = loafTin(styleKey, itemWeight, imperial), kit: {id:string;name:string;grams:number;buy:string;note?:string}[] = [];
+    if ((LEAN_BREAD_STYLES as readonly string[]).includes(styleKey ?? '')) { const k = Math.max(1, breadOvenLoads(styleKey, ovenType, n));
+      kit.push({ id: 'kit_paper', name: fr ? 'Papier cuisson' : usEnglish('Baking paper', locale), grams: k, buy: fr ? `${k} feuille${k > 1 ? 's' : ''}` : `${k} sheet${k > 1 ? 's' : ''}`,
+        ...(!ovenType || ovenType === 'standard_bread' || ovenType === 'home_oven_standard' ? { note: fr ? 'et deux plaques\u00a0: une pour le pain, une pour la vapeur' : 'and two trays: one for the bread, one for steam' } : {}) }); }
+    if (tin) kit.push({ id: 'kit_tin', name: fr ? 'Moule à cake' : units === 'imperial' ? 'Loaf pan' : 'Loaf tin', grams: n, buy: `${n}`, note: fr ? `environ ${tin}` : `about ${tin}` });
+    if (styleKey === 'focaccia') kit.push({ id: 'kit_tray', name: fr ? 'Plaque à bord' : 'Rimmed tray', grams: n, buy: `${n}`, note: `${fr ? 'environ' : 'about'} ${focacciaTraySize(itemWeight, imperial)}` },
+      { id: 'kit_topping', name: fr ? 'Romarin et fleur de sel (facultatif)' : 'Rosemary and flaky salt (optional)', grams: 1, buy: fr ? 'un peu' : 'a little' });
     // Without a scale, the cups or spoons beside the grams (round 37, item 5), as the pizza list.
     const volFor = (row:{id:string;grams:number}):string|undefined => {
       if (measure !== 'noScale') return undefined;
@@ -3238,8 +3241,8 @@ export default function Home() {
     // Round 107: the flour and yeast rows open the country page, as the pizza list's (round 96).
     const helpFor = (id:string):string|undefined => id==='flour' ? `dough:${flourKindFor(undefined, styleKey)}` : id.startsWith('flour_') ? `dough:${flourKindFor(id.slice('flour_'.length), styleKey)}`
       : id==='yeast' ? `dough:${yeastItemFor(cr.preferment?.prefYeastType ?? cr.yeast?.yeastType ?? yeastType)}` : undefined;
-    return rows.filter(row=>Number.isFinite(row.grams)&&row.grams>0).map(row=>{const vol=volFor(row),helpId=helpFor(row.id);return {...row,...(vol?{vol}:{}),...(helpId?{helpId}:{})};});
-  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure, shopPlace, kitchenTemp, fridgeTemp, waterSource, measuredWaterTemp, waterMethod, mixerType]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [...rows,...kit].filter(row=>Number.isFinite(row.grams)&&row.grams>0).map(row=>{const vol=volFor(row),helpId=helpFor(row.id);return {...row,...(vol?{vol}:{}),...(helpId?{helpId}:{})};});
+  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure, shopPlace, kitchenTemp, fridgeTemp, waterSource, measuredWaterTemp, waterMethod, mixerType, ovenType, itemWeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Builds the computedRecipe payload from the live recipe object — single source of truth
   function buildComputedRecipe(): SessionData['computedRecipe'] {
@@ -4306,7 +4309,7 @@ export default function Home() {
   // A mix the baker times (round 26, B1.2: a late tap's "Done just now", or "Start now" more than 15 minutes late):
   // recorded as stated, through the same path as "Different time?".
   function recordMixAt(at:number,started=false) {
-    if(mixExecution||!Number.isFinite(at)||at>Date.now())return;
+    if(mixExecution||!Number.isFinite(at)||at>Date.now()+(started?3600000:0))return; // a start with flour and water: the starter goes in after the rest
     if(yeastType==='sourdough'||execution&&execution.method!=='none')markMixMade(at,execution,false,started);
     else if(commercialMethod&&commercialMethod!=='none'&&recipe){
       if(plannedPreparationAt>at)return;
@@ -4553,7 +4556,7 @@ export default function Home() {
     const startedAt = (row: LiveJournalBake) => {
       if (row.ask || !guidePlanSnapshot(row.entry.id)?.steps.some(step => step.at === row.at && step.started)) return null;
       const s = row.entry.session, made = s.mixExecution ?? s.execution;
-      return made && startedOnly(made) ? made.actualAt : null;
+      return made && startedOnly(made) ? made.actualAt - row.at > 20 * 60000 ? row.at : made.actualAt : null; // round 136: flour and water, before the starter
     };
     const word = (row: LiveJournalBake) => due(row) ? (fr ? 'Maintenant\u00a0: ' : 'Now: ') : (fr ? 'Ensuite\u00a0: ' : 'Next: ');
     /** The bake's day and what it makes ("Fri 25 Dec · 1 loaf"). */

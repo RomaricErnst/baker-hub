@@ -54,16 +54,23 @@ export function eachPizzaShort(args: Parameters<typeof eachPizzaNote>[0]): strin
  *  can read "Update recipe" before the field is left. */
 function DraftNumberInput({ value, onCommit, onDraft, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'> & { value: number; onCommit: (value: number) => void; onDraft?: (dirty: boolean) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  return <input {...props} value={draft ?? String(value)}
-    onChange={event => { setDraft(event.target.value); onDraft?.(event.target.value.trim() !== '' && Number(event.target.value) !== value); }}
+  // Round 136 (Sofia: 80 g became 250 g without a word): a number beyond the box's own range says the range it was held to.
+  const [held, setHeld] = useState<string | null>(null);
+  return <><input {...props} value={draft ?? String(value)}
+    onChange={event => { setHeld(null); setDraft(event.target.value); onDraft?.(event.target.value.trim() !== '' && Number(event.target.value) !== value); }}
     onBlur={() => {
-      if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) onCommit(Number(draft));
+      if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) {
+        const typed = Number(draft), fr = document.documentElement.lang.startsWith('fr'), show = (v: unknown) => String(v).replace('.', fr ? ',' : '.');
+        if (props.min !== undefined && typed < Number(props.min)) setHeld(fr ? `Le minimum est ${show(props.min)}.` : `The smallest here is ${show(props.min)}.`);
+        else if (props.max !== undefined && typed > Number(props.max)) setHeld(fr ? `Le maximum est ${show(props.max)}.` : `The largest here is ${show(props.max)}.`);
+        onCommit(typed);
+      }
       setDraft(null); onDraft?.(false);
     }}
     onKeyDown={event => {
       if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
       if (event.key === 'Escape') { event.preventDefault(); setDraft(null); }
-    }} />;
+    }} />{held && <span role="status" data-held style={{ display: 'block', marginTop: 6, fontSize: 14, lineHeight: 1.45, color: 'var(--ash)' }}>{held}</span>}</>;
 }
 
 export type QuantityCrust = 'thin' | 'classic' | 'generous';

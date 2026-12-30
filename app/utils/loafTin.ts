@@ -6,8 +6,10 @@ export function loafTin(styleKey: string | null | undefined, pieceG: number, imp
   if (!styleKey || !TIN_BREADS.includes(styleKey) || !(pieceG >= 400) || pieceG > 1200) return null;
   return pieceG > 750 ? (imperial ? '12 × 4½ in' : '30 × 11 cm') : imperial ? '8½ × 4½ in' : '22 × 11 cm';
 }
-/** The shaping step's tin for this loaf's weight. */
-export function withLoafTin(line: string, styleKey: string | null | undefined, pieceG: number): string {
-  const tin = loafTin(styleKey, pieceG);
-  return tin && tin !== '22 × 11 cm' ? line.replace(/22 × 11 cm (for|pour) 500(?:–| à )700 g/, tin) : line;
+/** The shaping step's tin for this loaf's weight, in the baker's units (round 136, Yuki: "22 × 4 ⅜ in": only the second figure
+ *  had been converted). */
+export function withLoafTin(line: string, styleKey: string | null | undefined, pieceG: number, imperial = false): string {
+  const tin = loafTin(styleKey, pieceG, imperial);
+  if (tin && (imperial || tin !== '22 × 11 cm')) line = line.replace(/22 × 11 cm (for|pour) 500(?:–| à )700 g/, tin);
+  return imperial ? line.replace('22 × 11 cm', '8½ × 4½ in') : line;
 }

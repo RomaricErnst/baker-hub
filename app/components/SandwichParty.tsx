@@ -32,7 +32,7 @@ export interface SandwichPartyProps extends CompletionActions {
   snapshot: SandwichSnapshot;
   onChange: (snapshot: SandwichSnapshot) => void;
   /** Whole bread recipe, already calculated by the dough engine. */
-  breadIngredients?: Array<{id:string; name:string; grams:number; vol?:string; note?:string; helpId?:string}>;
+  breadIngredients?: Array<{id:string; name:string; grams:number; /** The amount as words, for what has no weight. */ buy?:string; vol?:string; note?:string; helpId?:string}>;
   /** Round 107: the country page of a dough row (the pizza list's own), given by the page so the bread code does not load the pizza catalogue. */
   doughHelp?: {label:(helpId:string,place:string)=>string|null; page:(helpId:string,name:string,place:string,onPlace:(place:string)=>void,onBack:()=>void)=>ReactNode};
   /** Round 50 (11): the bread list in the baker's units (an American list reads ounces and pounds first; salt keeps its
@@ -204,7 +204,7 @@ export default function SandwichParty({calmForward, bakeLine, forward, prepBar, 
   const tickLine = (line:string,grams:number,on:boolean) => update({shopTicks:setShopTick(snapshot.shopTicks,line,grams,on)});
   const doughRow = (item:typeof breadIngredients[number]) => <ShopRow key={item.id} name={item.name} title={item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:undefined}
     on={shopTicked(snapshot.shopTicks,`dough:${item.id}`,item.grams)} onToggle={on=>tickLine(`dough:${item.id}`,item.grams,on)} noteHook="data-shop-note" detail={item.note} more={doughHelpLink(item)}
-    amount={amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)} amountNote={item.vol&&<span data-shop-vol>{item.vol}</span>}/>;
+    amount={item.buy ?? amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)} amountNote={item.vol&&<span data-shop-vol>{item.vol}</span>}/>;
   const button = `${styles.button} ${styles.primary}`;
   // Bottom-bar labels stay on one line; the full label is the accessible name (16 Nov 2026 design review).
   const barButton = (label:string|undefined, onClick:()=>void, style?:CSSProperties) => {

@@ -154,6 +154,12 @@ export function breadTimes(styleKey: string, itemWeight: number, bakeAt: Date): 
   const at = (minutes: number) => fiveUp(+bakeAt + minutes * 60000);
   return { kind: cooling.kind, out: at(cook), slice: cooling.from === null ? null : at(cook + cooling.from) };
 }
+/** When a bread leaves the oven, the breads with no slicing line included (round 136, Aisha: "Now: Bake the focaccia" all evening). */
+export function breadOutAt(styleKey: string, itemWeight: number, bakeAt: Date): Date | null {
+  if (SERVED_WARM_BREADS.includes(styleKey)) return null;
+  const cook = breadCookMinutes(styleKey, itemWeight);
+  return cook ? fiveUp(+bakeAt + cook * 60000) : null;
+}
 /** Minutes from the oven to the knife, from the low end of the cooling. Null when no time is given. */
 export function breadSliceMinutes(styleKey: string, itemWeight: number): number | null {
   const cook = SERVED_WARM_BREADS.includes(styleKey) ? null : breadCookMinutes(styleKey, itemWeight);

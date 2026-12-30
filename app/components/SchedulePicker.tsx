@@ -467,7 +467,7 @@ export function fmtCardHM(d: Date, isFr = false): string {
  *  start at 11:30"): the earliest start, how much too late it is, and the bake that fits as a question.
  *  "The earliest you can start is 11:30am. That's 30 minutes too late for 7:00pm. Bake at 7:30pm?" /
  *  « Vous pouvez commencer au plus tôt à 11h30, soit 30 min trop tard pour 19h00. Cuire à 19h30 ? » */
-export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; step?: 'mix' | 'poolish' | 'biga'; isFr: boolean; now?: number }): string {
+export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; step?: 'mix' | 'poolish' | 'biga' | 'starter'; isFr: boolean; now?: number }): string {
   const { start, eat, laterBake, isFr } = o;
   const step = o.step ?? 'mix';
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -481,6 +481,10 @@ export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; s
     if (!h) return `${r} minutes`;
     return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} ${h > 1 ? 'hours' : 'hour'}`;
   };
+  // Round 136 (Sofia: "The earliest you can start is 9:15am … too late" beside a plan that starts at 4:00pm): what a levain bake
+  // lacks is its starter's rise, never the dough's start.
+  if (step === 'starter') { const q = laterBake && +laterBake > +eat ? when(laterBake, eat) : null, d = q && sameDay(laterBake!, eat);
+    return isFr ? `Votre levain doit d’abord être rafraîchi et monter : trop tard pour ${eatAt}.${q ? ` Cuire ${d ? 'à ' : ''}${q} ?` : ''}` : `Your starter needs a feed and its rise first: too late for ${eatAt}.${q ? ` Bake ${d ? 'at ' : ''}${q}?` : ''}`; }
   const frStart = step === 'biga' ? 'Vous pouvez préparer la biga au plus tôt' : step === 'poolish' ? 'Vous pouvez préparer le poolish au plus tôt' : 'Vous pouvez commencer au plus tôt';
   const enStart = step === 'biga' ? 'The earliest you can make the biga is' : step === 'poolish' ? 'The earliest you can make the poolish is' : 'The earliest you can start is';
   if (!late) return isFr ? `${frStart} à ${startAt}, trop tard pour ${eatAt}.` : `${enStart} ${startAt}: too late for ${eatAt}.`;
@@ -8963,7 +8967,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
         }
         // Round 134: a fridge starter with still no plan: the floor of one feed (oneFeedRef), at the default levain %, then the
         // raised ones. After every other pass, so every plan they find is unchanged.
-        if(!foundValid&&candidateBlocks.length&&planningMode==='last_fed'&&starterLocation==='fridge'&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
+        if(!foundValid&&planningMode==='last_fed'&&starterLocation==='fridge'&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
           oneFeedRef.current=true;
           try{
             for(const pct of [null,...(canRaiseStarterPct&&styleKey?raisedStarterPcts(kitchenTemp):[])]){
@@ -9817,7 +9821,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
             // Round 31, item 4: the earliest start, how late it is, and the bake that fits as a question (the sheet's
             // first option below it).
             return tooLateSentence({start:at,eat:pendingEatTime,laterBake:target&&+target.bake>+pendingEatTime?target.bake:undefined,
-              step:prefFirst?(prefermentType==='biga'?'biga':'poolish'):'mix',isFr});
+              step:prefFirst?(prefermentType==='biga'?'biga':'poolish'):isSourdough&&planningMode==='last_fed'?'starter':'mix',isFr});
           }
           // Round 128 (Diego: "needs about 27 h 30", the suggestion's own span, for a dough whose plan on screen took 18): a levain's
           // hours depend on its starter's next peak, so no figure is given as the dough's need.
@@ -10873,9 +10877,8 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
           {planStateReason}</p>}
         {!inputsOnly&&eatTimeSet&&currentCandidateValid&&!localBlocks.some(block=>block.label.endsWith(' night'))&&
           currentPlanActions(committedSchedule?.availabilityActions??[]).some(isOvernightPreparation)&&
-          <p className="bh-key-detail" data-overnight-preparation>{Object.keys(manualTimes).length||isSourdough
-            ?(isFr?'Un geste de préparation est prévu entre 23 h et 7 h.':'A preparation step falls between 11pm and 7am.')
-            :(isFr?'Aucun planning entièrement en journée ne convient à cet enfournement.':'No daytime plan fits this bake time.')}</p>}
+          /* Round 136 (Pierre): "no daytime plan fits" was said without a search, and adding his night found one. */
+          <p className="bh-key-detail" data-overnight-preparation>{isFr?'Un geste de préparation est prévu entre 23 h et 7 h. Ajoutez votre nuit pour l’éviter.':'A preparation step falls between 11pm and 7am. Add your sleep to avoid it.'}</p>}
         {/* The suggestions wait for the plan's search too: until it ends nothing is final (data-searching-bakes, read by the harnesses). */}
         {planSearching&&eatTimeSet&&<p role="status" data-searching-plan data-searching-bakes>{isFr?'Recherche d’un créneau…':'Finding a time…'}</p>}
         {searchingTargets&&!planSearching&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
