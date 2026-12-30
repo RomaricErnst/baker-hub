@@ -935,6 +935,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (Look, owner "Yes" 14:27) On a short guide page the photo takes the room left above the bottom bar, up to a third of the screen, set once per page (`StepPhoto`). The shopping rows' "Where to find it" is one chevron at the row's end (its words stay the accessible name). Step notes are darker. French weights in the water help and the ball picker use the French separator.
   (Photos, the owner's, 30 Dec, branch photo-inbox) `stepPhoto` shows the brioche loaf in its tin when shaped, in the fridge, risen (on the bake page) and cooling, only for pieces of 300 g or more (one smooth log, never a braid: the instructions shape a log); its style card is `brioche-loaf-v1.webp`. Three pizza balls or more taken out of the fridge show `balls-out-v1.webp`. An enriched loaf shaped before the fridge has its take-out as its own step (`tinTakesOut`): the brioche shaped before bed had it inside the evening's page.
 
+- Round 135 (30 Dec 2026, owner "Ok. Go ahead." 17:13): shorter steps. One batch on a scale has no "Weigh the ingredients above."; a lean loaf's bake says once when it is done; a brioche's bake gives the time of its own size (`briocheSize`); the paper line is one clause (still "rated for this heat, else without"). Key times' names wrap instead of being cut at 360 px; "Starter and salt at 7:45am" has no day on its own day. Test in `tests/round134.test.cjs`.
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

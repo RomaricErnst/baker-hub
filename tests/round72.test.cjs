@@ -73,7 +73,7 @@ test('3: baking paper only if rated for the heat; bread: out after 5 min, never 
   const {leanBreadBake}=require('../app/utils/leanBreadBake.ts');
   for(const oven of ['standard_bread','home_oven_stone_bread']){
     const text=JSON.stringify(leanBreadBake('pain_campagne',800,oven,1).bake);
-    a.match(text,/baking paper rated for this heat eases the transfer; slide it out quickly after 5 min and shut the door \(else go without\)/);
+    a.match(text,/on baking paper rated for this heat, else without; slide it out quickly after 5 min and shut the door/);
     a.match(text,/retirez-le vite après 5 min/);a.doesNotMatch(text,/with the steam tray|avec la lèchefrite/);
   }
   a.equal(en.bakeGuide.bake.stoneBread.steps[4].bold,'Remove steam tray — bake 20–25 min more');
