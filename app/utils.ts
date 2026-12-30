@@ -1953,7 +1953,19 @@ function eveningBrioche(plan: ScheduleResult, blocks: AvailabilityBlock[], kitch
     }
   }
   tries.sort((a, b) => Math.round(a.off * 20) - Math.round(b.off * 20) || (a.back - a.divide) - (b.back - b.divide) || b.divide - a.divide);
-  for (const t of tries.slice(0, 12)) { const next = build(t); if (keeps(next)) return { ...next, eveningShaped: true }; }
+  for (const t of tries.slice(0, 12)) {
+    const next = build(t);
+    if (!keeps(next)) continue;
+    // Round 139 (owner, 31 Dec 2026; four bakers found 1 h to 1 h 15 out of the fridge short): the same evening, out as early
+    // as the morning allows, never past the most the loaf may rise nor longer than its full rise out of the fridge. The
+    // model's credit for the fridge hours is its least certain part, so the free morning is used first.
+    for (let out = Math.max(+bed.to, Math.ceil((bake - briocheFullH(full, kitchenTemp) * H) / Q) * Q); out < t.out; out += Q) {
+      if (!free(out, 'cold-out-2') || briocheHeq(kitchenTemp, (t.back - t.divide) / H, (out - t.back) / H, (bake - out) / H) / need > R.max) continue;
+      const longer = build({ divide: t.divide, back: t.back, out });
+      if (keeps(longer)) return { ...longer, eveningShaped: true };
+    }
+    return { ...next, eveningShaped: true };
+  }
   return best;
 }
 
