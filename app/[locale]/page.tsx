@@ -6692,7 +6692,7 @@ export default function Home() {
       ? (ovenConstruction === 'micro' ? (fr ? 'Four de microboulangerie' : 'Microbakery oven') : (fr ? 'Four vapeur domestique' : 'Home steam oven'))
       : localName(ovenData);
   // Round 35 (owner): Simple bakes in the profile's usual oven when it is not a standard home oven, and says so once,
-  // quietly, on the bake-time screen; Change picks another oven for this bake only (never the profile, never last time).
+  // quietly, on the bake-time screen; Change sets it, and it is remembered (round 133).
   const simpleOvenOptions = (Object.keys(bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as AnyOvenType[])
     .filter(key => breadProtocol ? breadProtocol.equipment.includes(key) : key !== 'griddle');
   // Round 105 (owner): the oven is said once, here, for every Simple bake: the assumed home oven too ("Baking in a home
@@ -6707,13 +6707,13 @@ export default function Home() {
             className="bh-act">{fr?'Modifier':'Change'}</button>
         </p>
         {simpleOvenChoiceOpen && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
-          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Four pour cette fournée':'Oven for this bake'}</legend>
+          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Votre four':'Your oven'}</legend>
           <div style={{display:'grid',gap:6}}>
             {simpleOvenOptions.map(key => {
               const data = (bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES)[key as keyof typeof OVEN_TYPES & keyof typeof BREAD_OVEN_TYPES] as {name:string;nameFr:string} | undefined;
               const active = ovenType === key;
               return <button key={key} type="button" aria-pressed={active} data-usual-oven-option={key}
-                onClick={()=>{ if (key !== ovenType) { setOvenType(key); setSimpleOvenChanged(true); } setSimpleOvenChoiceOpen(false); }}
+                onClick={()=>{ /* round 133 (owner): an oven the baker sets is remembered, for the next bake and for Customize */ setOvenType(key); setSimpleOvenChanged(true); confirmSetting('oven', key); setSimpleOvenChoiceOpen(false); }}
                 style={{minHeight:44,padding:'9px 12px',textAlign:'left',border:`1.5px solid ${active?'var(--terra)':'var(--border)'}`,borderRadius:9,background:active?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:14,cursor:'pointer'}}>
                 {data ? (fr ? data.nameFr : data.name) : key}
               </button>;
