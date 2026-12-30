@@ -30,3 +30,7 @@ test('its start, over 16 h before the bake, is accepted; another brioche start t
 test('Bake again does not carry the morning after an evening shaping as its warm-up',()=>{
   a.equal(planExitLead(plan(20,9,bed(23,7)).s,20,'brioche'),undefined);
 });
+test('baked at 8:00 with sleep to 7am: out of the fridge at 7:00, not at 5:45',()=>{
+  const {s}=plan(20,8,bed(23,7));
+  a.ok(s.eveningShaped);a.equal(+s.coldRetard2End,+D(17,7));a.deepEqual(s.availabilityConflicts,[]);
+});

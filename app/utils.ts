@@ -1918,9 +1918,11 @@ export function briocheRiseShare(plan: ScheduleResult, full: ScheduleResult, kit
 }
 function eveningBrioche(plan: ScheduleResult, blocks: AvailabilityBlock[], kitchenTemp: number, whole: () => ScheduleResult,
   build: (shape: { divide: number; back: number | null; out: number }) => ScheduleResult): ScheduleResult {
-  if (!plan.coldRetard1Start || !plan.coldRetardEnd || plan.coldRetard2Start) return plan;
+  // A plan that already shapes in the evening stands unless a step of it falls in a busy time (baked at 8:00, taken out at 5:45).
+  const clash = !!plan.availabilityConflicts?.length || !!plan.preparationInvalid;
+  if (!plan.coldRetard1Start || !plan.coldRetardEnd || (plan.coldRetard2Start && !clash)) return plan;
   const full = whole(), Q = 900000, H = 3600000, R = EVENING_BRIOCHE;
-  if (!full.coldRetardEnd || briocheRiseShare(plan, full, kitchenTemp) >= R.below) return plan;
+  if (!full.coldRetardEnd || (!plan.coldRetard2Start && briocheRiseShare(plan, full, kitchenTemp) >= R.below)) return plan;
   const need = briocheHeq(kitchenTemp, 0, 0, briocheFullH(full, kitchenTemp));
   const inAt = +plan.coldRetard1Start, bake = +plan.bakeStart, shapeMs = (plan.divisionMinutes ?? 15) * 60000;
   const free = (at: number, id: string, end?: number) => !blocks.some(b => busyHit({ id, at: new Date(at), ...(end ? { end: new Date(end) } : {}) }, +b.from, +b.to));
@@ -1928,12 +1930,12 @@ function eveningBrioche(plan: ScheduleResult, blocks: AvailabilityBlock[], kitch
   const keeps = (next: ScheduleResult) => !next.preparationInvalid && !next.availabilityConflicts?.length && [...nightActionIds(next, blocks)].every(id => night.has(id));
   // Up already: the dough simply comes out earlier, one trip, as long before the oven as its rise needs.
   let best = plan;
-  for (let out = Math.ceil((bake - briocheFullH(full, kitchenTemp) * H) / Q) * Q; out < +plan.coldRetardEnd; out += Q) {
+  if (!plan.coldRetard2Start) for (let out = Math.ceil((bake - briocheFullH(full, kitchenTemp) * H) / Q) * Q; out < +plan.coldRetardEnd; out += Q) {
     if (out < inAt + R.chillH * H || !free(out, 'divide', out + shapeMs)) continue;
     const next = build({ divide: out, back: null, out });
     if (keeps(next)) { best = next; break; }
   }
-  if (briocheRiseShare(best, full, kitchenTemp) >= R.below) return best;
+  if (!plan.coldRetard2Start && briocheRiseShare(best, full, kitchenTemp) >= R.below) return best;
   // The night: the last busy time the loaf can sleep through between its shaping and the morning.
   const beds = blocks.filter(b => +b.from >= inAt + R.chillH * H && +b.from < bake && +b.to <= bake - R.morningH * H && +b.to - +b.from >= R.nightH * H);
   const bed = beds.length ? beds.reduce((a, b) => +b.from > +a.from ? b : a) : null;
