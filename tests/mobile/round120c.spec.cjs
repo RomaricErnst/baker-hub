@@ -59,7 +59,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await expect(page.locator('[data-step-next]:visible')).toHaveCount(0);
    await noOverflow(page);await shot(page,`c2-ticked-${lang}`);
    await next.tap();
-   const weigh=page.getByText(L('Weigh the ingredients above.','Pesez les ingrédients ci-dessus.')).filter({visible:true});
+   const weigh=page.getByText(L(/^Mix the flour and water\./,/^Mélangez la farine et l’eau\./)).filter({visible:true}); // round 135: the page's first step ("Weigh the ingredients above." is gone for one batch)
    await expect(page.locator('[data-mix-add]:visible')).toBeVisible();await expect(weigh).toHaveCount(0);
    await expect(page.getByText(L(/^At 7:15pm, add the ripe starter and salt/,/^À 19h15, ajoutez le levain mûr et le sel/)).filter({visible:true}).first()).toBeVisible();
    await noOverflow(page);await shot(page,`c2-add-${lang}`);

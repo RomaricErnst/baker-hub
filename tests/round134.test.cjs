@@ -22,3 +22,9 @@ test('the photos: a brioche in its tin at each step, pizza balls out of the frid
   a.match(stepPhoto('takeOut',{styleKey:'neapolitan',items:4}),/balls-out/);a.equal(stepPhoto('takeOut',{styleKey:'neapolitan',items:2}),null);a.equal(stepPhoto('takeOut',{styleKey:'pan',items:4}),null);
   for(const f of ['balls-out','brioche-shaped','brioche-fridge','brioche-risen','brioche-cooling'])a.ok(fs.existsSync(path.join(__dirname,`../public/step-photos/${f}-v1.webp`)));
 });
+test('round 135: shorter steps: no "Weigh the ingredients above." for one batch, one bake time for the brioche being baked',()=>{
+  const g=r('app/components/BakeGuide.tsx');
+  a.match(g,/!\(batch&&batch\.count>1\) && measure!=='noScale' && recipe\?\.yeast\?\.yeastType!=='active_dry' \? \[\]/);
+  a.match(g,/grams >= 300 \? line\.replace/);a.match(g,/isBread && !breadProtocol && !leanBake && <p/);
+  a.match(r('app/[locale]/page.tsx'),/<FitLine as="span" wrapLast data-key-name=""/);
+});
