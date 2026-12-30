@@ -20,7 +20,7 @@ import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, clea
 import { JournalEntrySheet } from './BakeJournal';
 import MyBakes from './MyBakes';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval } from '../lib/journalRemoval';
-import { listJournal, currentJournalId, type JournalEntry } from '../lib/localJournal';
+import { listJournal, currentJournalId, ratingClosed, type JournalEntry } from '../lib/localJournal';
 
 function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
   r: SavedRecipe;
@@ -853,7 +853,7 @@ export default function Header({
       onClose={() => setViewingJournal(null)}
       onBack={() => { const id = viewingJournal?.id; setViewingJournal(null); if (journalFromLibrary) { setMenuOpen(true); setMenuPage('library'); }
         // Round 118 (Priya): the bake on screen is rated, so it is over: Home, not its last step asking for the rating again.
-        else if (onLogo && id && id === currentJournalId() && listJournal().some(row => row.id === id && row.rating != null)) onLogo(); }}
+        else if (onLogo && id && id === currentJournalId() && listJournal().some(row => row.id === id && ratingClosed(row))) onLogo(); }}
       onChange={(id, next) => {
         setJournal(prev => next ? prev.map(row => row.id === id ? next : row) : prev.filter(row => row.id !== id));
         if (next) return;

@@ -113,7 +113,7 @@ import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark, missedStepQuestion } from '../utils/guideProgress';
 import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { guideTickTimes, listJournal, breadCoolingNow, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
+import { guideTickTimes, listJournal, breadCoolingNow, ratingClosed, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
 import { archiveLocalBake, keptDraft, dropKeptDraft, type LocalBake, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
@@ -2010,9 +2010,9 @@ export default function Home() {
     // is half a day past it is over, and home offers it again rather than reopening its last screen.
     const now = Date.now(), eatAt = session.eatTime ? +new Date(session.eatTime) : null;
     const ownEntry = (() => { try { const id = currentJournalId(); return id ? getJournalEntry(id) : null; } catch { return null; } })();
-    const bakeOver = !!session.recipeGenerated && eatAt != null && (eatAt + 12 * 3600000 <= now || (!!ownEntry?.rating && eatAt <= now));
+    const bakeOver = !!session.recipeGenerated && eatAt != null && (eatAt + 12 * 3600000 <= now || (!!ownEntry && ratingClosed(ownEntry) && eatAt <= now));
     // Round 113: not while the bread is still on its rack (Home and the guide say when it can be cut).
-    const rateNow = !bakeOver && !(ownEntry && breadCoolingNow(ownEntry, now)) && !!session.recipeGenerated && eatAt != null && eatAt + 2 * 3600000 <= now && !!ownEntry && !ownEntry.rating;
+    const rateNow = !bakeOver && !(ownEntry && breadCoolingNow(ownEntry, now)) && !!session.recipeGenerated && eatAt != null && eatAt + 2 * 3600000 <= now && !!ownEntry && !ratingClosed(ownEntry);
     // A reload in the middle of a generated bake is not "coming back later"
     // either. The offer-on-mount rule (above) exists so values never appear
     // that the baker did not see being chosen; here they were on screen a
