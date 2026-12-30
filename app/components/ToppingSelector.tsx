@@ -640,8 +640,8 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose,
               padding: '4px 12px', lineHeight: 1.5,
             }}>
               <span style={{ fontWeight: 600, marginRight: '4px' }}>
-                {l === 'fr' ? 'Accord vin :' : 'Wine pairing:'}
-              </span>
+                {l === 'fr' ? 'Accord vin\u00a0:' : 'Wine pairing:'}
+              </span>{' '}
               {pizza.wineNote[l] ?? pizza.wineNote.en}
             </div>
           )}

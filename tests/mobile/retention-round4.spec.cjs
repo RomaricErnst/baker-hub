@@ -103,7 +103,7 @@ test.describe('item 3 · home rows',()=>{
   // Saturday 9:55 (round 125: an unticked shaping stays 20 minutes into the rise after it): the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
   // Round 94 (owner design): the card leads with the time and the step, today's clock alone; Sunday's bake (21 h on) is
   // "Mes fournées · 1 autre prévue", so no twin day is needed.
-  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Sam. · Baguettes · 2 baguettes');
+  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Division et façonnage\u00a0: fait\u00a0? · Sam. · Baguettes · 2 baguettes'/* round 133: a shaping never ticked is asked about */);
   await expect(page.locator('[data-live-bake="sun"]')).toHaveCount(1); // round 114: it starts by the end of tomorrow: a row, and the day tells the two apart
   // The time and the step fully on screen.
   const step=sat.locator('[data-home-step]');
@@ -226,7 +226,7 @@ test.describe('item 6 and the reopen · a cold-proofed loaf',()=>{
   const step=page.locator('section[data-guide-title="Take the shaped loaf out of the fridge"]');
   await openStepTitled(page,'Take the shaped loaf out of the fridge');
   await shot(page,'take-out-line');
-  await expect(step).toContainText('9:15am — take the loaf out of the fridge · preheat the oven · bake at 10:00am');
+  await expect(step).toContainText('9:15am — take the loaf out of the fridge · preheat the oven with the Dutch oven and its lid inside · bake at 10:00am');
   await expect(step).not.toContainText('floured fingertip');
  });
 });

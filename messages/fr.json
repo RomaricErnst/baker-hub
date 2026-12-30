@@ -579,7 +579,7 @@
     "discardNote1": "Jetez le reste avant de rafraîchir — ou utilisez-le pour des pancakes ou crackers",
     "discardNote2": "Ne jetez jamais tout votre levain — gardez toujours au moins 20–30g.",
     "starterReadyWhen": "Votre levain est prêt quand :",
-    "dilutionBody": "Délayez {yeastG} g de levure dans {waterG} g d’eau. Utilisez {solutionG} g de ce mélange (il contient {waterInSolutionG} g d’eau), puis ajoutez seulement {remainingWaterG} g d’eau à la pâte. Jetez le mélange inutilisé. Il s’ajoute là où les étapes ajoutent la levure ; ne gardez pas d’autre eau de côté.",
+    "dilutionBody": "Délayez {yeastG} g de levure dans {waterG} g d’eau. Utilisez {solutionG} g de ce mélange (il contient {waterInSolutionG} g d’eau), puis ajoutez seulement {remainingWaterG} g d’eau à la pâte. Jetez le mélange inutilisé. Versez-le dès le début, avec la farine et cette eau, sans ajouter de levure ensuite ; ne gardez pas d’autre eau de côté.",
     "dilutionInGrams": "Cette dilution se mesure en grammes, quelles que soient vos unités.",
     "dilutionRemainingImperial": "{grams} g d’eau correspondent à {ounces}.",
     "dilutionIce": "Gardez les {iceG} g de glace de la ligne eau tels quels.",
@@ -1037,7 +1037,7 @@
         "watchFor": [
           "Surface lisse et tendue — sans déchirures ni rides visibles",
           "Garde sa forme ronde sans s’étaler",
-          "Si la pâte se déchire facilement, le gluten est encore chaud — reposez 5 min et réessayez"
+          "Si la pâte se déchire facilement, le gluten est encore tendu — laissez reposer 5 min et réessayez"
         ],
         "pitfalls": [
           "Fariner le plan de travail : réduit la friction, la boule ne développera pas de tension de surface",

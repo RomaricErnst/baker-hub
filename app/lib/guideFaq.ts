@@ -350,8 +350,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "Mon four n’atteint pas la température cible"
       },
       "a": {
-        "en": "Bake anyway at max — just expect a longer bake and check the base colour before pulling. Position the rack closer to the top element for better top colour.",
-        "fr": "Cuisez quand même à fond — comptez juste plus long et vérifiez la couleur du dessous avant de sortir. Rapprochez la grille de la résistance du haut pour mieux colorer le dessus."
+        "en": "Bake anyway at max — just expect a longer bake and check the base colour before pulling. For pizza in a home oven, move the rack closer to the top element for better top colour.",
+        "fr": "Cuisez quand même à fond — comptez juste plus long et vérifiez la couleur du dessous avant de sortir. Pour une pizza au four de cuisine, rapprochez la grille de la résistance du haut pour mieux colorer le dessus."
       },
       "pan": {
         "en": "Bake anyway at max — just expect a longer bake and lift a corner to check the base before pulling. Keep the pan on the lowest rack; if the top stays pale, finish 1–2 minutes under the grill.",
@@ -362,8 +362,7 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       "only": "pizza",
       "ovens": [
         "pizza_oven",
-        "home_oven_steel",
-        "electric_pizza"
+        "home_oven_steel"
       ],
       "q": {
         "en": "How do I know the stone is truly hot?",

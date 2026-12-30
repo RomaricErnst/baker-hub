@@ -579,7 +579,7 @@
     "discardNote1": "Discard the rest before feeding — or use it for pancakes, crackers or flatbread",
     "discardNote2": "Never throw all your starter away — always keep at least 20–30g.",
     "starterReadyWhen": "Your starter is ready when:",
-    "dilutionBody": "Stir {yeastG} g of yeast into {waterG} g of water. Use {solutionG} g of this mix (it holds {waterInSolutionG} g of water), then add only {remainingWaterG} g more water to the dough. Discard the unused mixture. It goes in where the steps add the yeast; hold no other water back.",
+    "dilutionBody": "Stir {yeastG} g of yeast into {waterG} g of water. Use {solutionG} g of this mix (it holds {waterInSolutionG} g of water), then add only {remainingWaterG} g more water to the dough. Discard the unused mixture. Pour it in at the start, with the flour and that water, and add no yeast later; hold no other water back.",
     "dilutionInGrams": "This dilution is measured in grams, whatever your unit setting.",
     "dilutionRemainingImperial": "{grams} g of water is {ounces}.",
     "dilutionIce": "Keep the {iceG} g of ice from the water line as it is.",
@@ -1037,7 +1037,7 @@
         "watchFor": [
           "Smooth, taut surface — no tears or wrinkles",
           "Holds its round shape without spreading",
-          "If the dough tears easily, gluten is still warm — rest 5 min and try again"
+          "If the dough tears easily, the gluten is still tight — rest 5 min and try again"
         ],
         "pitfalls": [
           "Flouring the bench: reduces friction, ball won't develop surface tension — use bare, slightly damp surface",
