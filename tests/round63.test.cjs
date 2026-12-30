@@ -184,8 +184,8 @@ test('9 · starter check: three plain choices on the last feed, never ticked for
 });
 
 test('10 · scope: a one-off choice is not the next bake\'s silent default',()=>{
-  // Simple's oven for this bake is state only: never the profile, never "last time" (it is not a confirmed setting).
-  a.match(page,/onClick=\{\(\)=>\{ if \(key !== ovenType\) \{ setOvenType\(key\); setSimpleOvenChanged\(true\); \} setSimpleOvenChoiceOpen\(false\); \}\}/);
+  // Round 133 (owner, 30 Dec 2026): an oven the baker sets is remembered; before, Simple's choice was for this bake only.
+  a.match(page,/setOvenType\(key\); setSimpleOvenChanged\(true\); confirmSetting\('oven', key\); setSimpleOvenChoiceOpen\(false\);/);
   // Last time's oven, mixer, yeast and flour are Custom's preselection only (tagged, still to check); the per-family flour is not read.
   a.match(page,/const keptFlour: FlourBlend \| null = null;/);
   a.match(page,/rememberLastEquipment\(\{bakeType,oven:confirmed\('oven',ovenType\)\?ovenType:null/);

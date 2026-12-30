@@ -1892,7 +1892,7 @@ export function buildSchedule(
  *  the evening before and spends the night in its tin in the fridge (The Clever Carrot, overnight loaf; Alexandra Cooks,
  *  overnight brioche buns; King Arthur's hotline: "either way will work"). The rise is counted from the shaping to the oven
  *  with the yeast model: on the counter in the evening, slowly in the fridge, then in the morning. */
-export const EVENING_BRIOCHE = {
+export const EVENING_BRIOCHE = { reachH: 22,
   /** Only a morning that gives less than this share of the full rise. */ below: 0.75,
   /** The share the evening plan must give: under it nothing is gained, over it the loaf could collapse overnight. */ min: 0.85, max: 1.15,
   /** Longest rise on the counter before the fridge, hours (King Arthur's hotline: an hour or two after shaping). */ counterH: 2,

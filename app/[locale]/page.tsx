@@ -4262,7 +4262,7 @@ export default function Home() {
    *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
   const shortRise = useMemo(() => {
     try {
-      if (!schedule || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
+      if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
       const exit = schedule.coldRetard2End ?? (schedule.coldRetardHours > 0 ? schedule.coldRetardEnd : null);
       if (!exit) return null;
       const free = buildSchedule(startTime, eatTime, [], kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), freeExit = free.coldRetard2End ?? free.coldRetardEnd;

@@ -18,7 +18,7 @@ test('the assumed oven has its own line; a chosen or usual oven keeps "your"',()
 test('the line shows for every Simple bake with an oven to change to; one tap sets the oven',()=>{
   a.match(page,/const simpleUsualOvenNode = tab === 'simple' && !!styleKey && !!ovenType && \(simpleOvenStated \|\| simpleOvenChanged \|\| simpleOvenOptions\.length > 1\) && !planEdit/);
   a.match(page,/simpleOvenStated \|\| simpleOvenChanged \? usualOvenLine\(ovenType, fr\) : assumedOvenLine\(ovenType, fr\)/);
-  a.match(page,/if \(key !== ovenType\) \{ setOvenType\(key\); setSimpleOvenChanged\(true\); \} setSimpleOvenChoiceOpen\(false\);/);
+  a.match(page,/setOvenType\(key\); setSimpleOvenChanged\(true\); confirmSetting\('oven', key\); setSimpleOvenChoiceOpen\(false\);/);
 });
 test('the pointer to Customize and the second update box are gone',()=>{
   a.doesNotMatch(page,/ovenCustomizeHint|data-oven-customize|generate\.staleBanner|generate\.regenerate/);

@@ -102,11 +102,14 @@ export { OVERNIGHT_FROM_H };
  *  Round 54: the plan-shape table's 'eveningBefore' row (app/utils/planShapes.ts). */
 export const overnightReachH = eveningBeforeReachH;
 export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotalFermH, coldHRequired, optionalColdH,
-  flourStrength, kitchenTemp, preheatMin, totalWindowH, styleKey, busy = false,
+  flourStrength, kitchenTemp, preheatMin, totalWindowH, styleKey, busy = false, evening = false,
 }: { coldH: number; preferredColdH?: number; rtH: number; minTotalFermH?: number; coldHRequired?: boolean; optionalColdH?: number;
   flourStrength: number; kitchenTemp: number; preheatMin: number; totalWindowH: number;
   /** With `busy` (the baker has busy times), the weekday-dinner reach (round 26, `overnightReachH`). */
   styleKey?: string; busy?: boolean;
+  /** The plan judged is a brioche shaped the evening before; the search itself keeps its own reach (a wider search
+   *  gave warm kitchens a loaf shaped at night that over-rose). */
+  evening?: boolean;
 }): { from: number; to: number } {
   const ftm = Math.max(0.5, Math.min(2.0, flourStrength));
   const scaledColdH = Math.round(coldH * ftm);
@@ -124,7 +127,7 @@ export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotal
     // ENRICHED_OVERNIGHT_MAX_H instead of stopping at the short sweet spot.
     // Round 27 (T1): with busy times, a room-temperature style with an optional overnight cold reaches back to the
     // evening before (its plan beyond the room window takes the cold, buildSchedule's overnightColdH).
-    from: hasCold ? Math.min(72, Math.max(coldH + rtH + plateau, coldHRequired ? ENRICHED_OVERNIGHT_MAX_H : 0, busy ? overnightReachH(styleKey, { coldH, rtH, coldHRequired }) ?? 0 : 0))
+    from: hasCold ? Math.min(72, Math.max(coldH + rtH + plateau, coldHRequired ? (evening ? EVENING_BRIOCHE.reachH : ENRICHED_OVERNIGHT_MAX_H) : 0, busy ? overnightReachH(styleKey, { coldH, rtH, coldHRequired }) ?? 0 : 0))
       : busy && optionalColdH ? Math.max(rtH + plateau, overnightReachH(styleKey, { coldH, rtH, coldHRequired, optionalColdH }) ?? 0) : rtH + plateau,
     to: minTotalFermH ?? minimumRT + 1,
   };
@@ -1084,7 +1087,6 @@ export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks:
 }
 /** TRIAL (30 Dec 2026, owner): a brioche whose morning is too short for its rise starts early enough the day before to be chilled
  *  and shaped before bed (utils.ts eveningBrioche); the latest such start. Else the plan found stands. */
-export const EVENING_BRIOCHE_REACH_H = 22;
 function briocheStart(found: AutomaticCommercialPlan, c: CommercialPlanContext, blocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   if (!found.times || !blocks.length || c.execution || c.completedMixAt || c.exitLeadMin !== undefined || overrides.mix) return found;
   const at = (start: Date, b = blocks) => buildSchedule(start, et, b, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, undefined, c.planLadder);
@@ -1093,7 +1095,7 @@ function briocheStart(found: AutomaticCommercialPlan, c: CommercialPlanContext, 
   // The last night before the bake, and the latest start that leaves the first rise and the chill before it.
   const H = 3600000, Q = 900000, beds = blocks.filter(b => +b.to <= +et - EVENING_BRIOCHE.morningH * H && +b.to - +b.from >= EVENING_BRIOCHE.nightH * H).sort((x, y) => +y.from - +x.from);
   if (!beds.length) return found;
-  const first = Math.max(Math.ceil(c.now / Q) * Q, +et - EVENING_BRIOCHE_REACH_H * H), nights = newNightHandsOn(now.availabilityActions ?? [], blocks).length;
+  const first = Math.max(Math.ceil(c.now / Q) * Q, +et - EVENING_BRIOCHE.reachH * H), nights = newNightHandsOn(now.availabilityActions ?? [], blocks).length;
   const last = Math.floor((+beds[0].from - (commercialFirstRiseH(c.kitchenTemp) + EVENING_BRIOCHE.chillH) * H) / Q) * Q, full = at(found.times.start, []);
   // The latest start whose rise is near whole; up to an hour and a half earlier for one that is (a cool kitchen).
   let latest: number | null = null, start: number | null = null;
@@ -7871,8 +7873,11 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   const bulkConflict = schedule?.bulkConflict ?? null;
   // These are planning windows supplied by the existing engine, not a new
   // maturity model. In particular, a missing sourdough solve is unknown.
+  const eveningPlan = (start: Date, bake: Date, blocks: AvailabilityBlock[]) => styleKey === 'brioche' && !isSourdough && prefermentType === 'none'
+    && +bake - +start > ENRICHED_OVERNIGHT_MAX_H * 3600000
+    && !!buildSchedule(start, bake, blocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, mixingBatches, false, 1, exitLeadMin, planLadder).eveningShaped;
   const commercialReadinessBounds = yeastTiming ? {from:yeastTiming.from,to:yeastTiming.to} : commercialReadinessWindow({
-    ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && localBlocks.length > 0, flourStrength,
+    ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && localBlocks.length > 0, evening: eveningPlan(pendingStart, pendingEatTime, localBlocks), flourStrength,
     kitchenTemp, preheatMin, totalWindowH: (pendingEatTime.getTime() - (completedMixAt??(execution?.method==='none'?execution.actualAt:Date.now()))) / 3600000,
   });
   const readinessFromH = isSourdough ? solverResult?.sourdoughSweetFrom ?? null : commercialReadinessBounds?.from ?? null;
@@ -8612,7 +8617,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   const acceptsCommercialRepair = (candidate: { startTime: Date; eatTime: Date }, now: number) => {
     if (isSourdough || +candidate.startTime < now) return false;
     const duration = (+candidate.eatTime - +candidate.startTime) / 3600000;
-    const bounds = commercialReadinessWindow({ ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && repairBlocks.length > 0,
+    const bounds = commercialReadinessWindow({ ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && repairBlocks.length > 0, evening: eveningPlan(candidate.startTime, candidate.eatTime, repairBlocks),
       flourStrength, kitchenTemp, preheatMin, totalWindowH: (+candidate.eatTime - now) / 3600000 });
     if (!(bounds.from > bounds.to && duration >= bounds.to && duration <= bounds.from)) return false;
     if (!commercialPrefermentPlanValid({type:prefermentType, inFridge:prefGoesInFridge,
