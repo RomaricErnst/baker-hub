@@ -233,6 +233,12 @@ export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs =
   return mix;
 }
 
+/** Round 136 (Claire: "Still rising", an hour later "Now: Add starter and salt" with nothing mixed): the baker's word that the
+ *  starter is not ready, kept with the ticks (`wait:<the mix's time>`), for six hours after the mix's planned time. */
+export function starterWaiting(ticks: Record<string, number> | null | undefined, mixAt: number, now: number): boolean {
+  return Object.keys(ticks ?? {}).some(k => k.startsWith('wait:') && Math.abs(+k.slice(5) - mixAt) <= 2 * 3600000 && now < +k.slice(5) + 6 * 3600000);
+}
+
 /** Round 112 (C1): the plan's first step that cannot happen without a mix and belongs to a later phase: the dough out of
  *  the fridge (dividing after a cold spell is at or after it), the preheat, or the bake (poaching and rolling just before
  *  it included). Folds and the fridge-in are not (owner's decision of 24 Dec 2026). From the plan's hands-on actions. */
@@ -243,12 +249,12 @@ export function mixClosesAt(actions: readonly { id: string; at: Date | number }[
 
 /** Round 112 (C2, C3): the one open question about a dough never recorded, for Home's card, the bar and the Recipe's
  *  status card. A poolish or biga never recorded is asked about first (the earlier fact); once it is answered, the mix. */
-export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean; /** The folds' times. */ foldTimes?: readonly number[] }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga'; due: boolean; aside?: true } | null {
+export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean; /** The folds' times. */ foldTimes?: readonly number[]; /** Round 136: the baker said the starter is not ready: the mix stays Now, unasked. */ waiting?: boolean }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga'; due: boolean; aside?: true } | null {
   const mix = missedMixStep(steps, now, undefined, [], o.closesAt ?? null);
   if (!mix) return null;
   // Round 118 (4): held on the mix from 15 minutes in (no later step is Now for a dough not mixed, round 110); ASKED only
   // once the mix's own time and 15 minutes have passed (Home asked "Did you mix the dough?" during the 30-minute rest).
-  if (now - mix.at <= (mix.askAfterMs ?? 0)) return { step: mix, ask: 'mix', due: false };
+  if (o.waiting || now - mix.at <= (mix.askAfterMs ?? 0)) return { step: mix, ask: 'mix', due: false };
   const pref = o.prefRecorded ? undefined : steps.find(s => (s.asks === 'poolish' || s.asks === 'biga') && !s.done && s.at < mix.at);
   // Round 126 (owner, 28 Dec 2026, replacing 24 Dec: four of eight fresh bakers forgot one answer and Home hid the folds and
   // the shaping for hours): once a later fold or hands-on step has come, that step is named and the question goes beside it.

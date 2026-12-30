@@ -4309,7 +4309,7 @@ export default function Home() {
   // A mix the baker times (round 26, B1.2: a late tap's "Done just now", or "Start now" more than 15 minutes late):
   // recorded as stated, through the same path as "Different time?".
   function recordMixAt(at:number,started=false) {
-    if(mixExecution||!Number.isFinite(at)||at>Date.now())return;
+    if(mixExecution||!Number.isFinite(at)||at>Date.now()+(started?3600000:0))return; // a start with flour and water: the starter goes in after the rest
     if(yeastType==='sourdough'||execution&&execution.method!=='none')markMixMade(at,execution,false,started);
     else if(commercialMethod&&commercialMethod!=='none'&&recipe){
       if(plannedPreparationAt>at)return;
