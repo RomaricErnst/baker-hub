@@ -9280,7 +9280,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   function* starterLeversAt(bake:Date,candidateBlocks:AvailabilityBlock[]):Generator<void,SuggestedTargets[number]|null>{
     const found=yield* starterLeversOnceAt(bake,candidateBlocks);
     // Round 134: then the floor of one feed, as the requested bake's last pass (oneFeedRef), so the nearest bake is the one offered.
-    if(found||starterLocation!=='fridge'||planningMode!=='last_fed')return found;
+    if(found||starterLocation!=='fridge'||planningMode!=='last_fed'||!candidateBlocks.length)return found;
     oneFeedRef.current=true;
     try{return yield* starterLeversOnceAt(bake,candidateBlocks);}finally{oneFeedRef.current=false;}
   }
