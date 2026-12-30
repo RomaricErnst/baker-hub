@@ -1121,10 +1121,14 @@ function automaticCommercialPlanSearch(c: CommercialPlanContext, currentBlocks: 
   // Speed only: when the shortest rise gives none, no longer one does.
   const rise = (floor: number) => { const p = withFirstRiseFloor(floor, () => plan(own)), then = read(p);
     return then?.clear && (!calm?.clear || (then.cold > calm.cold && (c.prefermentType !== 'biga' || then.prefH >= Math.min(calm.prefH, bigaWindow(true).min)))) ? p : null; };
-  const least = rise(.5);
-  if (least) for (let floor = commercialFirstRiseH(c.kitchenTemp); floor > .5 + 1e-9; floor -= .25) { const p = rise(floor); if (p) return p; }
-  if (least) return least;
-  return full;
+  // A shorter rise stands only for more cold, and none is tried once the dough has the style's own least cold.
+  let best: AutomaticCommercialPlan | null = null, bestCold = -1;
+  if (rise(.5)) for (let floor = commercialFirstRiseH(c.kitchenTemp); floor >= .5 - 1e-9; floor -= .25) {
+    const p = rise(floor), cold = p ? read(p)!.cold : -1;
+    if (p && cold > bestCold) { best = p; bestCold = cold; }
+    if (bestCold >= leastColdH) break;
+  }
+  return best ?? full;
 }
 function automaticCommercialPlanGuarded(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const plan = batchesClearOfNight(c, currentBlocks, et, automaticCommercialPlanE1(c, currentBlocks, et, overrides));
