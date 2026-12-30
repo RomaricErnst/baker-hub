@@ -29,9 +29,6 @@ export default function FlourScan({ onResult, onCancel }: FlourScanProps) {
   const [scanState, setScanState] = useState<ScanState>('upload');
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [scanError, setScanError] = useState<'image' | 'service'>('image');
-  const [adjusting, setAdjusting] = useState(false);
-  const [adjustedW, setAdjustedW] = useState<number | null>(null);
-  const [adjustedProtein, setAdjustedProtein] = useState<number | null>(null);
   const [extractedResult, setExtractedResult] = useState<{
     w: number; protein: number; name: string;
     readability: string; confidence: string; source: string; note: string;
@@ -61,7 +58,7 @@ export default function FlourScan({ onResult, onCancel }: FlourScanProps) {
 
       // Validate — w and name required, protein optional (default to 12)
       if (validScannedValues(Number(parsed.w), Number(parsed.protein ?? 12)) && parsed.name && parsed.readability !== 'unreadable') {
-        setExtractedResult({
+        const reading = {
           w: Number(parsed.w),
           protein: Number(parsed.protein ?? 12),
           name: String(parsed.name),
@@ -71,7 +68,10 @@ export default function FlourScan({ onResult, onCancel }: FlourScanProps) {
           note: String(parsed.note ?? ''),
           wOnBag: parsed.wOnBag === true,
           proteinOnBag: parsed.proteinOnBag === true,
-        });
+        };
+        // Round 138: a bag that is not in the list goes straight to the form, already filled in; no page in between.
+        if (!matchScannedFlour(reading.name)) { onResult(reading); return; }
+        setExtractedResult(reading);
         setScanState('result');
       } else {
         throw new Error('Missing required fields in response');
@@ -91,7 +91,7 @@ export default function FlourScan({ onResult, onCancel }: FlourScanProps) {
     const controller = new AbortController();
     requestRef.current = controller;
     setScanState('analyzing'); setImagePreviewUrl(null);
-    setAdjusting(false); setAdjustedW(null); setAdjustedProtein(null); setExtractedResult(null);
+    setExtractedResult(null);
     try {
     if (!file.type.startsWith('image/')) throw new Error('Not an image');
     // Decode supported image formats to JPEG via canvas
@@ -138,7 +138,6 @@ export default function FlourScan({ onResult, onCancel }: FlourScanProps) {
 
   function reset() {
     requestRef.current?.abort();
-    setAdjusting(false); setAdjustedW(null); setAdjustedProtein(null);
     setScanState('upload');
     setImagePreviewUrl(null);
     setExtractedResult(null);
@@ -238,9 +237,8 @@ style={{ display: 'none' }}
   if (scanState === 'result' && extractedResult) {
     const matchedEntry = matchScannedFlour(extractedResult.name);
     const isDatabase = !!matchedEntry;
-    const isEstimated = !isDatabase;
-    const displayW = matchedEntry?.w ?? adjustedW ?? extractedResult.w;
-    const displayProtein = matchedEntry?.protein ?? adjustedProtein ?? extractedResult.protein;
+    const displayW = matchedEntry?.w ?? extractedResult.w;
+    const displayProtein = matchedEntry?.protein ?? extractedResult.protein;
 
     return (
       <div>
@@ -259,7 +257,6 @@ style={{ display: 'none' }}
             </div>
 
             {/* Status banner */}
-            {isDatabase ? (
               <div style={{
                 marginBottom: '8px', padding: '4px 12px',
                 background: 'rgba(107,122,90,0.1)', border: '1px solid rgba(107,122,90,0.25)',
@@ -267,20 +264,8 @@ style={{ display: 'none' }}
               }}>
                 {isFr ? 'Produit retrouvé dans le catalogue' : 'Product found in the catalogue'}
               </div>
-            ) : (
-              <div style={{
-                marginBottom: '8px', padding: '4px 12px',
-                background: '#FDFBF2', border: '1px solid #E8D890',
-                borderRadius: '16px', fontSize: '12px', color: '#6A5A10', lineHeight: 1.4,
-              }}>
-                {isFr
-                  ? 'Produit non retrouvé dans le catalogue. Choisissez son type à l’étape suivante et saisissez les valeurs du sachet si vous les connaissez.'
-                  : 'Product not found in the catalogue. Choose its flour type next and enter the bag’s values if known.'}
-              </div>
-            )}
 
-            {/* W and protein — tappable when estimated */}
-            {!adjusting ? (
+            {/* W and protein */}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <span style={{
                   fontFamily: 'var(--font-ui)', fontSize: '12px',
@@ -291,7 +276,7 @@ style={{ display: 'none' }}
                   {matchedEntry?.wRange ? `W ${matchedEntry.wRangePublished?'':'~'}${matchedEntry.wRange[0]}–${matchedEntry.wRange[1]}`
                     : matchedEntry ? `W ${!matchedEntry.wPublished?'~':''}${displayW}`
                     // A W the model estimated is said so (round 20): only a W printed on the bag or typed is a fact.
-                    : extractedResult.wOnBag || adjustedW != null ? `W ${displayW}`
+                    : extractedResult.wOnBag ? `W ${displayW}`
                     : (isFr ? `environ W ${displayW} (estimé)` : `about W ${displayW} (estimated)`)}
                 </span>
                 <span style={{
@@ -302,72 +287,7 @@ style={{ display: 'none' }}
                 }}>
                   {formatPercent(displayProtein, isFr ? 'fr' : 'en')} {isFr?'de protéines':'protein'}
                 </span>
-                {isEstimated && (
-                  <button
-                    onClick={() => setAdjusting(true)}
-                    style={{
-                      background: 'none', border: 'none', padding: 0,
-                      fontSize: '11px', color: 'var(--smoke)',
-                      fontFamily: 'var(--font-ui)', cursor: 'pointer',
-                      textDecoration: 'underline', textUnderlineOffset: '2px',
-                    }}
-                  >
-                    {isFr ? 'Ajuster' : 'Adjust'}
-                  </button>
-                )}
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <label style={{ fontSize: '12px', color: 'var(--smoke)', width: '60px', fontFamily: 'var(--font-ui)' }}>
-                    W value
-                  </label>
-                  <input
-                    type="number"
-                    value={adjustedW ?? extractedResult.w}
-                    onChange={e => setAdjustedW(Number(e.target.value))}
-                    style={{
-                      width: '80px', padding: '4px 8px', borderRadius: '8px',
-                      border: '1.5px solid var(--border)', fontFamily: 'var(--font-ui)',
-                      fontSize: '13px', color: 'var(--char)', background: 'var(--warm)',
-                    }}
-                  />
-                  <span style={{ fontSize: '11px', color: 'var(--smoke)' }}>
-                    (on bag? usually 180–380)
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <label style={{ fontSize: '12px', color: 'var(--smoke)', width: '60px', fontFamily: 'var(--font-ui)' }}>
-                    Protein
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={adjustedProtein ?? extractedResult.protein}
-                    onChange={e => setAdjustedProtein(Number(e.target.value))}
-                    style={{
-                      width: '80px', padding: '4px 8px', borderRadius: '8px',
-                      border: '1.5px solid var(--border)', fontFamily: 'var(--font-ui)',
-                      fontSize: '13px', color: 'var(--char)', background: 'var(--warm)',
-                    }}
-                  />
-                  <span style={{ fontSize: '11px', color: 'var(--smoke)' }}>
-                    % (check nutritional table)
-                  </span>
-                </div>
-                <button
-                  onClick={() => setAdjusting(false)}
-                  style={{
-                    alignSelf: 'flex-start', padding: '8px 12px', minHeight: 44,
-                    background: 'var(--warm)', border: '1px solid var(--border)', borderRadius: '12px',
-                    color: 'var(--ash)', fontSize: '14px', cursor: 'pointer',
-                    fontFamily: 'var(--font-ui)',
-                  }}
-                >
-                  {isFr ? 'Terminé' : 'Done'}
-                </button>
-              </div>
-            )}
           </div>
         </div>
 

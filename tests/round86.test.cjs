@@ -90,7 +90,7 @@ test('D: headings by situation above the search (Choose / Change flour / Replace
     assert.equal((html.match(/data-flour-scan/g) || []).length, 1);
     assert.equal((html.match(/data-flour-manual/g) || []).length, 1);
     assert.ok(!text(html).includes(locale === 'fr' ? 'Saisir ma farine' : 'Enter my flour'));
-    assert.ok(text(html).includes(locale === 'fr' ? 'Saisir à la main' : 'Enter manually'));
+    assert.ok(text(html).includes(locale === 'fr' ? 'Par type ou W' : 'By type or W'));
   }
   assert.ok(text(page('en', { blend: bagA, chosen: true })).includes('Blend with another flour'));
   assert.ok(text(page('fr', { blend: bagA, chosen: true })).includes('Mélanger avec une autre farine'));

@@ -2,7 +2,7 @@
 import { PREFERMENT_TYPES, isLevainStyle, type PrefermentType } from '../data';
 import { useTranslations, useLocale } from 'next-intl';
 import DecisionList from './DecisionList';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { markPageBack } from '../lib/pageBack';
 
 interface PrefermentPickerProps {
@@ -33,11 +33,14 @@ interface PrefermentPickerProps {
   selectedTag?: string | null;
   /** Round 57 (3): one quiet line under a biga whose flour is light for it, with the poolish as the way. */
   bigaNote?: string | null;
+  /** Round 138 (owner): "Not enough time for a good poolish" and what fits, first inside the chosen card (it sat under the last
+   *  card, behind the bottom bar). */
+  tooClose?: React.ReactNode;
 }
 
 export default function PrefermentPicker({
   selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, flourPctMin = 10, flourPctMax = 60, flourPctGuide, directOnly = false,
-  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag, bigaNote,
+  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag, bigaNote, tooClose,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
   const fr = useLocale() === 'fr';
@@ -48,6 +51,17 @@ export default function PrefermentPicker({
   const [pctOpen, setPctOpen] = useState(false);
   const [storageOpen, setStorageOpen] = useState(false);
   const quiet: React.CSSProperties = { minHeight: 44, padding: '10px 4px', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' };
+  // After a tap only: when the message does not fit above the bottom bar, the chosen card moves up under the header, at once.
+  const root = useRef<HTMLDivElement>(null), tapped = useRef(0), shown = !!tooClose;
+  useEffect(() => {
+    const box = root.current?.querySelector<HTMLElement>('[data-preferment-too-close]'), card = box?.closest<HTMLElement>('[data-pref-card]');
+    if (!shown || !box || !card || Date.now() - tapped.current > 15000) return;
+    tapped.current = 0;
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 80;
+    if (box.getBoundingClientRect().bottom > window.innerHeight - bar) card.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [shown, selected]);
+  // A way tapped inside the message takes the message with it: focus goes to the card now chosen.
+  const refocus = () => { tapped.current = Date.now(); window.setTimeout(() => { if (document.activeElement === document.body) root.current?.querySelector<HTMLElement>('[data-pref-card][data-chosen] button')?.focus({ preventScroll: true }); }, 300); };
   function commitPct() {
     const value = Number(pctDraft);
     if (pctDraft.trim() !== '' && Number.isFinite(value)) {
@@ -79,16 +93,17 @@ export default function PrefermentPicker({
   // turns a one-tap decision into three — and the page already has a title, so
   // the summary was the second thing repeating what the header said.
   return (
-    <div>
+    <div ref={root}>
       <div>
           {/* No heading here: the step page above already says "Preferment
               method". Two titles, one question. */}
           {directOnly && <p style={{ fontSize: 13, color: 'var(--smoke)' }}>{fr ? 'Cette recette enrichie est actuellement prévue sans préferment.' : 'This enriched recipe currently supports the direct method only.'}</p>}
           <div style={{ display: 'grid', gap: 12 }}>
-            {options.map(option => <div key={option.id}>
-              <DecisionList layout="lateral" options={[option]} disabledIds={directOnly && option.id !== 'none' ? [option.id] : []} selectedId={selected ?? ''} selectedTag={selectedTag} onSelect={id => onSelect(id as PrefermentType)} />
+            {options.map(option => <div key={option.id} data-pref-card={option.id} data-chosen={selected === option.id || undefined} style={{ scrollMarginTop: 100 }}>
+              <DecisionList layout="lateral" options={[option]} disabledIds={directOnly && option.id !== 'none' ? [option.id] : []} selectedId={selected ?? ''} selectedTag={selectedTag} onSelect={id => { tapped.current = Date.now(); onSelect(id as PrefermentType); }} />
               {!directOnly && selected === option.id && selected !== 'none' && selected !== 'levain' && onFlourPctChange && (
                 <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderTop: 0, borderRadius: '0 0 12px 12px', background: 'var(--warm)' }}>
+                  {tooClose && <div onClick={refocus}>{tooClose}</div>}
                   <p data-pref-flour-line style={{ margin: 0, fontSize: 15, color: 'var(--char)' }}>
                     {fr ? `Farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'} ` : `Flour in the ${selected} `}<strong>{fr ? `${committedPct}\u202f%` : `${committedPct}%`}</strong>{' · '}
                     <button type="button" data-pref-adjust aria-expanded={pctOpen} aria-label={fr ? `Régler la farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'}` : `Adjust the flour in the ${selected}`} onClick={() => setPctOpen(v => !v)} style={quiet}>{fr ? 'Régler' : 'Adjust'}</button>

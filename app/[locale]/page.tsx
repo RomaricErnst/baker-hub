@@ -5824,7 +5824,6 @@ export default function Home() {
   function prefermentTooClose(){
     if(!prefermentTooCloseBase)return null;
     const {needH,leftH}=prefermentTooCloseBase;
-    const poolishFits=prefermentType==='biga'&&leftH>=needH('poolish')&&!(breadProtocol&&!breadProtocol.supportedPreferments.includes('poolish'));
     const later=tooCloseLater?.later?.bake??null;
     // The hours stated are the ones the plan needs when a later bake is found.
     const shownH=(type:'biga'|'poolish')=>type===prefermentType&&later?(+later-Date.now())/3600000:needH(type);
@@ -5832,7 +5831,7 @@ export default function Home() {
     // "12 to 20 h" read as a contradiction; the 20 h were the biga's 12 h and the dough's 8 h after it).
     const found=tooCloseLater?.later;
     const split=found&&!tooCloseLater?.coolAtBake?{where:(prefermentType==='biga'?(found.inFridge?'fridge':'cool'):(found.inFridge?'fridge':'room')) as 'fridge'|'cool'|'room',prefH:found.prefHours,doughH:(+found.bake-+found.start)/3600000}:null;
-    return {needH:shownH,leftH,poolishFits,later,laterNight:found?.nightSteps??[],laterDay:tooCloseLater?.laterDay?.bake??null,coolFits:!!tooCloseLater?.coolAtBake,split};
+    return {needH:shownH,leftH,later,laterNight:found?.nightSteps??[],laterDay:tooCloseLater?.laterDay?.bake??null,coolFits:!!tooCloseLater?.coolAtBake,split};
   }
 
   function chooseYeast(yt: YeastType) {
@@ -9245,6 +9244,49 @@ export default function Home() {
               <StepPage flow={customOrganisationFlow} id={8} nextOverride={!prefermentChosen||(recipeGenerated&&prefermentTooClose()) ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(8))?.chip ?? (fr?'Suivant':'Next'))} →</button> : undefined}>
                 {/* Round 48 (10) put the reason above the cards; round 51 (1) puts it on the ticked card itself, as a tag. */}
                 <PrefermentPicker
+                  tooClose={prefermentChosen&&(()=>{
+                  // 14 Nov 2026: a preferment chosen for a bake that is too close (from My choices,
+                  // or after the bake time) left the baker on a plan starting in the past. Say so
+                  // here and offer what fits: the poolish, then direct dough, or a later bake.
+                  const choose=(pt:PrefermentType)=>{choosePreferment(pt);confirmSetting('method',pt);setPlanReplanPending(true);};
+                  const btn={minHeight:44,padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,background:'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',textAlign:'left'} as const;
+                  const close=prefermentTooClose();if(prefermentType==='none'||prefermentType==='levain')return null;
+                  // The planner's own answer for a Neapolitan dough: only what fits, the best first.
+                  if(prefShort?.short&&(prefShort.poolish||prefShort.direct||prefShort.later)){
+                    const biga=prefermentType==='biga',row=(kind:'poolish'|'none'|'cool'|'later',label:string,note:string|null,onClick:()=>void,best:boolean)=>
+                      <button key={kind} type="button" data-preferment-fallback={kind} style={{...btn,display:'grid',gap:2,...(best?{border:'1.5px solid var(--terra)'}:{})}} onClick={onClick}><span style={best?{fontWeight:650}:undefined}>{label}</span>{note&&<span style={{fontSize:14,color:'var(--ash)'}}>{note}</span>}</button>;
+                    const mixAt=(d:Date)=>fr?`pétrissage ${formatBakeDateTime(d,locale)}`:`mix ${formatBakeDateTime(d,locale)}`;
+                    const rows=[
+                      prefShort.poolish&&((best:boolean)=>row('poolish',fr?'Faire un poolish':'Make a poolish instead',mixAt(prefShort.poolish!.mix),()=>choose('poolish'),best)),
+                      prefShort.direct&&((best:boolean)=>row('none',fr?'Pâte directe, sans préferment':'Direct dough, no preferment',mixAt(prefShort.direct!.mix),()=>choose('none'),best)),
+                      close?.coolFits&&((best:boolean)=>row('cool',fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C',null,()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);},best)),
+                      prefShort.later&&((best:boolean)=>row('later',fr?`Garder ${biga?'la biga':'le poolish'} et cuire ${formatBakeDateTime(prefShort.later!,locale)}`:`Keep the ${biga?'biga':'poolish'} and bake ${formatBakeDateTime(prefShort.later!,locale)}`,null,()=>{setEatTime(prefShort.later!);setPlanReplanPending(true);},best)),
+                    ].filter(Boolean) as ((best:boolean)=>React.ReactNode)[];
+                    return <div data-preferment-too-close data-preferment-short role="status" style={{margin:'0 0 10px',padding:'12px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
+                      <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{fr?`Pas assez de temps pour ${biga?'une bonne biga':'un bon poolish'} avant cette cuisson.`:`Not enough time for a good ${biga?'biga':'poolish'} before this bake.`}</p>
+                      {rows.map((r,i)=>r(i===0))}
+                    </div>;
+                  }
+                  if(!close)return null;
+                  const {needH,leftH,later,laterNight,laterDay,coolFits,split}=close;
+                  const name=prefermentType==='biga'?'biga':'poolish';
+                  const hours=(h:number)=>formatDuration(Math.max(1,Math.round(h)),locale);
+                  // Round 47: whole hours, as the parts ("in 7 h", never "in 7 h 21"); beyond 48 h in days.
+                  const left=(h:number)=>h>48?formatCountdown(Math.round(h),locale):hours(h);
+                  // The total is the sum of the parts as shown (24 h + 16 h reads "about 40 h", never 41).
+                  const total=(a:number,b:number)=>formatDuration(Math.max(1,Math.round(a))+Math.max(1,Math.round(b)),locale);
+                  return <div data-preferment-too-close role="status" style={{margin:'0 0 10px',padding:'12px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
+                    <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{split?(fr
+                      ?`${prefermentType==='biga'?'La biga':'Le poolish'} ${split.where==='cool'?'au frais':split.where==='fridge'?'au frigo':'à température ambiante'} (${hours(split.prefH)}), puis la pâte (${hours(split.doughH)}) : environ ${total(split.prefH,split.doughH)} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`
+                      :`The ${name} ${split.where==='cool'?'in a cool spot':split.where==='fridge'?'in the fridge':'at room temperature'} (${hours(split.prefH)}), then the dough (${hours(split.doughH)}): about ${total(split.prefH,split.doughH)} before baking; your bake is in ${left(Math.max(0,leftH))}.`)
+                      :fr?`${prefermentType==='biga'?'Une biga':'Un poolish'}${coolFits?' au frigo':''} demande environ ${hours(needH(prefermentType))} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`:`A ${name}${coolFits?' in the fridge':''} needs about ${hours(needH(prefermentType))} before baking; your bake is in ${left(Math.max(0,leftH))}.`}</p>
+                    {coolFits&&<button type="button" data-preferment-fallback="cool" style={btn} onClick={()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);}}>{fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C'}</button>}
+                    <button type="button" data-preferment-fallback="none" style={btn} onClick={()=>choose('none')}>{fr?'Pâte directe, sans préferment':'Direct dough, no preferment'}</button>
+                    {later&&laterNight.length>0&&laterDay&&<button type="button" data-preferment-fallback="later-day" style={btn} onClick={()=>{setEatTime(laterDay);setPlanReplanPending(true);}}>{fr?`Cuire ${formatBakeDateTime(laterDay,locale)} (sans étape de nuit)`:`Bake ${formatBakeDateTime(laterDay,locale)} (no night steps)`}</button>}
+                    {later&&laterNight.length>0&&<p data-later-night style={{margin:0,fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>{nightStepsLine(laterNight,fr,prefermentType==='biga'?'biga':'poolish')}</p>}
+                    {later&&<button type="button" data-preferment-fallback="later" style={btn} onClick={()=>{setEatTime(later);setPlanReplanPending(true);}}>{fr?`Garder ${prefermentType==='biga'?'la biga':'le poolish'} et cuire ${formatBakeDateTime(later,locale)}`:`Keep the ${name} and bake ${formatBakeDateTime(later,locale)}`}</button>}
+                  </div>;
+                })()}
                   bigaNote={bigaFlourLine}
                   selected={prefermentChosen ? prefermentType : null}
                   selectedTag={prefPresetWhy&&prefermentChosen?(prefPresetWhy==='last'?carryNote(fr,'last'):(fr?'Adapté à votre timing':'Fits your timing')):null}
@@ -9284,50 +9326,6 @@ export default function Home() {
                   {prefYeastClearedLine('biga')}
                 </fieldset>}}
                 />
-                {prefermentChosen&&(()=>{
-                  // 14 Nov 2026: a preferment chosen for a bake that is too close (from My choices,
-                  // or after the bake time) left the baker on a plan starting in the past. Say so
-                  // here and offer what fits: the poolish, then direct dough, or a later bake.
-                  const choose=(pt:PrefermentType)=>{choosePreferment(pt);confirmSetting('method',pt);setPlanReplanPending(true);};
-                  const btn={minHeight:44,padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,background:'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',textAlign:'left'} as const;
-                  const close=prefermentTooClose();if(prefermentType==='none'||prefermentType==='levain')return null;
-                  // The planner's own answer for a Neapolitan dough: only what fits, the best first.
-                  if(prefShort?.short&&(prefShort.poolish||prefShort.direct||prefShort.later)){
-                    const biga=prefermentType==='biga',row=(kind:'poolish'|'none'|'cool'|'later',label:string,note:string|null,onClick:()=>void,best:boolean)=>
-                      <button key={kind} type="button" data-preferment-fallback={kind} style={{...btn,display:'grid',gap:2,...(best?{border:'1.5px solid var(--terra)'}:{})}} onClick={onClick}><span style={best?{fontWeight:650}:undefined}>{label}</span>{note&&<span style={{fontSize:14,color:'var(--ash)'}}>{note}</span>}</button>;
-                    const mixAt=(d:Date)=>fr?`pétrissage ${formatBakeDateTime(d,locale)}`:`mix ${formatBakeDateTime(d,locale)}`;
-                    const rows=[
-                      prefShort.poolish&&((best:boolean)=>row('poolish',fr?'Faire un poolish':'Make a poolish instead',mixAt(prefShort.poolish!.mix),()=>choose('poolish'),best)),
-                      prefShort.direct&&((best:boolean)=>row('none',fr?'Pâte directe, sans préferment':'Direct dough, no preferment',mixAt(prefShort.direct!.mix),()=>choose('none'),best)),
-                      close?.coolFits&&((best:boolean)=>row('cool',fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C',null,()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);},best)),
-                      prefShort.later&&((best:boolean)=>row('later',fr?`Garder ${biga?'la biga':'le poolish'} et cuire ${formatBakeDateTime(prefShort.later!,locale)}`:`Keep the ${biga?'biga':'poolish'} and bake ${formatBakeDateTime(prefShort.later!,locale)}`,null,()=>{setEatTime(prefShort.later!);setPlanReplanPending(true);},best)),
-                    ].filter(Boolean) as ((best:boolean)=>React.ReactNode)[];
-                    return <div data-preferment-too-close data-preferment-short role="status" style={{marginTop:16,padding:'14px 16px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
-                      <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{fr?`Pas assez de temps pour ${biga?'une bonne biga':'un bon poolish'} avant cette cuisson.`:`Not enough time for a good ${biga?'biga':'poolish'} before this bake.`}</p>
-                      {rows.map((r,i)=>r(i===0))}
-                    </div>;
-                  }
-                  if(!close)return null;
-                  const {needH,leftH,poolishFits,later,laterNight,laterDay,coolFits,split}=close;
-                  const name=prefermentType==='biga'?'biga':'poolish';
-                  const hours=(h:number)=>formatDuration(Math.max(1,Math.round(h)),locale);
-                  // Round 47: whole hours, as the parts ("in 7 h", never "in 7 h 21"); beyond 48 h in days.
-                  const left=(h:number)=>h>48?formatCountdown(Math.round(h),locale):hours(h);
-                  // The total is the sum of the parts as shown (24 h + 16 h reads "about 40 h", never 41).
-                  const total=(a:number,b:number)=>formatDuration(Math.max(1,Math.round(a))+Math.max(1,Math.round(b)),locale);
-                  return <div data-preferment-too-close role="status" style={{marginTop:16,padding:'14px 16px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
-                    <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{split?(fr
-                      ?`${prefermentType==='biga'?'La biga':'Le poolish'} ${split.where==='cool'?'au frais':split.where==='fridge'?'au frigo':'à température ambiante'} (${hours(split.prefH)}), puis la pâte (${hours(split.doughH)}) : environ ${total(split.prefH,split.doughH)} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`
-                      :`The ${name} ${split.where==='cool'?'in a cool spot':split.where==='fridge'?'in the fridge':'at room temperature'} (${hours(split.prefH)}), then the dough (${hours(split.doughH)}): about ${total(split.prefH,split.doughH)} before baking; your bake is in ${left(Math.max(0,leftH))}.`)
-                      :fr?`${prefermentType==='biga'?'Une biga':'Un poolish'}${coolFits?' au frigo':''} demande environ ${hours(needH(prefermentType))} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`:`A ${name}${coolFits?' in the fridge':''} needs about ${hours(needH(prefermentType))} before baking; your bake is in ${left(Math.max(0,leftH))}.`}</p>
-                    {coolFits&&<button type="button" data-preferment-fallback="cool" style={btn} onClick={()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);}}>{fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C'}</button>}
-                    {poolishFits&&<button type="button" data-preferment-fallback="poolish" style={btn} onClick={()=>choose('poolish')}>{fr?'Faire un poolish':'Make a poolish instead'}</button>}
-                    <button type="button" data-preferment-fallback="none" style={btn} onClick={()=>choose('none')}>{fr?'Pâte directe, sans préferment':'Direct dough, no preferment'}</button>
-                    {later&&laterNight.length>0&&laterDay&&<button type="button" data-preferment-fallback="later-day" style={btn} onClick={()=>{setEatTime(laterDay);setPlanReplanPending(true);}}>{fr?`Cuire ${formatBakeDateTime(laterDay,locale)} (sans étape de nuit)`:`Bake ${formatBakeDateTime(laterDay,locale)} (no night steps)`}</button>}
-                    {later&&laterNight.length>0&&<p data-later-night style={{margin:0,fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>{nightStepsLine(laterNight,fr,prefermentType==='biga'?'biga':'poolish')}</p>}
-                    {later&&<button type="button" data-preferment-fallback="later" style={btn} onClick={()=>{setEatTime(later);setPlanReplanPending(true);}}>{fr?`Garder ${prefermentType==='biga'?'la biga':'le poolish'} et cuire ${formatBakeDateTime(later,locale)}`:`Keep the ${name} and bake ${formatBakeDateTime(later,locale)}`}</button>}
-                  </div>;
-                })()}
               </StepPage>
             )}
 
