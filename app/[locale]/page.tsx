@@ -4556,7 +4556,7 @@ export default function Home() {
     const startedAt = (row: LiveJournalBake) => {
       if (row.ask || !guidePlanSnapshot(row.entry.id)?.steps.some(step => step.at === row.at && step.started)) return null;
       const s = row.entry.session, made = s.mixExecution ?? s.execution;
-      return made && startedOnly(made) ? made.actualAt : null;
+      return made && startedOnly(made) ? made.actualAt - row.at > 20 * 60000 ? row.at : made.actualAt : null; // round 136: flour and water, before the starter
     };
     const word = (row: LiveJournalBake) => due(row) ? (fr ? 'Maintenant\u00a0: ' : 'Now: ') : (fr ? 'Ensuite\u00a0: ' : 'Next: ');
     /** The bake's day and what it makes ("Fri 25 Dec · 1 loaf"). */

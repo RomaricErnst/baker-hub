@@ -18,3 +18,17 @@ test('a number held to its range says the range, EN and FR', () => {
   const q = read('app/components/PrototypeQuantityPicker.tsx');
   assert.match(q, /The smallest here is/); assert.match(q, /Le minimum est/);
 });
+test('a starter not ready keeps the mix as the step, for six hours, on Home and in the guide', () => {
+  const ts = require('typescript'), m = { exports: {} };
+  const src = ts.transpileModule(read('app/utils/guideProgress.ts'), { compilerOptions: { module: 1, target: 7 } }).outputText;
+  new Function('module', 'exports', 'require', src)(m, m.exports, () => ({}));
+  const { starterWaiting, openMixQuestion } = m.exports, H = 3600000, mix = 1e12;
+  const ticks = { ['wait:' + mix]: mix + 40 * 60000 };
+  assert.equal(starterWaiting(ticks, mix - H / 2, mix + 2 * H), true);
+  assert.equal(starterWaiting(ticks, mix, mix + 7 * H), false);
+  assert.equal(starterWaiting({}, mix, mix + H), false);
+  const steps = [{ step: 1, at: mix, action: true, mix: true }, { step: 2, at: mix + H }];
+  const held = openMixQuestion(steps, mix + 1.6 * H, { foldTimes: [mix + 1.5 * H], waiting: true });
+  assert.equal(held.step.step, 1); assert.equal(held.due, false); assert.equal(held.aside, undefined);
+  assert.equal(openMixQuestion(steps, mix + 1.6 * H, { foldTimes: [mix + 1.5 * H] }).aside, true);
+});
