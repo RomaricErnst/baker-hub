@@ -142,6 +142,8 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
   // The narrowest wordings: the autolyse as two words, then a take-out and the shaping after it as one verb pair
   // ("Out & shape" / « Sortir et façonner »). Round 67 (02): never the first thing alone (« Sortie du frigo » hid the shaping).
   const tight = keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return k === 'mix' && /autolyse/i.test(x) ? (fr ? 'Autolyse, pétrir' : 'Autolyse, mix') : x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); });
+  // Round 135: the narrowest phone names the first act alone; the starter's time is on the step's own page.
+  tight.forEach((x, i) => { tight[i] = x.replace(/^(Flour \+ water|Farine \+ eau) · .*$/, '$1'); });
   const tightest = join(tight);
   const outAt = keys.findIndex((k, i) => /^cold-out/.test(k) && keys[i + 1] === 'divide');
   const paired = outAt < 0 ? tightest : join([...tight.slice(0, outAt), (() => {
