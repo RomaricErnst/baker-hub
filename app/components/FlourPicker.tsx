@@ -80,10 +80,10 @@ const BREAD_REC_BY_STYLE: Record<string, string[]> = {
 
 // Styles that start on their own blend (STYLE_DEFAULT_BLENDS in data.ts).
 const STARTING_BLEND_TEXT: Record<string, { en: string; fr: string }> = {
-  batbout: { fr: 'Mélange de départ : 67 % de farine de blé et 33 % de semoule fine. Votre mélange personnalisé détermine les quantités de la recette.', en: 'Starting blend: 67% wheat flour and 33% fine semolina. Your custom blend determines the recipe quantities.' },
-  pain_au_seigle: { fr: 'Mélange de départ : 70 % de farine de blé T65 et 30 % de farine de seigle. Votre mélange personnalisé détermine les quantités de la recette.', en: 'Starting blend: 70% white bread flour (T65) and 30% rye flour. Your custom blend determines the recipe quantities.' },
-  pain_seigle: { fr: 'Mélange de départ : 70 % de farine de seigle et 30 % de farine de blé T65. Votre mélange personnalisé détermine les quantités de la recette.', en: 'Starting blend: 70% rye flour and 30% white bread flour (T65). Your custom blend determines the recipe quantities.' },
-  pain_campagne: { fr: 'Mélange de départ : 85 % de farine de blé T65 et 15 % de farine de seigle. Votre mélange personnalisé détermine les quantités de la recette.', en: 'Starting blend: 85% white bread flour (T65) and 15% rye flour. Your custom blend determines the recipe quantities.' },
+  batbout: { fr: 'Mélange de départ : 67 % de farine de blé et 33 % de semoule fine.', en: 'Starting blend: 67% wheat flour and 33% fine semolina.' },
+  pain_au_seigle: { fr: 'Mélange de départ : 70 % de farine de blé T65 et 30 % de farine de seigle.', en: 'Starting blend: 70% white bread flour (T65) and 30% rye flour.' },
+  pain_seigle: { fr: 'Mélange de départ : 70 % de farine de seigle et 30 % de farine de blé T65.', en: 'Starting blend: 70% rye flour and 30% white bread flour (T65).' },
+  pain_campagne: { fr: 'Mélange de départ : 85 % de farine de blé T65 et 15 % de farine de seigle.', en: 'Starting blend: 85% white bread flour (T65) and 15% rye flour.' },
 };
 
 // ── Blend presets ─────────────────────────────────
@@ -1104,8 +1104,9 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     : (isFr ? 'Changer de farine' : 'Change flour');
   return (
     <div ref={selectionRef} data-flour-view={shownView}>
-      {styleKey && STARTING_BLEND_TEXT[styleKey] && <p style={{fontSize:14,lineHeight:1.5,marginBottom:12}}>{STARTING_BLEND_TEXT[styleKey][isFr?'fr':'en']}</p>}
-      {unmatchedScan && <p role="status">{isFr ? `« ${unmatchedScan} » : aucun produit exact retrouvé. Choisissez le type correspondant au sachet, ou recherchez une autre farine. Votre sélection actuelle reste inchangée.` : `“${unmatchedScan}”: no exact product found. Choose the type shown on the bag, or search for another flour. Your current selection is unchanged.`}</p>}
+      {/* Round 138: only while it is the blend in use (it still read "70% rye" beside the baker's own flour). */}
+      {!selectionShown && styleKey && STARTING_BLEND_TEXT[styleKey] && <p data-starting-blend style={{fontSize:14,lineHeight:1.5,marginBottom:12}}>{STARTING_BLEND_TEXT[styleKey][isFr?'fr':'en']}</p>}
+      {unmatchedScan && <p role="status">{isFr ? `«\u00a0${unmatchedScan}\u00a0» n’est pas dans notre liste. Choisissez son type.` : `“${unmatchedScan}” is not in our list. Choose its type.`}</p>}
 
       {archivedBlendSelections(blend).length > 0 && <p role="alert" style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 12 }}>{isFr ? 'Une farine enregistrée est archivée. Remplacez-la explicitement ; vos anciennes valeurs restent conservées en attendant.' : 'A saved flour is archived. Choose its replacement explicitly; your previous values are retained until then.'} {archivedBlendSelections(blend).join(' · ')}</p>}
       {/* Round 51 (2): one page. (a) the baker's flours, the ticked one first; (b) "Or choose another" with the search,
@@ -1136,16 +1137,15 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           <label style={{display:'block',marginBottom:16}}>{isFr?'Nom du produit · facultatif':'Product name · optional'}
             <input type="text" placeholder={isFr?'Ex. Farine T65 du moulin':'e.g. Local mill bread flour'} value={manualName} onChange={e=>setManualName(e.target.value)} className="manual-flour-input"/>
           </label>
-          <details open={unmatchedScan?true:undefined}><summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer'}}>{isFr?'Ajouter les valeurs du sachet · facultatif':'Add values from the bag · optional'}</summary>
+          <details open={unmatchedScan?true:undefined}><summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer'}}>{isFr?'W et protéines · facultatif':'W and protein · optional'}</summary>
             <label style={{display:'block',marginBottom:16}}>{isFr?'Force W':'Strength W'}
               <input type="number" inputMode="numeric" placeholder={unmatchedScan&&scanEstimateW?(isFr?`≈ ${Math.round(scanEstimateW)} (estimé)`:`≈ ${Math.round(scanEstimateW)} (estimated)`):'Ex. 280'} min={1} max={500} value={manualQWText} onChange={e=>setManualQWText(e.target.value)} className="manual-flour-input"/>
             </label>
             <label style={{display:'block',marginBottom:16}}>{isFr?'Protéines':'Protein'}
               <UnitInput decimal suffix={isFr?'\u202f%':'%'} width="100%" label={isFr?'Protéines, %':'Protein, %'} placeholder={isFr?'Ex. 12,5':'e.g. 12.5'} value={manualProtein} onChange={e=>setManualProtein(e.target.value)}/>
             </label>
-            <p style={{fontSize:14,color:'var(--smoke)'}}>{isFr?'Protéines : information du sachet, non utilisée pour calculer W.':'Protein is recorded from the bag; it is not used to calculate W.'}</p>
+            <p data-flour-w-note style={{fontSize:14}}>{isFr?'Le W règle la durée de fermentation, jamais l’hydratation.':'W sets the fermentation time, never the hydration.'}</p>
           </details>
-          <p data-flour-w-note style={{fontSize:14}}>{isFr?'Le W règle la durée de fermentation, jamais l’hydratation.':'W sets the fermentation time, never the hydration.'}</p>
           <button type="button" disabled={!manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null)} onClick={()=>{
             const selection=manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null);
             if(!selection)return;
@@ -1274,16 +1274,15 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           <label style={{display:'block',marginBottom:16}}>{isFr?'Nom du produit · facultatif':'Product name · optional'}
             <input type="text" placeholder={isFr?'Ex. Farine T65 du moulin':'e.g. Local mill bread flour'} value={manualName} onChange={e=>setManualName(e.target.value)} className="manual-flour-input"/>
           </label>
-          <details open={unmatchedScan?true:undefined}><summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer'}}>{isFr?'Ajouter les valeurs du sachet · facultatif':'Add values from the bag · optional'}</summary>
+          <details open={unmatchedScan?true:undefined}><summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer'}}>{isFr?'W et protéines · facultatif':'W and protein · optional'}</summary>
             <label style={{display:'block',marginBottom:16}}>{isFr?'Force W':'Strength W'}
               <input type="number" inputMode="numeric" placeholder={unmatchedScan&&scanEstimateW?(isFr?`≈ ${Math.round(scanEstimateW)} (estimé)`:`≈ ${Math.round(scanEstimateW)} (estimated)`):'Ex. 280'} min={1} max={500} value={manualQWText} onChange={e=>setManualQWText(e.target.value)} className="manual-flour-input"/>
             </label>
             <label style={{display:'block',marginBottom:16}}>{isFr?'Protéines':'Protein'}
               <UnitInput decimal suffix={isFr?'\u202f%':'%'} width="100%" label={isFr?'Protéines, %':'Protein, %'} placeholder={isFr?'Ex. 12,5':'e.g. 12.5'} value={manualProtein} onChange={e=>setManualProtein(e.target.value)}/>
             </label>
-            <p style={{fontSize:14,color:'var(--smoke)'}}>{isFr?'Protéines : information du sachet, non utilisée pour calculer W.':'Protein is recorded from the bag; it is not used to calculate W.'}</p>
+            <p data-flour-w-note style={{fontSize:14}}>{isFr?'Le W règle la durée de fermentation, jamais l’hydratation.':'W sets the fermentation time, never the hydration.'}</p>
           </details>
-          <p data-flour-w-note style={{fontSize:14}}>{isFr?'Le W règle la durée de fermentation, jamais l’hydratation.':'W sets the fermentation time, never the hydration.'}</p>
           <button type="button" disabled={!manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null)} onClick={()=>{
             const selection=manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null);
             if(!selection)return;

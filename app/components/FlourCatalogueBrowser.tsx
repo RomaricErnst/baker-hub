@@ -231,6 +231,8 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage&&f.id!==selId)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<DurationChip|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:DurationChip|null)=>{setBandState(b);setRelaxed(false);onBandChange?.(b);};const [relaxed,setRelaxed]=useState(false);const locale=fr?'fr':'en';
  const [filtersOpen,setFiltersOpen]=useState(false);
+ // Round 138: a flour picked from a search ends the search (it showed twice, under "2 results").
+ const [pickedId,setPickedId]=useState(selId);if(pickedId!==selId){setPickedId(selId);if(selId&&query){setQuery('');setLimit(firstLimit);}}
  const listTitleRef=useRef<HTMLDivElement>(null);const groupsRef=useRef<HTMLDivElement>(null);
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
  // Round 90 (1, supersedes round 65's "not listed again"): the baker's own flours sit in the list. At rest, up to two of
@@ -309,7 +311,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',paddingRight:150,cursor:'pointer',color:'var(--terra)',overflowWrap:'anywhere'}}>{fr?'Filtres':'Filters'}{[band?durationChipLabel(band,locale):'',brand,type?flourTypeLabel(type,fr):'',country?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(country.toUpperCase()):''].filter(Boolean).map(value=>` · ${value}`).join('')}</summary>
  {controls}
  </details>
- <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Saisir à la main':'Enter manually'}</button>
+ <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Par type ou W':'By type or W'}</button>
  </div>
  {/* An empty result says it once, below ("No matching flour"), not also as "0 results". */}
  <div ref={listTitleRef} hidden={active&&!noGluten&&!found||grouped} style={{display:active&&!noGluten&&!found||grouped?'none':'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>

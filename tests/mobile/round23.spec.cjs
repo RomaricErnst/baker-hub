@@ -222,12 +222,8 @@ for(const fr of [false,true]){
    await flourNext.tap();
    await page.getByRole('button',{name:L('Scan my bag','Scanner mon sac')}).tap();
    await page.locator('input[type=file]').first().setInputFiles({name:'bag.png',mimeType:'image/png',buffer:require('node:fs').readFileSync(require('node:path').join(__dirname,'../../public/logo.png'))});
-   const choose=page.getByRole('button',{name:L(/^Choose flour type/,/^Choisir le type de farine/)});
-   try{await expect(choose).toBeVisible({timeout:20000});}
-   catch(e){ // diagnostics for WebKit CI: what the scan screen shows instead
-     console.log('SCAN-DIAG',JSON.stringify({text:(await page.locator('main').first().innerText().catch(()=>'')).slice(0,1500),errors,consoleErrors}));
-     throw e;}
-   await choose.tap();
+   // Round 138: straight to the form.
+   await expect(page.getByText(L('is not in our list. Choose its type.','n’est pas dans notre liste. Choisissez son type.'))).toBeVisible({timeout:20000});
    await expect(page.getByLabel(L('Protein, %','Protéines, %'))).toHaveValue(L('11.5','11,5'));
    await expect(page.getByPlaceholder(L('≈ 220 (estimated)','≈ 220 (estimé)'))).toBeVisible();
    await shot(page,`r23-scan-form-${lang}`);
