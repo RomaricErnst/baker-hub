@@ -45,6 +45,8 @@ export interface JournalEntry {
   /** Session snapshot (bh_session_v1 shape) used to resume or bake again. */
   session: SessionData;
   rating: 1 | 2 | 3 | 4 | 5 | null;
+  /** Round 137 (owner): the baker chose not to rate this bake: never asked again; the bake stays in My bakes, still ratable. */
+  ratingSkipped?: true;
   note: string;
   photoIds: string[];
   /** bake_events id once the baker saved this entry to their account. */
@@ -66,6 +68,9 @@ function normalizeRating(value: unknown): JournalEntry['rating'] {
   const n = typeof value === 'string' ? Number(value) : value;
   return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5 ? n as JournalEntry['rating'] : null;
 }
+
+/** Rated, or the baker said not to ask. */
+export const ratingClosed = (entry: Pick<JournalEntry, 'rating' | 'ratingSkipped'>) => entry.rating != null || !!entry.ratingSkipped;
 
 /** Accepts the current shape and older ones ({id, session} rows, string ratings, missing fields). */
 export function normalizeJournalEntry(raw: unknown): JournalEntry | null {
@@ -89,6 +94,7 @@ export function normalizeJournalEntry(raw: unknown): JournalEntry | null {
     eatTime: finite(row.eatTime) ?? finite(session.eatTime),
     session,
     rating: normalizeRating(row.rating),
+    ...(row.ratingSkipped === true ? { ratingSkipped: true as const } : {}),
     // Round 101 (8): one note per bake; a bake saved with both older texts shows both (mergeNotes).
     note: mergeNotes(typeof session.resultNotes === 'string' ? session.resultNotes : '', typeof row.note === 'string' ? row.note : '', JOURNAL_NOTE_LIMIT),
     photoIds: Array.isArray(row.photoIds) ? row.photoIds.filter((id): id is string => typeof id === 'string' && !!id).slice(0, JOURNAL_PHOTO_LIMIT) : [],
@@ -196,7 +202,7 @@ export function refreshCurrentJournalSnapshot(data: Omit<SessionData, 'version' 
   } catch { return false; }
 }
 
-export type JournalPatch = Partial<Pick<JournalEntry, 'rating' | 'note' | 'photoIds' | 'accountEventId'>>;
+export type JournalPatch = Partial<Pick<JournalEntry, 'rating' | 'ratingSkipped' | 'note' | 'photoIds' | 'accountEventId'>>;
 
 /** Rating, note, photos — changes made after the bake. Does not change the list order. */
 export function updateJournalEntry(id: string, patch: JournalPatch): JournalEntry | null {
@@ -347,7 +353,7 @@ export function guideDoneTimes(id: string): number[] {
 /** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
  *  the pizzas · since 20:00"): marked baked, rated, or every guide step ticked. The time rules stay where they are. */
 export function journalBakeFinished(entry: JournalEntry): boolean {
-  if (entry.session?.bakedDone || entry.rating != null) return true;
+  if (entry.session?.bakedDone || ratingClosed(entry)) return true;
   const plan = guidePlanSnapshot(entry.id);
   return !!plan && plan.steps.length > 0 && plan.steps.every(step => step.done);
 }
@@ -562,7 +568,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     }
     const over = breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
     if (over) {
-      if (entry.rating == null && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
+      if (!ratingClosed(entry) && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
       continue;
     }
     if (!journalBakeInProgress(entry, now)) continue;
@@ -792,7 +798,7 @@ export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[
   const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
   // Round 110 (3.1): the rating is offered for the most recent finished bake still unrated, with or without a bake under
   // way (with one, a finished bake had no way to its rating on Home).
-  const rate = input.over.filter(e => e.rating == null && e.eatTime != null && now - e.eatTime < RATE_ROW_MS).sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
+  const rate = input.over.filter(e => !ratingClosed(e) && e.eatTime != null && now - e.eatTime < RATE_ROW_MS).sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
   const rateLast = !!rate && (!!primary || rate === last);
   const myBakes = !!last && !rateLast && (input.journalSize ?? input.over.length) > 1;
   return { primary, soon, more, again: last, rateLast, rate: rateLast ? rate : null, myBakes, draft: input.draft };

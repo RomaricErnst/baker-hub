@@ -27,6 +27,7 @@ import Chevron, { MoreDots } from './Chevron';
 import {
   JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry, journalDueStep,
   type JournalEntry,
+  ratingClosed,
 } from '@/app/lib/localJournal';
 import { addJournalPhoto, deleteJournalPhotos, readJournalPhotos } from '@/app/lib/journalPhotos';
 import { removeJournalBake } from '@/app/lib/journalRemoval';
@@ -141,7 +142,7 @@ export function JournalCard({ entry, units, current, onOpen, onResume, all }: {
 
 /** Still to come, or under way. */
 export const bakeAhead = (entry: JournalEntry, now: number) => entry.eatTime != null && journalBakeInProgress(entry, now) && !entry.session?.bakedDone
-  && !(entry.rating && entry.eatTime <= now); // a bake rated is over, however recent
+  && !(ratingClosed(entry) && entry.eatTime <= now); // a bake rated is over, however recent
 
 /** The baker's first photo of a bake, from this device. */
 function useOwnPhoto(id: string | null): string | null {
@@ -315,6 +316,8 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const name = journalTitle(current, locale);
   const day = current.eatTime != null ? dayMonth(new Date(current.eatTime), locale) : null;
   const askTitle = !beforeBake && !ratedBefore;
+  // Round 137 (owner: a finished bake could only be deleted to stop being asked): leaving unrated ends the question.
+  const skips = !beforeBake && !future && !ratingClosed(current);
   const again = nextWeekLabel ? (fr ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '');
   const amounts = beforeBake ? [] : bakedAmounts(current, units, locale);
   const act = { className: 'bh-act', type: 'button' as const };
@@ -406,7 +409,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
           <button type="button" className="bh-back-action" data-journal-close onClick={onBack} aria-label={removeAt ? (fr ? 'Retour à Mes fournées' : 'Back to My bakes') : t('close')}><span style={{ whiteSpace: 'nowrap' }}>{removeAt ? (fr ? '‹ Mes fournées' : '‹ My bakes') : t('close')}</span></button>
           {openBake ? <button type="button" style={NEXT_CTA} onClick={() => { onResume(current); onClose(); }}>{t('resume')}</button>
             : againLeads ? <button type="button" data-journal-rebake style={NEXT_CTA} onClick={rebake} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{again}</button>
-            : <button type="button" data-journal-done style={{ ...NEXT_CTA, ...(current.rating == null ? { background: 'var(--cream)', color: 'var(--char)', boxShadow: 'none' } : {}) }} onClick={onBack}>{fr ? 'Terminé' : 'Done'}</button>}
+            : <button type="button" data-journal-done style={{ ...NEXT_CTA, ...(current.rating == null ? { background: 'var(--cream)', color: 'var(--char)', boxShadow: 'none' } : {}) }} onClick={() => { if (skips) commit({ ratingSkipped: true }); onBack(); }}>{skips && !note.trim() && !current.photoIds.length ? (fr ? 'Ne pas noter' : 'Skip rating') : (fr ? 'Terminé' : 'Done')}</button>}
         </div>
       </div>
       {sharing && <JournalShare entry={current} title={name} photos={photos} locale={locale} onClose={() => setSharing(false)} />}
