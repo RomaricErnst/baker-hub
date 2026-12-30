@@ -26,7 +26,7 @@ test('1: the starter search yields between probes and a sourdough replan runs in
   assert.match(picker, /data-searching-plan data-searching-bakes>\{isFr\?'Recherche d’un créneau…':'Finding a time…'\}/); // suggestions pending too
   // The probe settings are the search's own between its slices (renders and the later-bake search see them at rest).
   // Round 120: the overnight rise's flag is one more ref the slices save and restore.
-  assert.match(picker, /const searchProbeRefs = \[probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef\]/);
+  assert.match(picker, /const searchProbeRefs = \[probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, oneFeedRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef\]/);
   // The later-bake search waits for the plan's search and runs in slices too.
   assert.match(picker, /if\(planSearching\)return;\n\s+const search=targetSearch\(sink\);\n\s+const slice=searchSlicer\(search,false\);/);
   // The budget counts work, not the time the page had between slices.

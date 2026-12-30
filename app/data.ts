@@ -246,7 +246,7 @@ export const BREAD_STYLES = {
     name: 'Brioche',
     nameFr: 'Brioche',
     emoji: '🥐',
-    image: '/images/approved/bread/brioche-rustic.webp',
+    image: '/images/approved/bread/brioche-loaf-v1.webp',
     desc: 'Enriched, buttery, pillowy soft.',
     descFr: 'Enrichie, beurrée, moelleuse comme un nuage.',
     hydration: 54.5,

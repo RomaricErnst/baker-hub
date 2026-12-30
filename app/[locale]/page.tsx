@@ -4538,7 +4538,7 @@ export default function Home() {
     const removal = journalRemoval ? <RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/> : null;
     // Round 114: a step's photo, as the guide saved it with its plan (`photo`); a cooling loaf on its rack; else the dish.
     const dishOf = (entry: JournalEntry) => entry.styleKey ? (ALL_STYLES as Record<string, { image?: string }>)[entry.styleKey]?.image ?? null : null;
-    const facts = (entry: JournalEntry) => ({ styleKey: entry.styleKey ?? '', mixer: entry.session.mixerType, oven: entry.session.ovenType, items: entry.numItems });
+    const facts = (entry: JournalEntry) => ({ styleKey: entry.styleKey ?? '', mixer: entry.session.mixerType, oven: entry.session.ovenType, items: entry.numItems, weight: entry.itemWeight });
     // The dish stands in when the step has no photo of its own, and for a plan not begun whose first step is over a day away.
     const photoOf = (row: LiveJournalBake) => {
       if (!row.started && !row.current && row.at - now > 24 * 3600000) return dishOf(row.entry);

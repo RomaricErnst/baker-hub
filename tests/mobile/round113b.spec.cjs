@@ -231,7 +231,7 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await shot(page,`B10-list-${lang}`);
   const n=await rows.count();expect(n).toBeGreaterThan(4);
   // A tap on the row's words, away from its box, ticks it; 44 px at least. The yeast's own link keeps its tap.
-  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:b.width-24,y:14}});}
+  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:b.width-60,y:14}});}
   await expect(page.locator('[data-shop-bought]:visible').first()).toHaveText(L('Everything is bought','Tout est acheté'));
   await page.locator('[data-shop-bought]:visible').first().scrollIntoViewIfNeeded();
   await noOverflow(page);await shot(page,`B10-bought-${lang}`);

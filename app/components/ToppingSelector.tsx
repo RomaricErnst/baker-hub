@@ -1264,7 +1264,7 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
               return <ShopRow key={item.id} name={name} detail={item.qtyNote} amount={item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''} grew={item.unit && growMarkNode(grew, item.unit)}
                 on={isTicked} onToggle={() => toggleTick(item.id, measure)}
                 // Round 108 (Sofia: a link under garlic and black pepper, 17 rows 2,900 px tall): none on what the kitchen already has.
-                more={help.available && !item.isCommonPantry && <button type="button" data-topping-help className="bh-shop-where" onClick={() => setHelpIngredientId(item.id)} aria-label={`${help.label} · ${name}`}>{help.label}</button>} />;
+                more={help.available && !item.isCommonPantry && <button type="button" data-topping-help className="bh-shop-where" onClick={() => setHelpIngredientId(item.id)} aria-label={`${help.label} · ${name}`}><Chevron side/></button>} />;
   };
 
   return (
@@ -1300,7 +1300,7 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
               // Round 71 (owner): the yeast's name opens the yeast sheet, as on the Recipe.
               return <ShopRow key={i} name={ing.name} title={ing.kind === 'yeast' ? <YeastTypeButton name={ing.name} fr={l === 'fr'} /> : undefined} detail={ing.hint && ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}
                 amount={shoppingAmount(ing.amount)} grew={m && growMarkNode(grewBy(key, m.value), m.unit)} on={shownTicked(key, m?.value)} onToggle={() => toggleTick(key, m?.value)}
-                more={help?.available && <button type="button" data-dough-help className="bh-shop-where" onClick={() => setHelpIngredientId(ing.helpId!)} aria-label={`${help.label} · ${ing.name}`}>{help.label}</button>} />; })}
+                more={help?.available && <button type="button" data-dough-help className="bh-shop-where" onClick={() => setHelpIngredientId(ing.helpId!)} aria-label={`${help.label} · ${ing.name}`}><Chevron side/></button>} />; })}
           </div>
         )}
 

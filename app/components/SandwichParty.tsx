@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
 import { boughtWords } from '../utils/shoppingBought';
 import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, breadListBought, shopTicked, setShopTick, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
-import { Arrow } from './Chevron';
+import Chevron, { Arrow } from './Chevron';
 import ShopRow from './ShopRow';
 import styles from './sandwichParty/SandwichParty.module.css';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
@@ -137,7 +137,7 @@ export default function SandwichParty({calmForward, bakeLine, forward, prepBar, 
   const [helpId,setHelpId]=useState<string|null>(null);
   const setShopCountry=(place:string)=>{setShopPlace(place);try{localStorage.setItem('bh_shopping_location',place);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:place}));};
   const doughHelpLink=(item:{name:string;helpId?:string})=>{if(!item.helpId||!doughHelp)return null;const label=doughHelp.label(item.helpId,shopPlace);
-    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} className="bh-shop-where">{label}</button>:null;};
+    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} className="bh-shop-where"><Chevron side/></button>:null;};
   const shopIngredientName = (id:string) => localIngredientName(`meal:${id}`,shopPlace,isFr?'fr':'en') ?? ingredientName(id);
   const kcal = (recipe:Recipe) => estimatedSandwichKcal(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const lighter = (recipe:Recipe) => isLighterSandwich(recipe,snapshot.ingredientOverrides?.[recipe.id]);

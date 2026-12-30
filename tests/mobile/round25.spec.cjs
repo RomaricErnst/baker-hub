@@ -5,6 +5,7 @@ const { test, expect } = require('../../.ci-tools/node_modules/@playwright/test'
 // take-out and the pre-mix feed fall in the night). The "Before your recipe" sheet now offers the same evening first,
 // found with the requested bake's levers ("Bake at 10:00pm · Feed 1:2:2 the evening before, a little more levain"), then
 // the next day and Keep. Choosing it creates a recipe with a valid plan and a green starter (starterTimingValid).
+// Round 134: her 7:30pm at 25 °C has a plan now (one feed on Friday evening); the test asks 5:30pm, which has none.
 // Round 53: at 26 °C her Saturday 7:30pm now plans the same day at room temperature (tests/mobile/round53.spec.cjs), so
 // the levers are walked at 25 °C, below the same-day plan: the same evening with a little more levain, then Sunday.
 test.use({serviceWorkers:'block'});
@@ -34,7 +35,7 @@ for(const fr of [false,true]){
    await page.getByRole('button',{name:fr?'Au réfrigérateur':'In the fridge',exact:true}).tap();
    await forward(page).tap();
    const date=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
-   await date.fill('2026-11-28T19:30');await date.blur();
+   await date.fill('2026-11-28T17:30');await date.blur();
    const go=page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true});
    await expect(go).toBeEnabled({timeout:30000});await go.tap();
    const sheet=page.locator('[data-simple-decision]:visible').first();
@@ -60,7 +61,7 @@ for(const fr of [false,true]){
    if(!(await stored(page))?.recipeGenerated&&await create.count()&&await create.first().isEnabled())await create.first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:30000}).toBe(true);
    const s=await stored(page);
-   expect(s.eatTime).toBeGreaterThan(SGT('2026-11-28T19:30'));
+   expect(s.eatTime).toBeGreaterThan(SGT('2026-11-28T17:30'));
    expect(s.eatTime).toBeLessThanOrEqual(SGT('2026-11-28T23:00'));
    expect(s.autoStarterPct).toBeGreaterThanOrEqual(22.5);
    expect(s.autoStarterPct).toBeLessThanOrEqual(30);

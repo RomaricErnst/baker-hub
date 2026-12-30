@@ -77,14 +77,14 @@ for(const mode of ['simple','custom']){
  assert.equal(w.__h.rec.events,hot.rec.events,`${mode}: same starter plan on a remount`);
  hot.m.unmount();await settle();
  console.log(mode,'26 °C same day: mix',fmt(Date.parse(hot.rec.start)),'bake',fmt(hot.rec.bake));
- // The requested bake has no plan at 25 °C (the take-out and the pre-mix feed fall in the night).
- const priya=await mount({mode,temp:25});
- assert.ok(!(priya.rec.scheduleValid===true&&priya.rec.starterValid!==false),`${mode}: Sat 7:30pm has no plan`);
+ // The requested bake has no plan at 25 °C. Round 134: 5:30pm (7:30pm has one now, with one feed on Friday evening).
+ const priya=await mount({mode,temp:25,bake:SAT(17,30)});
+ assert.ok(!(priya.rec.scheduleValid===true&&priya.rec.starterValid!==false),`${mode}: Sat 5:30pm has no plan`);
  assert.equal(priya.rec.autoPct,undefined,`${mode}: no raise for the requested bake`);
  // Two suggestions: the same evening with the levers first, the default search's next-day bake second.
  assert.equal(priya.suggestions.length,2,`${mode}: two suggestions, got ${priya.suggestions.map(s=>fmt(s.bake))}`);
  const [first,second]=priya.suggestions;
- assert.ok(first.bake>SAT(19,30)&&first.bake<=SAT(23,0),`${mode}: the same evening first, got ${fmt(first.bake)}`);
+ assert.ok(first.bake>SAT(17,30)&&first.bake<=SAT(23,0),`${mode}: the same evening first, got ${fmt(first.bake)}`);
  assert.match(first.levers??'',/a little more levain/i);
  assert.ok(new Date(second.bake).getDay()===0&&second.levers===null,`${mode}: the default search's Sunday bake second (${fmt(second.bake)})`);
  if(mode==='simple'){
@@ -118,7 +118,7 @@ for(const mode of ['simple','custom']){
 }
 
 // A baker-entered levain % is never raised; a kept ratio is never changed: neither lever is said.
-for(const [o,word] of [[{bakerPct:20,temp:25},/more levain/],[{ratioMode:'keep',temp:25},/Feed 1:/]]){
+for(const [o,word] of [[{bakerPct:20,temp:25,bake:SAT(17,30)},/more levain/],[{ratioMode:'keep',temp:25,bake:SAT(17,30)},/Feed 1:/]]){
  const r=await mount(o);
  for(const s of r.suggestions)assert.ok(!word.test(s.levers??''),`${JSON.stringify(o)}: ${s.levers}`);
  r.m.unmount();await settle();
@@ -136,4 +136,6 @@ free.m.unmount();await settle();
 assert.ok(SUN(0)>0);
 assert.deepEqual(errors,[],'no runtime errors');
 console.log('alternatives: ok');
+// Round 134: the one-feed plan at its own clock.
+(await import('node:child_process')).execFileSync(process.execPath,[new URL('./one-feed.mjs',import.meta.url).pathname,process.argv[2]],{stdio:'inherit'});
 process.exit(0);

@@ -972,7 +972,28 @@ function StepDone({ place, now, done, words, fr, onTap, data }: { place: 'done' 
 
 /** Round 114: a page's photo across the screen. The room is kept before it loads (no shift); decorative (the title names it). */
 function StepPhoto({ src }: { src: string }) {
-  return <div className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
+  const box = useRef<HTMLDivElement>(null);
+  // Round 134 (five of eight bakers: "half-empty pages"): on a short page the photo takes the room left above the bottom
+  // bar, up to a third of the screen. Set once per page, so opening Tips never resizes it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    el.style.height = '';
+    const fit = () => {
+      const base = el.offsetHeight;
+      if (!base) return;
+      watch.disconnect();
+      if (window.innerWidth >= 768) return;
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 88;
+      const end = Math.max(...[...document.querySelectorAll('section[data-guide-step]')].map(s => s.getBoundingClientRect().bottom)) + window.scrollY;
+      const free = window.innerHeight - bar - end - 12;
+      if (free > 16) el.style.height = `${Math.round(Math.min(base + free, window.innerHeight * .34))}px`;
+    };
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [src]);
+  return <div ref={box} className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
 }
 
 /** Round 46 (B, D5): the bar's forward button: its full label when it fits ("Next step: Start Dough ↓"), else the short
@@ -2525,7 +2546,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const pageAt = (key: number) => { const f = foldOfPage(key); if (f) return f.at; const a = pageActions(key); return a.length ? timeOfStep(a[0]) : timeOfStep(key); };
   const pageTitleOf = (key: number) => { const f = foldOfPage(key); if (f) return f.title; const a = pageActions(key); return a.length ? pageTitle(a.map(titleOfStep), l === 'fr', barStepTitle) : titleOfStep(key); };
   // Round 114: a page's photo is its first action's; a fold page's shows the fold.
-  const photoFacts = { styleKey, mixer: mixerType, oven: ovenType, items: numItems };
+  const photoFacts = { styleKey, mixer: mixerType, oven: ovenType, items: numItems, weight: pieceWeight };
   const pagePhoto = (key: number): string | null => foldOfPage(key) ? stepPhoto('fold', photoFacts) : stepRefs.current[pageActions(key)[0] ?? key]?.dataset.guidePhoto ?? null;
   // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
   // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
@@ -2937,7 +2958,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const readFold = readPage?.fold ?? null;
   const riseReadyMoved = riseFoldPages && guidePages.some(p => p.ready.length > 0);
   /** Round 82: the final proof starts with a fridge exit (it is named by the take-out, an action); else it is a pure wait. */
-  const proofTakesOut = (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase && !panGuide);
+  /** Round 134: an enriched loaf shaped before the fridge comes out of it: its own step (the brioche shaped before bed had its
+   *  morning take-out inside the evening's page). */
+  const tinTakesOut = ['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey) && hasCold && isTwoPhase;
+  const proofTakesOut = tinTakesOut || (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase && !panGuide);
   /** Round 82 (coordinator, 20 Dec): the rise's set-up (the container, the level mark) is done right after mixing: in the
    *  direct guide it is on the page of the action that starts the rise (the mix), not on its first fold. */
   const riseSetupItems: StepItem[] = breadProtocol
@@ -3988,7 +4012,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
       {/* ── STEP: Final Proof (merged warmup + proof for cold-retard styles) */}
       {(schedule.finalProofHours > 0 || schedule.restRtHours > 0 || schedule.rtWarmupStart) && (
-        <StepCard number={n()} {...sc()} icon={<IconProof />} title={ROLL_LATE_BREADS.has(styleKey) ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : styleKey === 'focaccia' && hasCold && isTwoPhase ? (l === 'fr' ? 'Sortir la plaque du réfrigérateur' : 'Take the tray out of the fridge') : shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
+        <StepCard photo={hasCold && isTwoPhase ? stepPhoto('takeOut', photoFacts) : null} number={n()} {...sc()} icon={<IconProof />} title={ROLL_LATE_BREADS.has(styleKey) ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : styleKey === 'focaccia' && hasCold && isTwoPhase ? (l === 'fr' ? 'Sortir la plaque du réfrigérateur' : 'Take the tray out of the fridge') : shapedOutAtPreheat || (isBread && isTwoPhase && (!breadProtocol || tinTakesOut)) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
             : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
@@ -4010,7 +4034,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
-            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...(proofSplit ? [] : profileSteps(breadProtocol.proof[l]))]} /> : isRye ? <Steps items={[
+            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : tinTakesOut ? [{ bold: l === 'fr' ? 'Sortez la pâte façonnée du réfrigérateur.' : 'Take the shaped dough out of the fridge.', note: '' }] : []), ...(proofSplit ? [] : profileSteps(breadProtocol.proof[l]))]} /> : isRye ? <Steps items={[
               l === 'fr'
                 ? { bold: 'Laissez le pain dans son moule, couvert, à température ambiante', note: 'prêt quand la surface se couvre de fines fissures et que la pâte approche du bord du moule' }
                 : { bold: 'Leave the loaf in its tin, covered, at room temperature', note: 'ready when fine cracks cover the surface and the dough nears the rim of the tin' },
