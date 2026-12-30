@@ -17,8 +17,9 @@ export default function ShopRow({ name, title, detail, amount, amountNote, on, o
       <span>{title ?? main}</span>
       {aside && <span className="bh-shop-detail">{aside}</span>}
       {detail && <span data-shop-use {...hook} className="bh-shop-detail">{detail}</span>}
-      {more}
     </span>
     <span data-shop-buy className="bh-shop-amount">{pack}{grew}{weight && <span className="bh-shop-detail">{amount.match(/\(([^()]+)\)$/)![1]}</span>}{amountNote && <span className="bh-shop-detail">{amountNote}</span>}</span>
+    {/* Round 134: where to find it is one chevron at the row's end ("Where to find it" stood under ten rows). */}
+    <span className="bh-shop-more">{more}</span>
   </div>;
 }

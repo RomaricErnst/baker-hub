@@ -503,7 +503,7 @@ const ING: Record<string, Ingredient> = {
     id: 'artichoke', category: 'veg', bakeOrder: 'before',
     name: { en: 'Artichoke hearts (jarred)', fr: 'Cœurs d\'artichaut (en bocal)' },
     prepNote: { en: 'Drain and quarter before adding', fr: 'Égoutter et couper en quartiers avant d\'ajouter' },
-    qtyPerPizza: { amount: 60, unit: 'g', noteEN: 'hearts, quartered', noteFR: 'coeurs en quartiers' },
+    qtyPerPizza: { amount: 60, unit: 'g', noteEN: 'hearts, quartered', noteFR: 'cœurs en quartiers' },
   },
 
   blackOlives: {

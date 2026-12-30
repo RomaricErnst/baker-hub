@@ -2551,6 +2551,9 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   const quarterMixWeightsRef = useRef(new Map<string, number>());
   // Round 62: the counter starter's deferred depletion, forced on or off by a search (night rule) or a remount's re-derivation.
   // A probe setting of the search (searchProbeRefs): a sliced or cancelled replan never leaves it set for anything else.
+  /** Round 134 (owner, 30 Dec 2026; Tom: noon refused without a search, 4pm planned with ONE feed): the time floor counted the
+   *  revival's two feeds. A last pass for a fridge starter searches again with the floor of one feed. */
+  const oneFeedRef = useRef(false);
   const deferModeRef = useRef<'auto' | 'on' | 'off'>('auto');
   // Round 62: with the depletion deferred, candidates with more undeclared night steps than this are not valid (night rule).
   const nightCapRef = useRef<number | null>(null);
@@ -2582,7 +2585,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   const sameDayRef = useRef(false);
   // Round 56: the probe settings a search sets for its own probes. A search in slices keeps its own values between its
   // slices; everything else (renders, the other search) sees them at rest.
-  const searchProbeRefs = [probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
+  const searchProbeRefs = [probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, oneFeedRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
   const [planSearching, setPlanSearching] = useState(false);
   /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
   function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
@@ -5287,7 +5290,8 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
       // actually fits it.
       const cycles = revivalCycles(lastFedAge, starterMature, 'balanced');
       // Round 53: the same-day plan's floor counts each revival rise once (its feeds are the plan's own, scored on their peaks).
-      return adjPeakH * (_sameDayW ? 1 : 1.25) * cycles;
+      // Round 134 (oneFeedRef): one feed with its slowest rise after a rest (restStretchFactor's 1.5), the plan that pass looks for.
+      return oneFeedRef.current && cycles > 0 ? adjPeakH * Math.min(1.5, 1.25 * cycles) : adjPeakH * (_sameDayW ? 1 : 1.25) * cycles;
     })();
     // Starter-peak lead: if the last feed is already PAST its peak, the starter
     // must be refreshed and brought back to peak before it can leaven the dough,
@@ -8044,8 +8048,8 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
     // way; the retry runs only when the bake-relative revival fails, and the displayed events
     // must still match exactly (expectedEvents), so a plan the established search found is
     // judged as before (17 Nov 2026 retention: a raised plan read "no time" on Fine-tune).
-    const previous=revivalRetryRef.current,previousHold=holdLaterRef.current;
-    revivalRetryRef.current=true;holdLaterRef.current=true;
+    const previous=revivalRetryRef.current,previousHold=holdLaterRef.current,previousOne=oneFeedRef.current;
+    revivalRetryRef.current=true;holdLaterRef.current=true;oneFeedRef.current=true;
     let derived:ReturnType<typeof evaluateStarterCandidate>;
     try{
       derived=evaluateStarterCandidate({mix:completedMixAt??+pendingStart,feed:feed?+feed.time:null,refresh:refresh?+refresh.time:null},candidateBlocks,displayStarterEvents);
@@ -8063,7 +8067,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
         finally{deferModeRef.current=previousMode;}
       }
     }
-    finally{revivalRetryRef.current=previous;holdLaterRef.current=previousHold;}
+    finally{revivalRetryRef.current=previous;holdLaterRef.current=previousHold;oneFeedRef.current=previousOne;}
     // A generated recipe's saved plan that the current model no longer re-derives (made before a model change:
     // Priya's levain, planned Tuesday, opened Thursday, round 7 Task 4) is judged as shown, as a plan kept after
     // recorded feeds is: its remaining steps against the busy times, the mix near the pre-mix feed's shown peak.
@@ -8957,6 +8961,21 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
             if(same&&!sameDayNightSteps(same,candidateBlocks,pendingEatTime).length){checked=same;raisedPct=null;foundValid=true;}
           }finally{sameDayRef.current=false;}
         }
+        // Round 134: a fridge starter with still no plan: the floor of one feed (oneFeedRef), at the default levain %, then the
+        // raised ones. After every other pass, so every plan they find is unchanged.
+        if(!foundValid&&candidateBlocks.length&&planningMode==='last_fed'&&starterLocation==='fridge'&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
+          oneFeedRef.current=true;
+          try{
+            for(const pct of [null,...(canRaiseStarterPct&&styleKey?raisedStarterPcts(kitchenTemp):[])]){
+              probeBulkFactorRef.current=pct===null?baseFactor:starterBulkFactorFor(pct,kitchenTemp);
+              const one=yield* replanStarterG(candidateBlocks,overrides,pct!==null);
+              if(!one?.valid||!one.probe.result)continue;
+              if(pct!==null&&!mayRaise(pct,one.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=Date.now())
+                .sort((x,y)=>+x.time-+y.time).map(e=>e.feedingRatio??nextFeedRatio)))break;
+              checked=one;raisedPct=pct;foundValid=true;break;
+            }
+          }finally{oneFeedRef.current=false;}
+        }
         // Round 27 (S1, owner: "very important"): no plan clear of the busy times at this bake → the plan with the
         // fewest starter and dough steps inside them is the one shown (and kept with Keep), before every other
         // preference. Without busy times, or once a plan fits, nothing changes.
@@ -9255,6 +9274,13 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
     return better?{...candidate,...(candidate.levers?{levers:{...candidate.levers,pct:better.pct!==null&&candidate.levers.pct!==null&&better.pct>=candidate.levers.pct?better.pct:null,factor:better.factor}}:{}),start:better.checked.probe.start,starter:better.checked,cool:{factor:better.factor,pct:better.pct,long:better.long}}:candidate;
   }
   function* starterLeversAt(bake:Date,candidateBlocks:AvailabilityBlock[]):Generator<void,SuggestedTargets[number]|null>{
+    const found=yield* starterLeversOnceAt(bake,candidateBlocks);
+    // Round 134: then the floor of one feed, as the requested bake's last pass (oneFeedRef), so the nearest bake is the one offered.
+    if(found||starterLocation!=='fridge'||planningMode!=='last_fed'||!candidateBlocks.length)return found;
+    oneFeedRef.current=true;
+    try{return yield* starterLeversOnceAt(bake,candidateBlocks);}finally{oneFeedRef.current=false;}
+  }
+  function* starterLeversOnceAt(bake:Date,candidateBlocks:AvailabilityBlock[]):Generator<void,SuggestedTargets[number]|null>{
     const pins:StarterPins={mix:null,feed:null,refresh:null};
     const baseFactor=baseBulkFactor();
     const levers=(checked:ReturnType<typeof evaluateStarterCandidate>,pct:number|null,factor:number):SuggestedTargets[number]|null=>{

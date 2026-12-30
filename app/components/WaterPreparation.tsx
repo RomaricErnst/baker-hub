@@ -160,7 +160,7 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
         ? <div>{coolWaterLine(split.water,target!,units,fr)}</div>
         : <div>{displayWeight(split.water,units,locale)} {fr ? 'd’eau' : 'water'} · {displayTemp(split.ice > 0 || direct ? starting! : targetTemp,units,fr?'fr':'en')}</div>}
       {split.ice > 0 && <div>{displayWeight(split.ice,units,locale)} {fr ? 'de glace' : 'ice'}</div>}
-      {!direct && split.ice > 0 && <div>{fr ? 'Après fonte complète' : 'After melting completely'} · {displayWeight(split.water + split.ice,units)} · {displayTemp(targetTemp,units,fr?'fr':'en')}</div>}
+      {!direct && split.ice > 0 && <div>{fr ? 'Après fonte complète' : 'After melting completely'} · {displayWeight(split.water + split.ice,units,fr?'fr':'en')} · {displayTemp(targetTemp,units,fr?'fr':'en')}</div>}
       {direct && split.ice > 0 && <div>{fr ? 'Glace ajoutée au pétrin' : 'Ice added in the mixer'}</div>}
       {compatibilityNote}
       {thermalGapText && <p>{thermalGapText}</p>}

@@ -180,7 +180,7 @@ export default function PrototypeQuantityPicker({
   onTrayChange,
 }: PrototypeQuantityPickerProps) {
   const fr = locale === 'fr';
-  const grams = (g: number) => displayWeight(g, units);
+  const grams = (g: number) => displayWeight(g, units, locale);
   // Round 63 (item 4): the weight fields follow the weights shown (grams for an imperial reader who asked for them).
   const ounces = weightUnits(units) === 'imperial';
   const shownWeight = (g: number) => ounces ? gToOz(g) : g;

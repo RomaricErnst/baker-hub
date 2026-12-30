@@ -972,7 +972,28 @@ function StepDone({ place, now, done, words, fr, onTap, data }: { place: 'done' 
 
 /** Round 114: a page's photo across the screen. The room is kept before it loads (no shift); decorative (the title names it). */
 function StepPhoto({ src }: { src: string }) {
-  return <div className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
+  const box = useRef<HTMLDivElement>(null);
+  // Round 134 (five of eight bakers: "half-empty pages"): on a short page the photo takes the room left above the bottom
+  // bar, up to a third of the screen. Set once per page, so opening Tips never resizes it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    el.style.height = '';
+    const fit = () => {
+      const base = el.offsetHeight;
+      if (!base) return;
+      watch.disconnect();
+      if (window.innerWidth >= 768) return;
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 88;
+      const end = Math.max(...[...document.querySelectorAll('section[data-guide-step]')].map(s => s.getBoundingClientRect().bottom)) + window.scrollY;
+      const free = window.innerHeight - bar - end - 12;
+      if (free > 16) el.style.height = `${Math.round(Math.min(base + free, window.innerHeight * .34))}px`;
+    };
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [src]);
+  return <div ref={box} className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
 }
 
 /** Round 46 (B, D5): the bar's forward button: its full label when it fits ("Next step: Start Dough ↓"), else the short
