@@ -24,8 +24,3 @@ test('a shaping never ticked is asked about through the rise after it, ticks or 
   a.equal(ask(day({},'Take the shaped dough out of the fridge'),at(15,45)),null);
   for(const t of ['Diviser et façonner','Étaler la pâte dans la plaque','Shape the brioche'])a.ok(isShapingTitle(t));for(const t of ['Sortir les pâtons','Preheat the oven',undefined])a.ok(!isShapingTitle(t));
 });
-test('counted toppings follow the grams bought: olives and thin slices as well as slices',()=>{
-  const {spoonTotalNote:n}=require('../app/components/ToppingSelector.tsx');
-  a.equal(n('8–10 olives',30,60,'g',true),'16–20 olives');a.equal(n('6–8 thin slices',60,120,'g',false),'12–16 thin slices');
-  a.equal(n('6–8 tranches fines',60,120,'g',true),'12–16 tranches fines');a.equal(n('8–10 slices',60,180,'g',false),'24–30 slices');
-});

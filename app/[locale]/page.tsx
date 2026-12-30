@@ -2285,6 +2285,10 @@ export default function Home() {
     if (session.feed2Time) setFeed2Time(new Date(session.feed2Time));
     if (session.starterFridgeInTime) setStarterFridgeInTime(new Date(session.starterFridgeInTime));
     setSessionRestored(true);
+    // Round 133 (Ben: setup closed and reopened between two steps, "The earliest you can start is Fri 4:00pm … too late" for a
+    // biga that fits): a setup without its recipe yet keeps the answers, never the plan an earlier answer gave; the planner
+    // reads them again, as it does when nothing is closed. A levain's own plan and anything recorded stay.
+    setPlanReplanPending(!session.recipeGenerated && !!session.eatTime && session.yeastType !== 'sourdough' && !session.execution && !session.mixExecution);
     setReviewMode(true);
     setActiveStep(session.activeStep ?? 99);
     setAdvancedStep(session.advancedStep ?? 99);
@@ -6517,6 +6521,7 @@ export default function Home() {
       setAdvancedStep(snap.styleKey ? snap.advancedStep ?? snap.advancedHighestStep ?? 1 : 1); setAdvancedHighestStep(snap.advancedHighestStep ?? 1);
       setReviewMode(false); setSetupOverview(false); setShowResults(false);
       setSessionSaved(!rb); setSessionRestored(!rb);
+      if(!rb&&snap.eatTime&&snap.yeastType!=='sourdough'&&!snap.execution&&!snap.mixExecution)setPlanReplanPending(true);// round 133, as applySession
       setTimeout(endRestore, 200);
     }
     if(!rb)restoreNavigation(snap);
