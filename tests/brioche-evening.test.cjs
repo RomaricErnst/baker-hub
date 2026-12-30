@@ -13,7 +13,7 @@ const plan=(T,eat,blocks,now=D(16,10))=>{const p=P.automaticCommercialPlan(ctx(T
 
 test('20 °C, asleep 11pm to 7am, baked at 9:00: shaped before bed, out in the morning',()=>{
   const {start,s}=plan(20,9,bed(23,7));
-  a.equal(+start,+D(16,16.75));a.ok(s.eveningShaped);a.equal(+s.divideBallTime,+D(16,22.75));a.equal(+s.coldRetard2Start,+D(16,23));a.equal(+s.coldRetard2End,+D(17,7.5));
+  a.equal(+start,+D(16,16.75));a.ok(s.eveningShaped);a.equal(+s.divideBallTime,+D(16,22.75));a.equal(+s.coldRetard2Start,+D(16,23));a.equal(+s.coldRetard2End,+D(17,7)); // round 139: as early as the morning allows
   a.deepEqual(s.availabilityConflicts,[]);
 });
 test('no busy time, or a morning long enough: nothing changes',()=>{
@@ -33,4 +33,15 @@ test('Bake again does not carry the morning after an evening shaping as its warm
 test('baked at 8:00 with sleep to 7am: out of the fridge at 7:00, not at 5:45',()=>{
   const {s}=plan(20,8,bed(23,7));
   a.ok(s.eveningShaped);a.equal(+s.coldRetard2End,+D(17,7));a.deepEqual(s.availabilityConflicts,[]);
+});
+
+test('round 139: the morning is used first, never past 115 % of the full rise',()=>{
+  // Owner's own case: 22 °C, baked at 9:00, out at 7:30 (it was 8:00).
+  const {s}=plan(22,9,bed(23,7));a.ok(s.eveningShaped);a.equal(+s.coldRetard2End,+D(17,7.5));a.deepEqual(s.availabilityConflicts,[]);
+  for(const T of [18,20,22,24])for(const eat of [8,8.5,9,9.5]){
+    const r=plan(T,eat,bed(23,7));if(!r.s.eveningShaped)continue;
+    const full=U.buildSchedule(r.start,D(17,eat),[],T,30,'hand','brioche',2,1,false,1,undefined,'all');
+    const share=U.briocheRiseShare(r.s,full,T);a.ok(share>=.85&&share<=1.15,`${T} °C ${eat}: ${share}`);
+    a.ok(+r.s.coldRetard2End>=+D(17,7));
+  }
 });

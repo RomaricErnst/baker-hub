@@ -13,7 +13,7 @@ for(const lang of ['en','fr'])test(`${lang}: a late brioche, one later bake`,asy
  await page.locator('button:visible').filter({hasText:L(/^Generate my recipe/,/^Générer ma recette/)}).first().tap();
  const yeast=page.locator('[role=dialog]:visible button').filter({hasText:/Instant/i}).first();
  await page.waitForTimeout(2500);if(await yeast.count())await yeast.tap();
- await expect(page.locator('body')).toContainText(L('8:00am','8h00'),{timeout:20000});
+ await expect(page.locator('body')).toContainText(L('7:30am','7h30'),{timeout:20000});
  const eat=()=>page.evaluate(()=>+new Date(JSON.parse(localStorage.getItem('bh_session_v1')||'{}').eatTime));
  const card=page.locator('[data-home-primary]').first(),line=page.locator('[data-late-out]').filter({visible:true});
  await page.goto('about:blank');await page.clock.setFixedTime(at('17T08:47'));await page.goto(home);
