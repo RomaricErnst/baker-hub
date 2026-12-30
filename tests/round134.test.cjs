@@ -14,3 +14,11 @@ test('the shopping row: one chevron with its words as the name',()=>{
   a.equal((t.match(/className="bh-shop-where"[^\n]*aria-label=\{`\$\{help\.label\} · [^\n]*<Chevron side\/>/g)||[]).length,2);
   a.doesNotMatch(t,/coeurs/);a.doesNotMatch(r('app/lib/auditedPizzaRecipes.json'),/coeurs/);
 });
+test('the photos: a brioche in its tin at each step, pizza balls out of the fridge',()=>{
+  require('./load-production.cjs');const {stepPhoto}=require('../app/utils/stepPhotos.ts');
+  const b=(k,x={})=>stepPhoto(k,{styleKey:'brioche',items:2,...x})?.match(/([a-z-]+)-v1/)?.[1]??null;
+  a.deepEqual(['shape','fridgeBalls','takeOut','bake','cool'].map(k=>b(k)),['brioche-shaped','brioche-fridge','brioche-fridge','brioche-risen','brioche-cooling']);
+  a.equal(b('shape',{weight:80}),null);
+  a.match(stepPhoto('takeOut',{styleKey:'neapolitan',items:4}),/balls-out/);a.equal(stepPhoto('takeOut',{styleKey:'neapolitan',items:2}),null);a.equal(stepPhoto('takeOut',{styleKey:'pan',items:4}),null);
+  for(const f of ['balls-out','brioche-shaped','brioche-fridge','brioche-risen','brioche-cooling'])a.ok(fs.existsSync(path.join(__dirname,`../public/step-photos/${f}-v1.webp`)));
+});
