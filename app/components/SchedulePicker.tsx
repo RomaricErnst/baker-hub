@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withFirstRiseFloor, withScheduleMemo, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withFirstRiseFloor, withScheduleMemo, briocheRiseShare, EVENING_BRIOCHE, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -1082,12 +1082,37 @@ export type AutomaticCommercialPlan =
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   return withScheduleMemo(() => automaticCommercialPlanSearch(c, currentBlocks, et, overrides));
 }
+/** TRIAL (30 Dec 2026, owner): a brioche whose morning is too short for its rise starts early enough the day before to be chilled
+ *  and shaped before bed (utils.ts eveningBrioche); the latest such start. Else the plan found stands. */
+export const EVENING_BRIOCHE_REACH_H = 22;
+function briocheStart(found: AutomaticCommercialPlan, c: CommercialPlanContext, blocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
+  if (!found.times || !blocks.length || c.execution || c.completedMixAt || c.exitLeadMin !== undefined || overrides.mix) return found;
+  const at = (start: Date, b = blocks) => buildSchedule(start, et, b, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, undefined, c.planLadder);
+  const now = at(found.times.start);
+  if (now.eveningShaped || (!now.availabilityConflicts?.length && !now.preparationInvalid && briocheRiseShare(now, at(found.times.start, []), c.kitchenTemp) >= EVENING_BRIOCHE.below)) return found;
+  // The last night before the bake, and the latest start that leaves the first rise and the chill before it.
+  const H = 3600000, Q = 900000, beds = blocks.filter(b => +b.to <= +et - EVENING_BRIOCHE.morningH * H && +b.to - +b.from >= EVENING_BRIOCHE.nightH * H).sort((x, y) => +y.from - +x.from);
+  if (!beds.length) return found;
+  const first = Math.max(Math.ceil(c.now / Q) * Q, +et - EVENING_BRIOCHE_REACH_H * H), nights = newNightHandsOn(now.availabilityActions ?? [], blocks).length;
+  const last = Math.floor((+beds[0].from - (commercialFirstRiseH(c.kitchenTemp) + EVENING_BRIOCHE.chillH) * H) / Q) * Q, full = at(found.times.start, []);
+  // The latest start whose rise is near whole; up to an hour and a half earlier for one that is (a cool kitchen).
+  let latest: number | null = null, start: number | null = null;
+  for (let t = last; t >= first && (latest === null || t >= latest - 1.5 * H); t -= Q) {
+    const next = at(new Date(t));
+    if (!next.eveningShaped || newNightHandsOn(next.availabilityActions ?? [], blocks).length > nights) continue;
+    latest ??= t; start ??= t;
+    if (briocheRiseShare(next, full, c.kitchenTemp) >= .95) { start = t; break; }
+  }
+  if (start !== null) return { ...found, times: { ...found.times, start: new Date(start) } };
+  return found;
+}
 function automaticCommercialPlanSearch(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
   const plan = (own = false, floorH?: number, leastH?: number) => withUsualShaping(() => automaticCommercialPlanGuarded(own || floorH ? { ...c, ownNightOnly: own, doughColdFloorH: floorH, bigaLeastH: leastH, ...(leastH && c.bigaStorage === 'auto' ? { bigaStorage: 'fridge' as const } : {}) } : c, currentBlocks, et, overrides));
   // TRIAL (owner's order, 29 Dec 2026): (1) clear of the busy times; (2) the cold time the style asks for; (3) fewest
   // fridge trips (selectBlockerShape). A plan with the whole first rise stands while its cold reaches the style's own
   // least useful cold (minColdH); below it, a plan with a shorter rise that chills longer takes over.
+  if (c.styleKey === 'brioche') return briocheStart(plan(), c, currentBlocks, et, overrides);
   if (!BLOCKER_SHAPED.has(c.styleKey)) return plan();
   const full = withFirstRiseFloor(Infinity, () => plan());
   const read = (p: AutomaticCommercialPlan) => { if (!p.times) return null;
