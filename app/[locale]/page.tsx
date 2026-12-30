@@ -2287,8 +2287,9 @@ export default function Home() {
     setSessionRestored(true);
     // Round 133 (Ben: setup closed and reopened between two steps, "The earliest you can start is Fri 4:00pm … too late" for a
     // biga that fits): a setup without its recipe yet keeps the answers, never the plan an earlier answer gave; the planner
-    // reads them again, as it does when nothing is closed. A levain's own plan and anything recorded stay.
-    setPlanReplanPending(!session.recipeGenerated && !!session.eatTime && session.yeastType !== 'sourdough' && !session.execution && !session.mixExecution);
+    // reads them again, as it does when nothing is closed. Only where Customize never shows the plan before the recipe (entered
+    // from the bake time): times the baker saw or set on the plan step are kept. A levain's own plan and anything recorded stay.
+    setPlanReplanPending(!session.recipeGenerated && !!session.customBakeQuestion && session.tab === 'custom' && !!session.eatTime && session.yeastType !== 'sourdough' && !session.execution && !session.mixExecution);
     setReviewMode(true);
     setActiveStep(session.activeStep ?? 99);
     setAdvancedStep(session.advancedStep ?? 99);
@@ -6521,7 +6522,7 @@ export default function Home() {
       setAdvancedStep(snap.styleKey ? snap.advancedStep ?? snap.advancedHighestStep ?? 1 : 1); setAdvancedHighestStep(snap.advancedHighestStep ?? 1);
       setReviewMode(false); setSetupOverview(false); setShowResults(false);
       setSessionSaved(!rb); setSessionRestored(!rb);
-      if(!rb&&snap.eatTime&&snap.yeastType!=='sourdough'&&!snap.execution&&!snap.mixExecution)setPlanReplanPending(true);// round 133, as applySession
+      if(!rb&&snap.customBakeQuestion&&snap.tab==='custom'&&snap.eatTime&&snap.yeastType!=='sourdough'&&!snap.execution&&!snap.mixExecution)setPlanReplanPending(true);// round 133, as applySession
       setTimeout(endRestore, 200);
     }
     if(!rb)restoreNavigation(snap);
