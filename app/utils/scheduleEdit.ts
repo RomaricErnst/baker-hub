@@ -1,3 +1,4 @@
+import {withScheduleMemo} from '../utils';
 import {assessScheduleDraft, type ScheduleDraftInput} from './scheduleDraft';
 import {findAvailabilityConflicts,isOvernightPreparation,newNightHandsOn,type AvailabilityAction,type AvailabilityPeriod} from './scheduleAvailability';
 import {earliestQuarterStart} from './startNotice';
@@ -157,7 +158,12 @@ export function recommendPreferment(options: {inFridge:boolean; input:EditInput}
 /** Bounded supported-window search, not a proof of biological impossibility.
  * Retains baking time and storage/method. Explicit preparation pins are absolute.
  * Quarter-hour candidates are supplemented with exact availability boundaries. */
+/** Round 139: one search builds each dough schedule once (the same mix was rebuilt for every preferment length: 31 s frozen
+ *  before Fine-tune, a poolish and a bake inside work four days ahead). Speed only: the plans are the same. */
 export function findFixedBakeSchedule(input: EditInput, pins: TimingPins = input.pins??{}): FixedBakeSearchResult {
+  return withScheduleMemo(()=>searchFixedBake(input,pins));
+}
+function searchFixedBake(input: EditInput, pins: TimingPins): FixedBakeSearchResult {
   const pinned={...input,pins};
   const retained=validateScheduleCandidate(pinned);
   let searched=1;
