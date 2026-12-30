@@ -4265,10 +4265,19 @@ export default function Home() {
       const outH = (+eatTime - +exit) / 3600000, freeH = freeExit ? (+eatTime - +freeExit) / 3600000 : 0;
       if (!(outH <= freeH * 0.75)) return null;
       const bake = new Date(Math.round((+exit + freeH * 3600000) / 900000) * 900000);
-      return +bake - +eatTime >= 1800000 ? { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake } : null;
+      // Round 133 (Sofia: "5 h is ideal. Bake at 1:00pm" put the fridge at midnight, in the sleep she had entered): only a bake
+      // whose own plan is clear of her busy times and gives the rise more time; the nearest to the ideal one, else nothing.
+      for (let at = +bake; at - +eatTime >= 1800000; at -= 900000) {
+        const planned = automaticCommercialPlan({ now: Date.now(), styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, planLadder, mixerType: mixerType as MixerType, numItems,
+          mixingBatches: selectedMixingBatches, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: poolishInputs.targetDoughTemp }, uncovered(blocks), new Date(at), {});
+        if (!planned.times) continue;
+        const s = buildSchedule(planned.times.start, new Date(at), blocks, kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), out = s.coldRetard2End ?? s.coldRetardEnd;
+        if (!s.availabilityConflicts?.length && !s.preparationInvalid && out && (at - +out) / 3600000 >= outH + .5) return { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake: new Date(at) };
+      }
+      return null;
     } catch { return null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution]);
+  }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution, blocks]);
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -7465,6 +7474,8 @@ export default function Home() {
     // Round 65 (P9): the first step later today gives the shops a time ("Shop by 2:30pm" / « d’ici 14h30 »).
     if(daysAhead<=0){const by=formatClock(at,locale);return cue([fr?`d’ici ${by}`:`Shop by ${by}`]);}
     // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
+    // Round 133 (Aisha: "Shop tomorrow morning" for a dough that starts at 7:00am): an early start is before the shops.
+    if(daysAhead===1&&new Date(now).getHours()>=20&&at.getHours()<10){const by=formatClock(at,locale);return cue([fr?`d’ici demain ${by}`:`Shop by ${by} tomorrow`,fr?`d’ici ${by}`:`Shop by ${by}`]);}
     if(daysAhead===1&&new Date(now).getHours()>=20)return cue([fr?'demain matin':'Shop tomorrow morning']);
     if(daysAhead===1)return cue([fr?'aujourd’hui':'Shop today']);
     const eve=new Date(+firstDay-86400000);

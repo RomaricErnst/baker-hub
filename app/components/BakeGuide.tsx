@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -638,7 +638,7 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   const five=(ms:number)=>Math.floor(ms/300000)*300000;
   const shownNow=finishLeadMs!==undefined?tappedAt:five(tappedAt);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
-    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
+    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):finishLeadMs!==undefined?/* the planned time is when the mix starts, not when it is done */(fr?`Commencé à ${formatPlanClock(new Date(plannedAt),locale)}, comme prévu`:`Started at ${formatPlanClock(new Date(plannedAt),locale)}, as planned`):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
     {!onTime&&<button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
@@ -2660,7 +2660,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return !aside || !page || page === key || !inList(page) ? null
       : <button type="button" className="bh-act" data-mix-aside onClick={() => goDirect(page)}>{missedStepQuestion(aside.ask, l === 'fr')}<Arrow/></button>; };
   /** Round 130: beside the oven, the hands-on step before it that was never ticked; its page holds the tick. */
-  const handAsideLine = (): ReactNode => { const hand = phase === 'cooking' && !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now()) : null, page = (n: number) => pageKeyOf(n) || n;
+  const handAsideLine = (key: number): ReactNode => { const hand = !guidePreview && !lateBalls && !missedFridge ? openHandStep(clockSteps(), Date.now(), undefined, s => isShapingTitle(titleOfStep(s.step))) : null, page = (n: number) => pageKeyOf(n) || n;
+    if (hand && (page(hand.step) === key || phase !== 'cooking' && Date.now() >= +schedule.preheatStart)) return null;
     // Heating and cooking on one page (flatbreads): its own tick is there already.
     if (hand && clockSteps().some(s => s.phase === 'cooking' && s.step !== hand.step && page(s.step) === page(hand.step))) return null;
     return hand && <button type="button" className="bh-act" data-hand-aside style={{ whiteSpace: 'normal' }} onClick={() => navigateGuideStep(hand.step)}>{openHandLine(pageTitleOf(pageKeyOf(hand.step) || hand.step), l === 'fr')}<Arrow/></button>; };
@@ -2817,7 +2818,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine()}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;
