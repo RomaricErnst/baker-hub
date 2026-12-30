@@ -20,7 +20,7 @@ import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
-import { breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadOutAt, breadTimes, type SliceKind } from '../utils/servingTime';
 import { breadCoolTitle } from '../utils/breadNames';
 import { startedOnly } from '../utils/bakeExecution';
 
@@ -358,7 +358,8 @@ export function journalBakeFinished(entry: JournalEntry): boolean {
  *  served straight from the oven. */
 export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: SliceKind; slice: number | null; until: number } | null {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null || now < entry.eatTime) return null;
-  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
+  const out = breadOutAt(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
+  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime)) ?? (out ? { kind: 'whenCool' as const, out, slice: null } : null);
   if (!times || times.kind === 'serveWarm') return null;
   const until = times.slice ? +times.slice : entry.eatTime + 2 * 3600000;
   if (now >= until) return null;

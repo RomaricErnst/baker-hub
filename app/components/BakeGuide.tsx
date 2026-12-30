@@ -22,7 +22,7 @@ import { busyHit, foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
 import { HOT_PROOF_KITCHEN_C } from '../utils/ovenPreheat';
-import { breadTimes, breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
+import { breadOutAt, breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { pieceWeightAnswer } from '../utils/pieceTolerance';
@@ -1798,7 +1798,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     .replace('Divisez en {count} pâtons de {weight} g', 'Gardez la pâte en un seul pâton de {weight} g')
     .replace('Cut {count} rectangles of about', 'Cut one rectangle of about')
     .replace('Découpez {count} rectangles d’environ', 'Découpez un rectangle d’environ');
-  const profileSteps = (lines: readonly string[]) => lines.map(line => briocheSize(line, styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0)).map(line => ({ bold: guideUnitText(withLoafTin(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
+  const profileSteps = (lines: readonly string[]) => lines.map(line => briocheSize(line, styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0)).map(line => ({ bold: guideUnitText(withLoafTin(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0, u === 'imperial').replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
@@ -2246,7 +2246,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
   const coolingFrom = (now: number): number | null => {
     if (!isBread || servedWarm || !coolStep || stepIsDone(coolStep) || now < +schedule.bakeStart) return null;
-    const out = breadTimes(styleKey, pieceWeight, schedule.bakeStart)?.out;
+    const out = breadOutAt(styleKey, pieceWeight, schedule.bakeStart);
     return out && (now >= +out || stepIsDone(coolStep - 1)) ? +out : null;
   };
   const guideMark = (() => {
@@ -3014,8 +3014,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (on - from < 10 * 60000 || on + full <= bake || atBake && (on - from > full / 2 || now > on + full)) return null;
     const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), next = Math.ceil((on + full) / 900000) * 900000, fr = l === 'fr';
     return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
-      ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera bien chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is fully hot at about ${five(on + full)}: bake then.`
-      : fr ? `Vous l’allumez seulement maintenant ? Il sera bien chaud vers ${five(on + full)}.` : `Only turning it on now? It is fully hot at about ${five(on + full)}.`}</p>
+      ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera assez chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is hot enough at about ${five(on + full)}: bake then.`
+      : fr ? `Vous l’allumez seulement maintenant ? Il sera assez chaud pour cuire vers ${five(on + full)}.` : `Only turning it on now? It is hot enough to bake at about ${five(on + full)}.`}</p>
       {onMoveBake && next > bake && (!canMoveBake || canMoveBake(new Date(next))) && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
   };
   // Round 128 (Hanna, four bakes: out at 8:30am for 7:15am, "2 h 15" and the 9:30am bake kept, nothing said): a dough out of
@@ -3621,7 +3621,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {isPoolish && <p data-pref-ready style={{ margin: '8px 0 0', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? 'Avant d’ajouter le poolish\u00a0:' : 'Before adding the poolish:'}</strong>{l === 'fr' ? ' de petites bulles sur toute sa surface.' : ' small bubbles across its surface.'}</p>}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           <Steps items={enriched ? [
-            {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
+            {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 && measure!=='noScale' ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
+            // Round 136 (Yuki): active dry yeast went into the brioche dry, while the yeast sheet and the pizza steps wake it first.
+            ...(recipe?.yeast?.yeastType==='active_dry' ? [{bold:l==='fr'?'Réactivez la levure selon le sachet dans l’eau ou le lait mesuré, tiède.':'Activate the yeast as its packet says, in the measured water or milk, lukewarm.',note:''}] : []),
             {bold:l==='fr'?'Réunissez la farine, les liquides, la levure, le sel et le sucre, sans le beurre.':'Combine flour, liquids, yeast, salt and sugar, without the butter.',note:l==='fr'?'Pétrissez jusqu’à ce que la pâte gagne en tenue.':'Knead until the dough begins to gain strength.'},
             {bold:l==='fr'?'Ajoutez le beurre souple progressivement ; laissez chaque ajout s’incorporer.':'Add softened butter gradually; let each addition incorporate.',note:l==='fr'?'Arrêtez quand la pâte est homogène et élastique. Si elle devient grasse ou trop chaude, faites une pause au frais.':'Stop when smooth and elastic. If the dough becomes greasy or too warm, pause and cool it.'},
           ] : [
