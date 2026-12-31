@@ -4307,13 +4307,15 @@ export default function Home() {
    *  the fridge takes the hours. */
   // Round 129 (Somchai: his balls shaped and out of the fridge, "Did you mix the dough?" before the bake could move): a later
   // step ticked says the dough was mixed; the plan's own mix is what moves with it, and nothing is recorded.
-  const mixedByLater=recordedMixAt===undefined&&recipeGenerated&&!protocolStale&&!!startTime&&(doneStepTimes().some(t=>t>+startTime+RECORDED_ON_PLAN_MS)
-    // Round 144 (Manon: nothing ticked, the oven forgotten, and no other bake offered): the mix's question closes at the take-out or
-    // the oven (`mixClosesAt`, round 112); from then the plan's own mix is what moves with a bake.
-    ||executionClock>=(mixClosesAt(schedule?.availabilityActions)??Infinity));
-  const moveMixAt=recordedMixAt??(mixedByLater?+startTime:undefined)??(()=>{if(yeastType!=='sourdough'||!recipeGenerated||protocolStale||starterRecoveryPending||mixExecution)return undefined;
+  const mixedByLater=recordedMixAt===undefined&&recipeGenerated&&!protocolStale&&!!startTime&&doneStepTimes().some(t=>t>+startTime+RECORDED_ON_PLAN_MS);
+  // Round 144 (Manon: nothing ticked, the oven forgotten, and no other bake offered): once the mix's question has closed (the
+  // take-out or the oven, `mixClosesAt`) the plan's own mix moves with the bake the oven's page offers. The bake time itself
+  // still asks "Did you mix the dough?" first (`movesAlone`).
+  const mixAssumed=recordedMixAt===undefined&&!mixedByLater&&recipeGenerated&&!protocolStale&&!!startTime&&executionClock>=(mixClosesAt(schedule?.availabilityActions)??Infinity);
+  const moveMixAt=recordedMixAt??(mixedByLater||mixAssumed?+startTime:undefined)??(()=>{if(yeastType!=='sourdough'||!recipeGenerated||protocolStale||starterRecoveryPending||mixExecution)return undefined;
     const now=executionClock,feed=starterEvents.filter(event=>event.kind==='pre_mix').at(-1);
     return feed&&+feed.time<=now&&now<=+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS?+startTime:undefined;})();
+  const movesAlone=moveMixAt!==undefined&&!mixAssumed;
   // The mix's own length (round 28, H1): "Finished mixing just now" ends the mix at the tap.
   const mixLeadMs=Math.round((schedule?.mixingDurationH??0)*3600000);
   // Round 104: the mix the baker said they are starting: under way, not done.
@@ -5552,7 +5554,7 @@ export default function Home() {
     openDestination('recipe');
   }
   function editRecipeTiming(sure=false) {
-    if(!sure&&recordedMixAt===undefined&&moveMixAt!==undefined){openDestination('recipe');setRedivideOpen(false);setBakeTimeOpen(true);return;}
+    if(!sure&&recordedMixAt===undefined&&movesAlone){openDestination('recipe');setRedivideOpen(false);setBakeTimeOpen(true);return;}
     // Round 127 (Omar: his dough in the tray since 3:30pm, "Mix 6:00pm, bake at 10:00pm" for a dinner half an hour later): the
     // mix late and never confirmed, its answer decides what can move, so it is asked first, on the Recipe.
     if(!sure&&mixUnanswered()){
@@ -7934,7 +7936,7 @@ export default function Home() {
     return <>{back}{same?<StepCta data={{'data-prep-to-oven':''}} name={shopping} brown={false} label={shopping} onClick={toShop}/>:stepForward(openGuide,{'data-prep-to-oven':''})}</>;
   })():undefined;
   const sectionForward=recipeGenerated?stepForward(openGuide,{'data-shopping-next':''}):undefined;
-  function changeBakeTime(){if(moveMixAt!==undefined){openDestination('recipe');setBakeTimeOpen(true);}else editRecipeTiming();}
+  function changeBakeTime(){if(movesAlone){openDestination('recipe');setBakeTimeOpen(true);}else editRecipeTiming();}
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else if(next==='protocol'&&destination==='recipe'&&!browsingFillings)openPreparationFromRecipe();/* round 76: its back reads ‹ Recipe */else if(next==='protocol'&&!guideTarget?.cooking)openGuide();else{if(next==='protocol')setProtocolView('dough');openDestination(next);}}}
     recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,complete:bakeType==='pizza'?pizzaTallyN>=numItems:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:chooseMeal}:undefined}
     shoppingStatus={recipeGenerated?shoppingStatusVariants:undefined}
@@ -8601,7 +8603,7 @@ export default function Home() {
   const line=recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
   const cut=eatTime?line.split(' · '):[];
   const when=cut.length>2?cut.slice(0,2).join(' · '):null,what=when?cut.slice(2).join(' · '):line;
-  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={moveMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(moveMixAt!==undefined){setRedivideOpen(false);setBakeTimeOpen(open=>!open);}else editRecipeTiming();}}>{when}<Chevron up={moveMixAt!==undefined&&bakeTimeOpen}/></button>}
+  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={movesAlone?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(movesAlone){setRedivideOpen(false);setBakeTimeOpen(open=>!open);}else editRecipeTiming();}}>{when}<Chevron up={moveMixAt!==undefined&&bakeTimeOpen}/></button>}
   <button type="button" className="bh-act" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${what}`:`Edit choices: ${what}`} onClick={()=>editQuantity()}>{what}<Chevron up={doughIsMixed&&redivideOpen}/></button></>;
 })()}</p>
 {mixAsk&&!doughIsMixed&&<div data-mix-first role="group" aria-label={fr?'Avez-vous pétri la pâte\u00a0?':'Did you mix the dough?'} style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>

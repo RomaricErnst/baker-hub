@@ -2287,10 +2287,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 133 (Aisha, Tom, Pierre: Home "Cool the brioche", the bar "Now: Bake the brioche"): a bread out of the oven by the
     // plan, or its bake ticked, is cooling, as on Home (`breadCoolingNow`).
     if (coolingFrom(now)) mark = { step: coolStep, kind: 'now', held: false };
-    // Round 144 (Dev, twice: Home "Now: Shape the loaf and refrigerate", the bar on that page "Now: Refrigerate"): what is not
-    // shaped cannot go into the fridge, so an unticked shaping just before it leads, as on Home.
-    if (mark.kind === 'now' && !stepIsDone(mark.step)) { const all = clockSteps(), at = all.find(st => st.step === mark.step)?.at ?? 0, before = all.filter(st => st.action && st.at < at && at - st.at <= 45 * 60000).sort((a, b) => b.at - a.at)[0];
-      if (before && !before.done && isShapingTitle(stepRefs.current[before.step]?.dataset.guideTitle ?? '')) mark = { ...mark, step: before.step }; }
     const { step, kind, held } = mark;
     return { step, kind, held, mixAsked: !!unmixed?.due, ...(unmixed?.aside ? { mixAside: { step: unmixed.step.step, ask: unmixed.ask } } : {}), cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
