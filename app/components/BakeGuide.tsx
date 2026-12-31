@@ -3034,7 +3034,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 128 (Hanna, four bakes: out at 8:30am for 7:15am, "2 h 15" and the 9:30am bake kept, nothing said): a dough out of
   // the fridge late gets its warm-up in full when the bake can wait, in one tap; nothing moves by itself.
   const lateOut = (): ReactNode => {
-    const exit = +(schedule?.coldRetard2End ?? schedule?.coldRetardEnd ?? NaN), bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(exit)], now = Date.now(), fr = l === 'fr';
+    // Round 140 (Sofia: a loaf shaped 1 h 35 late, and the page still read "1:30–6:30pm Let the shaped dough rise"): dough shaped
+    // late needs its last rise too. Shaped before a night in the fridge, the fridge absorbs it: only the take-out counts.
+    const out = +(schedule?.coldRetard2End ?? schedule?.coldRetardEnd ?? NaN), shape = +(schedule?.divideBallTime ?? NaN);
+    const byShape = isBread && !schedule?.coldRetard2Start && shape !== out && (!Number.isFinite(out) || shape > out) && Number.isFinite(tickedAt[String(shape)]);
+    const exit = byShape ? shape : out, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(exit)], now = Date.now(), fr = l === 'fr';
     if (guidePreview || !Number.isFinite(ticked) || !Number.isFinite(bake) || ticked - exit < 30 * 60000 || now >= bake + 1800000 || stepIsDone(lastStep) && phase === 'cooking') return null;
     // The latest bake up to the full delay that the plan can take: a plan with more time out than the dough needs loses none.
     // Round 136 (Ben: 12:15pm accepted, then 1:45pm, 2:30pm, 3:00pm; Pierre 10h30, then 11h00): the time out is the dough's own
@@ -3045,7 +3049,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (canMoveBake) while (next - bake >= 1800000 && !canMoveBake(new Date(next))) next -= 900000;
     if (next - bake < 1800000) return null;
     const at = formatClock(new Date(next), _fmtLocale);
-    return <div data-late-out role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{fr ? `Sortie du réfrigérateur plus tard que prévu\u00a0: la pâte sera meilleure cuite vers ${at}.` : `It came out of the fridge later than planned: it will be better baked at about ${at}.`}</p>
+    return <div data-late-out role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{byShape ? (fr ? `Façonnée plus tard que prévu\u00a0: la pâte sera meilleure cuite vers ${at}.` : `Shaped later than planned: it will be better baked at about ${at}.`) : fr ? `Sortie du réfrigérateur plus tard que prévu\u00a0: la pâte sera meilleure cuite vers ${at}.` : `It came out of the fridge later than planned: it will be better baked at about ${at}.`}</p>
       {onMoveBake && <button type="button" data-late-out-move className="bh-act" onClick={() => { const map = { ...tickedAt, [`late:${exit}`]: next }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} onMoveBake(new Date(next)); }}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</div>;
   };
   let lastStep = 0;

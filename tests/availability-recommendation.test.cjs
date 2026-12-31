@@ -28,6 +28,8 @@ function harness(overrides={}){
  // Round 9 (owner): no entered amount here, so the picker's entry night preference is off.
  // Round 55: one replan's searches share a wall-clock budget (searchDeadlineRef, REPLAN_SEARCH_BUDGET_MS).
  c.searchDeadlineRef={current:null};c.REPLAN_SEARCH_BUDGET_MS=4000;c.performance=performance;
+ // Round 140: the automatic plan comes first; without one (here) the search below answers, as before.
+ c.yeastPctOverride=undefined;c.fridgeTimeH=undefined;c.automaticCommercialPlan=()=>({kind:'none',times:null});
  c.entryNightRuleOn=()=>false;c.entryNightOnRef={current:false};
  c.setAlgoChoseFridge=()=>{};c.setBigaChoseCool=()=>{};c.bigaStorage='auto';c.bigaCoolAllowed=false;
  for(const name of ['MovedNote','BlockerNote','StarterPins','EditingRow','EditingEnabled','EditBaseTimes','LocalBlocks','SearchFailed','StartComputed','PrefAlgoRed','WindowTooShort'])c['set'+name]=()=>{};

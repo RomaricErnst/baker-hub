@@ -9128,6 +9128,22 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
           return;
         }
       }
+      // Round 140 (Claire: sleep off, then on again, moved a brioche from 4:30pm to 8:45pm without a word): the same answers
+      // give the plan the page opened with. The automatic plan is one function; the search below is for a time the baker
+      // set, an entered amount, a step already done, or a bake the automatic plan does not fit.
+      if(resetRecommendation&&!execution&&completedMixAt===undefined&&!Object.keys(overrides).length&&yeastPctOverride===undefined&&!fridgeTimeH&&prefYeastPctOverride===undefined){
+        const plan=automaticCommercialPlan(planCtx(),candidateBlocks,pendingEatTime,overrides);
+        const storage=plan.kind==='preferment'?plan.chosen.inFridge:prefGoesInFridge,prefHours=plan.times?.prefHours??0;
+        const check=plan.times&&(plan.kind!=='preferment'||plan.chosen.result.found)
+          ?validateScheduleCandidate({...commercialCandidateInput(candidateBlocks,storage,plan.times.start),prefHours},{start:plan.times.start,bake:pendingEatTime,prefHours}):null;
+        if(plan.times&&check?.valid){
+          if(hasPrefActive)noteChosenStorage(storage);
+          setSearchFailed(false);setPendingStart(plan.times.start);setPrefOffsetH(prefHours);setStartComputed(true);
+          setPrefAlgoRed(false);setWindowTooShort(false);
+          onChange(plan.times.start,pendingEatTime,candidateBlocks,{preservePlan:true,prefOffsetHours:prefHours,prefInFridge:storage,timingOverrides:overrides});
+          return;
+        }
+      }
       const searchOnce=()=>{
       // A cool-spot biga the planner chose keeps its no-night-step rule on every replan (D1).
       const plainInput=commercialCandidateInput(candidateBlocks);
