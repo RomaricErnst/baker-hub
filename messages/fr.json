@@ -1285,7 +1285,7 @@
         "steps": [
           {
             "bold": "Placez pierre ou acier sur l’étagère haute",
-            "note": "près de l’élément du haut — la chaleur du dessus crée le léopardage"
+            "note": "près de l’élément du haut — la chaleur du dessus fait les taches brunes"
           },
           {
             "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
@@ -1312,7 +1312,7 @@
         ],
         "pitfalls": [
           "Pierre trop basse : doit être sur l’étagère haute pour être proche de l’élément du haut",
-          "Sauter la phase grill : la chaleur du dessus crée le léopardage — sans ça la pizza paraît pâle",
+          "Sauter la phase grill : la chaleur du dessus fait les taches brunes — sans ça la pizza paraît pâle",
           "Préchauffage écourté : l’acier a besoin de 45–60 min pour absorber suffisamment de chaleur"
         ]
       },
@@ -1515,7 +1515,7 @@
           },
           {
             "bold": "Cuisson totale : 60–90 sec",
-            "note": "léopardage sur le bord + légère carbonisation = cuit"
+            "note": "taches brunes sur le bord et dessous légèrement grillé : cuit"
           }
         ],
         "watchFor": [
@@ -1598,7 +1598,7 @@
           "Fromage : bouillonnant et doré — si le fromage est prêt mais le bord est pâle, passez sous le grill"
         ],
         "pitfalls": [
-          "Sauter la phase grill : la chaleur du dessus crée le léopardage — sans ça la pizza paraît pâle",
+          "Sauter la phase grill : la chaleur du dessus fait les taches brunes — sans ça la pizza paraît pâle",
           "Pierre trop basse : doit être sur l’étagère haute",
           "Préchauffage écourté : four à son maximum, et 45 à 60 min pour que l’acier ou la pierre se charge en chaleur"
         ]

@@ -13,7 +13,7 @@ import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
-import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { onTimeMs } from '../utils/remainingPlan';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
@@ -522,7 +522,7 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
   const foldsAt = acts.filter(a => a.id.startsWith('fold-')).map(a => a.at);
   const all: (Raw & { action: boolean })[] = [...raw.map(r => ({ ...r, action: true })), ...waits.map(at => ({ at, title: '', action: false }))].sort((a, b) => a.at - b.at);
   // `coarse`: no hands-on moments were saved with the recipe, so the steps between the mix and the bake are not known here.
-  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.askAfterMs !== undefined ? { askAfterMs: r.askAfterMs } : {}), ...(r.started ? { started: true, holdUntil: Math.min(Infinity, ...foldsAt.filter(t => t > r.at)) } : {}), ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
+  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.askAfterMs !== undefined ? { askAfterMs: r.askAfterMs } : {}), ...(r.started ? { started: true, holdUntil: Math.min(startedUntil(r.at, r.askAfterMs), ...foldsAt.filter(t => t > r.at)) } : {}), ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
     ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })), ...(!acts.length ? { coarse: true } : {}) };
 }
 
