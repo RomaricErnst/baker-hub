@@ -558,10 +558,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Let the dough become bubbly and jiggly. Oil your fingers and dimple without flattening it. Optional: press in rosemary, flaky salt, olives or halved cherry tomatoes."
+        "Let the dough become bubbly and jiggly."
       ],
       "fr": [
-        "Attendez une pâte bulleuse et souple. Huilez les doigts et creusez des empreintes sans l’aplatir. Facultatif : enfoncez-y romarin, fleur de sel, olives ou tomates cerises coupées en deux."
+        "Attendez une pâte bulleuse et souple."
       ]
     },
     "preheat": {
@@ -574,9 +574,11 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "cookingSteps": {
       "en": [
+        "Oil your fingers and dimple the dough without flattening it. Optional: press in rosemary, flaky salt, olives or halved cherry tomatoes.",
         "Bake on the lower rack at 230°C for about 20–25 minutes, until the top and underside are golden."
       ],
       "fr": [
+        "Huilez les doigts et creusez des empreintes sans aplatir la pâte. Facultatif : enfoncez-y romarin, fleur de sel, olives ou tomates cerises coupées en deux.",
         "Cuisez sur la grille du bas à 230 °C environ 20–25 min, jusqu’à dorer le dessus et le dessous."
       ]
     },

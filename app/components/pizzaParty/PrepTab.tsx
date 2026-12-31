@@ -144,8 +144,6 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
 
   // Round 113 (p1 F2, p4 F2): the groups are the work each topping asks for (`prepGroup`), never its minutes; what has to
   // cook (and cool) first, then the rest in working order.
-  const earlyStations = ['cook'];
-  const flexStations = ['cut', 'drain', 'open'];
 
   const byStation: Record<string, PrepTask[]> = {};
   tasks.forEach(task => {
@@ -153,6 +151,11 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
     if (!byStation[station]) byStation[station] = [];
     byStation[station].push(task);
   });
+
+  // Round 141 (Hana: 30 min of draining under "Whenever you're ready"): a long draining is started early too.
+  const longDrain = (byStation.drain ?? []).some(task => task.timing >= 20);
+  const earlyStations = longDrain ? ['cook', 'drain'] : ['cook'];
+  const flexStations = longDrain ? ['cut', 'open'] : ['cut', 'drain', 'open'];
 
   // Sort within each station by timing desc
   Object.values(byStation).forEach(arr => arr.sort((a, b) => b.timing - a.timing));

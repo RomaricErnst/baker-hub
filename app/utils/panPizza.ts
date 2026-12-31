@@ -108,7 +108,7 @@ export function trayWords(styleKey: string, fr: boolean) {
  *  25 × 38 cm, 3 above). Styles whose steps oil no tray or pan: null. */
 export function trayOilTbsp(styleKey: string, pieceWeightG: number): number | null {
   if (!Number.isFinite(pieceWeightG) || pieceWeightG <= 0) return null;
-  if (styleKey === 'focaccia') return pieceWeightG <= 700 ? 1 : pieceWeightG <= 1400 ? 2 : 3;
+  if (styleKey === 'focaccia') return pieceWeightG <= 714 ? 1 : pieceWeightG <= 1428 ? 2 : 3;
   const size = panSizeCm(styleKey, pieceWeightG);
   if (!size) return null;
   const area = size[0] * size[1];

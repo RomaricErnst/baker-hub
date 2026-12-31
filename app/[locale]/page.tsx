@@ -3935,6 +3935,8 @@ export default function Home() {
     const at=Date.now();
     if(!eatTime||!recipe){request.done();return;}
     const commercial=!!commercialMethod&&yeastType!=='sourdough'&&(request.kind==='preferment'||request.kind==='mix');
+    // Round 141 (Ruth: tapped at 7:58pm for 8:00pm, forgotten; at 8:33pm "Have you started the dough?"): a start on plan is recorded.
+    if(request.kind==='mix'&&recordedOnPlan(at,+startTime)){snapshotStartNow('mix');recordMixAt(at,true);return;}
     if(!commercial){
       // A starter step (or any other first step) the plan can take: as before. Further off: keep the plan, or plan from now.
       if(Math.abs(at-request.plannedAt)<=2*3600000){snapshotStartNow(request.kind);request.done();return;}
