@@ -98,12 +98,15 @@ for(const lang of ['en','fr']){
    await page.locator('[data-late-question] [data-late-not-yet]').filter({visible:true}).tap();
    await page.locator('[data-rescue-start]').filter({visible:true}).tap();await settled(page);
    const s=await stored(page);expect(s.mixExecution.started).toBe(true);expect(new Date(s.startTime).getMinutes()%15).toBe(0);
-   // 50 minutes on, reopened: the clock ticks nothing.
-   await openAt(page,lang,CET('2027-01-15T19:20'));
+   // Ten minutes on, reopened: the clock ticks nothing.
+   await openAt(page,lang,CET('2027-01-15T18:45'));
    await expect(card(page)).toContainText(L('Start Dough','Pétrir la pâte'));await shot(page,`started-home-${lang}`);
    await enter(page);await expect(title(page)).toContainText(L('Start Dough','Pétrir la pâte'));
    await expect(tick(page)).not.toBeChecked();await expect(step(page).locator('[data-prep-status]').first()).toHaveText(L('Started','Commencé'));
    await shot(page,`started-step-${lang}`);
+   // Round 143: the kneading's own time over, Home goes on to the first fold without a second tap; nothing is recorded.
+   await openAt(page,lang,CET('2027-01-15T19:20'));await expect(card(page)).toContainText(L('Fold','Rabat'));expect((await stored(page)).mixExecution.started).toBe(true);
+   await openAt(page,lang,CET('2027-01-15T18:46'));await enter(page);
    await tick(page).tap();await expect(tick(page)).toBeChecked();await settled(page);
    expect((await stored(page)).startTime).toBe(s.startTime);
   });
