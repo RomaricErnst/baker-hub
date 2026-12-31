@@ -117,11 +117,13 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in â€
  await expect.poll(async()=>(await journal(page)).map(e=>e.id)).toEqual([first.id]);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.recipeGenerated)).toBe(draftBefore);
  await expect(menu.locator(`[data-journal-entry="${first.id}"]`)).toBeVisible();
- // Delete again and close the menu: Undo is gone.
+ // Delete again and close the menu: Undo is still there, on Home (round 141); a new visit ends it.
  await menu.locator(`[data-journal-entry="${first.id}"]`).tap();
  await sheet.getByRole('button',{name:fr?'Supprimer de cet appareil':'Delete from this device',exact:true}).tap();
  await expect(removed).toBeVisible();
  await page.keyboard.press('Escape');
+ await expect(page.locator('[data-journal-removed]').filter({visible:true})).toHaveCount(1);
+ await page.reload();
  await expect(page.locator('[data-journal-removed]')).toHaveCount(0);
  expect(await journal(page)).toEqual([]);
  expect(confirms).toBe(0);
