@@ -1028,7 +1028,6 @@ export default function RecipeOutput({ coolNote, overnightNote,
             return ratio>0 ? `${locale==='fr'?flourType.nameFr:flourType.name} ${formatPercent(ratio,locale)}` : null;
           }).filter(Boolean).join(' · ')} ({locale==='fr'?'farine ajoutée au pétrissage':'flour added at mixing'})</p>}
           {enrichmentRows}
-          {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
           <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={pctView ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
 
           {yeastInfo && (
@@ -1091,6 +1090,8 @@ export default function RecipeOutput({ coolNote, overnightNote,
 
           {/* TOTAL DOUGH row */}
           <TotalRow label={t('recipeOutput.totalDough')} grams={inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`} yieldText={yieldLine} bowl={bowlLine} />
+          {/* Round 143: after the dough it is not part of (it sat between butter and salt). */}
+          {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
         </div>
       </>}
       </PctColumn.Provider>

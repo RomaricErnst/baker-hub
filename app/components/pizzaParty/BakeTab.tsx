@@ -54,8 +54,8 @@ type OvenGuide = Record<OvenTempKey, OvenGuideLines>;
 
 const PIZZA_OVEN_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 60–90 s — quarter-turn every 20–30 s.', 'Leoparding comes fast: ready once the cornicione is puffed and spotted.'],
-    fr: ["≈ 60–90 s — tourner d'un quart toutes les 20–30 s.", 'Le léopardage vient vite : prête dès que le cornicione est gonflé et tacheté.'],
+    en: ['≈ 60–90 s — quarter-turn every 20–30 s.', 'The brown spots come fast: ready once the rim is puffed and spotted.'],
+    fr: ["≈ 60–90 s — tourner d'un quart toutes les 20–30 s.", 'Les taches brunes viennent vite : prête dès que le bord est gonflé et tacheté.'],
   },
   mid: {
     en: ['Let the flame settle a little: ≈ 90–120 s, quarter-turn every 30 s.', 'Delicate toppings prefer this gentler heat.'],

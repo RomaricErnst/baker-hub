@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { startWithRest, toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { startWithRest, toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -436,7 +436,7 @@ function easyBold(s: string): string {
 }
 
 type StepItem = { bold: string; note: string; ask?: [string, string][] };
-function Steps({ items }: { items: StepItem[] }) {
+function Steps({ items, plain = false }: { items: StepItem[]; /** Round 143: signs to check before the steps, unnumbered (two lists both began at 1). */ plain?: boolean }) {
   const simple = useContext(SimpleModeCtx);
   const weightText = useWeightText();
   const lead = useContext(StepsLeadCtx);
@@ -453,7 +453,7 @@ function Steps({ items }: { items: StepItem[] }) {
     <ol className="bh-guide-steps bh-guide-text">
       {items.map((item, i) => (
         <li key={i}>
-          <span className="bh-guide-n">{i + 1}</span>
+          {!plain && <span className="bh-guide-n">{i + 1}</span>}
           <span>
             {figures(item.note ? sentence(item.bold) : item.bold)}
             {item.note && <span className="bh-guide-note"> {figures(sentence(item.note))}</span>}
@@ -2246,7 +2246,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         const done = stepIsDone(n), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
         // Round 113: started, not done: it is the one to do until the next fold or action, never done by the clock.
         const under = !done && ((mix && mixStarted) || (!!stepKinds.current.get(n)?.firstAction && prefStarted));
-        const holdUntil = under ? Math.min(Infinity, ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > at).map(a => +a.at)) : Infinity;
+        // Round 143 (Nok, Dev, Greg: one start asked for two taps, and Home kept Fold 1 back until the second): a start stays the
+        // step to do for its own length, then the plan goes on; the tick stays on its page.
+        const holdUntil = under ? Math.min(startedUntil(at, mix ? mixAskAfterMs : undefined), ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > at).map(a => +a.at)) : Infinity;
         return { step: n, at, phase: stepPhaseOf(n), ...(under ? { started: true, ...(Number.isFinite(holdUntil) ? { holdUntil } : {}) } : {}), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix, askAfterMs: mixAskAfterMs } : {}) }; });
   };
   const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
@@ -3019,7 +3021,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   /** Round 114: what ready balls look like, small beside the sign they are judged by (several balls in the photo). */
   const ballsReadyPhoto = !isBread && !panGuide && stepPhoto('fridgeBalls', photoFacts) ? <img data-balls-ready className="bh-ready-photo" src="/step-photos/balls-ready-v1.webp" loading="lazy" decoding="async" width={132} height={132}
     alt={l === 'fr' ? 'Pâtons prêts : larges, lisses et bombés, presque collés.' : 'Balls ready to use: wide, smooth and domed, almost touching.'}/> : null;
-  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} />{ballsReadyPhoto}</div> : null;
+  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps plain items={proofReadyItems} />{ballsReadyPhoto}</div> : null;
   let stepNum = 0;
   // Round 125 (Mei): the oven due at the same minute as the rest of the balls was named nowhere on that page.
   const ovenNow = !!ballsRest && !!schedule.preheatStart && Math.abs(+schedule.preheatStart - ballsRest.at) < 8 * 60000 && !(String(+schedule.preheatStart) in tickedAt);
@@ -3571,7 +3573,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {serialMixNote}
         {preMixAutolyse>0&&!addingNow&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
         {/* Round 125 (Diego: a flat starter at mixing time had no answer on the page that uses it). */}
-        {isSourdough && !addingNow && !!onStarterCheck && !mixingMade && !guidePreview && +bgMixStart - Date.now() <= 3600000 && Date.now() < +bgMixStart + 6 * 3600000 && <div data-starter-ready-ask><p style={{ margin: '0 0 4px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? 'Votre levain est prêt\u00a0?' : 'Is your starter ready?'}</strong>{l === 'fr' ? ' Il a doublé et bulle.' : ' It has doubled and is bubbly.'}</p><StarterCheck onRising={waitForStarter} fr={l === 'fr'} onFedAgain={onStarterCheck} feed={refeedWords} late={Date.now() > +bgMixStart}/></div>}
+        {isSourdough && !addingNow && !!onStarterCheck && !mixingMade && !mixStarted && !guidePreview && +bgMixStart - Date.now() <= 3600000 && Date.now() < +bgMixStart + 6 * 3600000 && <div data-starter-ready-ask><p style={{ margin: '0 0 4px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? 'Votre levain est prêt\u00a0?' : 'Is your starter ready?'}</strong>{l === 'fr' ? ' Il a doublé et bulle.' : ' It has doubled and is bubbly.'}</p><StarterCheck onRising={waitForStarter} fr={l === 'fr'} onFedAgain={onStarterCheck} feed={refeedWords} late={Date.now() > +bgMixStart}/></div>}
         {batch && (() => {
           const portions = batchPortions ?? [batch.portion];
           const fermentedFlour = recipe?.preferment?.prefFlour ?? bgSdHalf;

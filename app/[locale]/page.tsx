@@ -1463,6 +1463,7 @@ export default function Home() {
   // Simple's timing step: a single decision card is waiting for the baker.
   const [simpleDecisionPending, setSimpleDecisionPending] = useState(false);
   const [simpleClashCount, setSimpleClashCount] = useState(0);
+  const [simpleClashWords, setSimpleClashWords] = useState<string | null>(null);
   const [simpleEarliest, setSimpleEarliest] = useState<number|null>(null);
   // Custom: the clash card is waiting for a choice (same card as Simple's).
   const [customDecisionPending, setCustomDecisionPending] = useState(false);
@@ -1542,6 +1543,8 @@ export default function Home() {
   const [customBakeQuestion, setCustomBakeQuestion] = useState(false);
   // Bake again of a Customized bake: the bake time (and a sourdough starter's state), then the recipe (round 6).
   const [quickRebake, setQuickRebake] = useState(false);
+  /** Round 143: this unfinished plan is a "Bake again": tapping it once more on Home continues it. */
+  const rebakeDraft = useRef(false);
   // A clash is asked once: in a sheet when the baker creates the recipe (or returns from an
   // edit of the bake time), never inline on the bake-time question and never twice.
   const [decisionSheet, setDecisionSheet] = useState<null|'generate'|'return'>(null);
@@ -1685,7 +1688,7 @@ export default function Home() {
       return title ? {el: title, offset: 4} : null;
     }}};
   };
-  const toppingsAfterOpen = useRef(false);
+  const toppingsAfterOpen = useRef<false|'menu'|'prep'>(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
   // Round 101 (8): one note per bake. A bake with a journal entry keeps it in its rating sheet ("Notes for next time");
@@ -2200,7 +2203,7 @@ export default function Home() {
     setModeChosen(session.modeChosen);
     setAwaitingRecipeChoice(session.awaitingRecipeChoice ?? !session.modeChosen);
     setCustomBakeQuestion(session.customBakeQuestion === true);
-    setQuickRebake(session.quickRebake === true && !session.recipeGenerated);
+    setQuickRebake(session.quickRebake === true && !session.recipeGenerated); rebakeDraft.current = session.rebakeDraft === true;
 
     // Prefer what was stored; fall back to the end for older snapshots that
     // predate the field, because a generated recipe is itself proof that every
@@ -3449,7 +3452,7 @@ export default function Home() {
       startTime: startTime?.getTime() ?? null,
       eatTime: eatTime?.getTime() ?? null,
       blocks: blocks.map(b => ({ label: b.label, from: b.from.getTime(), to: b.to.getTime(), ...(b.coveredActions?.length?{coveredActions:b.coveredActions}:{}), ...(b.fridgeRemoval ? {fridgeRemoval:b.fridgeRemoval} : {}), ...(b.bakeFromFridge ? {bakeFromFridge:b.bakeFromFridge} : {}), ...(b.shortWarmup ? {shortWarmup:b.shortWarmup} : {}) })),
-      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion, quickRebake,
+      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion, quickRebake, rebakeDraft: rebakeDraft.current && !recipeGenerated,
       acceptedStartTime: acceptedPlan?.startTime, acceptedPreparationAt: acceptedPlan?.preparationAt, acceptedEatTime: acceptedPlan?.bakeAt,
       ovenFrom: currentOvenUse()?.from, ovenTo: currentOvenUse()?.to,
       levainNeed: currentLevainNeed(),
@@ -4361,6 +4364,7 @@ export default function Home() {
     // Round 68 (02): a home row opens the step it names, whatever page the bake was left on (it reopened "Which
     // pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
     const namedRow=rowOpensStep.current;rowOpensStep.current=false;const named=namedRow!==false;
+    if(toppingsAfterOpen.current==='prep'){toppingsAfterOpen.current=false;openToppingsPrep();toppingsFrom.current='recipe';setProtocolView('fillings')/* the picks load after the bake */;return;}
     if(toppingsAfterOpen.current){toppingsAfterOpen.current=false;openDestination('batch');openToppingsStep();return;}
     const now=Date.now();
     // Under way once anything of the plan is due: a preferment or a starter feed counts, not only the mix.
@@ -4481,6 +4485,9 @@ export default function Home() {
     else scrollToStepTop();
   }
   function againHome(entry: JournalEntry) {
+    // Round 143 (Luca, twice: "Bake again" replaced the same bake he had half planned): its open plan is continued.
+    const open = homeKeptDraft?.session ?? (pendingSession && !pendingSession.recipeGenerated ? pendingSession : null);
+    if (open?.rebakeDraft && open.styleKey === entry.styleKey) { continueDraft(); return; }
     if (entry.id === DRAFT_SESSION_ID || (pendingSession?.recipeGenerated && entry.id === currentJournalId())) { bakePendingAgain(); return; }
     answerWelcomeBack();
     void openJournalEntry(entry, true);
@@ -4569,6 +4576,12 @@ export default function Home() {
     const rateLead = !p && plan.rateLast ? plan.rate : null;
     const links: { key: string; words: string; onClick: () => void; attrs?: Record<string, string | undefined> }[] = [];
     if (plan.rateLast && plan.rate && p) { const id = plan.rate.id; links.push({ key: 'rate', words: `${fr ? 'Notez la dernière' : 'Rate your last bake'} · ${nameOf(plan.rate)}`, onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
+    // Round 143 (Luca, Hana, Greg: draining and cooking the toppings was never on Home): the last three hours before the bake,
+    // while none of them is ticked.
+    if (p && p.entry.bakeType === 'pizza' && p.entry.eatTime != null && now < p.entry.eatTime && p.entry.eatTime - now <= 3 * 3600000) {
+      const party = p.entry.session.pizzaParty, some = (q?: Record<string, number>) => Object.values(q ?? {}).some(n => n > 0);
+      if (some(party?.qtys) && !some(party?.bakedQtys) && !(party?.prepTicks?.length)) links.push({ key: 'toppings', words: fr ? 'Préparer les garnitures' : 'Prepare the toppings', onClick: () => { toppingsAfterOpen.current = 'prep'; openHomeBake(p); } });
+    }
     if (plan.again) links.push({ key: 'again', words: `${fr ? 'Refaire' : 'Bake again'} · ${nameOf(plan.again)}`, onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
     // Later plans and an unfinished one wait in My bakes; the row says how many.
     const waiting = [plan.more > 0 ? (fr ? `${plan.more} ${plan.more > 1 ? 'prévues' : 'prévue'}` : `${plan.more} planned`) : '', plan.draft ? (fr ? '1 brouillon' : '1 draft') : ''].filter(Boolean).join(', ');
@@ -6027,6 +6040,7 @@ export default function Home() {
   function startOver() {
     // Refuse to clear a draft another tab has changed since our last write.
     if (!clearSession()) return false;
+    rebakeDraft.current = false;
     // The oven, kneading and commercial yeast the baker chose carry to the next bake, like the
     // kitchen and fridge (17 Nov 2026 retention): applied by family when nothing in the profile says otherwise.
     rememberLastEquipment({bakeType,oven:confirmed('oven',ovenType)?ovenType:null,mixer:confirmed('mixer',mixerType)?mixerType:null,
@@ -6445,7 +6459,7 @@ export default function Home() {
     setModeChosen(snap.modeChosen);
     setAwaitingRecipeChoice(snap.awaitingRecipeChoice ?? !snap.modeChosen);
     setCustomBakeQuestion(snap.customBakeQuestion === true);
-    setQuickRebake(snap.quickRebake === true && !snap.recipeGenerated);
+    setQuickRebake(snap.quickRebake === true && !snap.recipeGenerated); rebakeDraft.current = rb;
     // Sourdough starter state — snapshots saved after Jul 2026 include these
     setStarterState((snap.starterState ?? 'rt_fed') as 'rt_fed' | 'fridge_unfed' | 'fridge_fed');
     setStarterLocation((snap.starterLocation ?? 'rt') as 'rt' | 'fridge');
@@ -8024,7 +8038,7 @@ export default function Home() {
                 numItems={numItems}
                 key={starterPlanResetKey}
                 mode="simple"
-                onSimpleDecisionChange={(pending,clashes,earliest)=>{setSimpleDecisionPending(pending);setSimpleClashCount(pending?clashes??0:0);setSimpleEarliest(pending?earliest??null:null);}}
+                onSimpleDecisionChange={(pending,clashes,earliest,what)=>{setSimpleClashWords(pending?what??null:null);setSimpleDecisionPending(pending);setSimpleClashCount(pending?clashes??0:0);setSimpleEarliest(pending?earliest??null:null);}}
                 decisionSheet={decisionSheet!==null&&tab==='simple'}
                 onDecisionSheetClose={()=>{setDecisionSheet(null);setWeekdayHost(null);}} onDecisionSheetBack={backToBakeTime}
                 mixerType={mixerType ?? 'hand'}
@@ -8393,7 +8407,7 @@ export default function Home() {
           onResumeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onRebakeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event, { rebake: true }).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onResumeJournalEntry={entry => { void openJournalEntry(entry, false); }}
-          onResumeToppings={entry => { answerWelcomeBack(); if (bakeType && currentJournalId() === entry.id) { setShowProductHome(false); setShowWelcomeBack(false); openDestination('batch'); openToppingsStep(); return; } toppingsAfterOpen.current = true; void openJournalEntry(entry, false); }}
+          onResumeToppings={entry => { answerWelcomeBack(); if (bakeType && currentJournalId() === entry.id) { setShowProductHome(false); setShowWelcomeBack(false); openDestination('batch'); openToppingsStep(); return; } toppingsAfterOpen.current = 'menu'; void openJournalEntry(entry, false); }}
           onRebakeJournalEntry={entry => { void openJournalEntry(entry, true); }}
           openCurrentJournalRequest={journalRequest}
           openJournalEntryRequest={journalEntryRequest}
@@ -8660,6 +8674,8 @@ export default function Home() {
                 ))}
                 {/* Round 131 (Nadia twice: "never asks or says it assumes a week"). King Arthur: a couple of feeds a day or two before for a starter kept in the fridge. */}
                 {(simpleStarterAnswer==='fridge'||simpleStarterAnswer==='unknown')&&<p data-starter-assumed style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{fr?'Nous comptons environ une semaine depuis son dernier rafraîchi. Plus longtemps\u00a0? Rafraîchissez-le une fois de plus la veille.':'We count about a week since its last feed. Longer than that? Give it one extra feed the day before.'}</p>}
+                {/* Round 143 (Greg: the counter answer never said what it assumed). */}
+                {simpleStarterAnswer==='counter'&&<p data-starter-assumed style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{fr?'Nous comptons environ un jour depuis son dernier rafraîchi. À un autre moment ? « Personnaliser » permet de le dire.':'We count about a day since its last feed. Fed at another time? Customize lets you say when.'}</p>}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
                 <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
@@ -8830,7 +8846,7 @@ export default function Home() {
                   {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
                   {/* Round 70 (10): a bake too soon for the dough: the earliest bake the sheet will offer, in the same place. */}
                   {!handsOn&&simpleDecisionPending&&simpleClashCount===0&&simpleEarliest!==null&&!planSearching&&<p data-preview-earliest style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{(()=>{const d=new Date(simpleEarliest);const same=d.toDateString()===eatTime.toDateString();const at=same?formatClock(d,locale):formatBakeDateTime(d,locale);return fr?`Cuisson au plus tôt ${at}`:`Earliest bake ${at}`;})()}</p>}
-                  {!handsOn&&simpleDecisionPending&&simpleClashCount>0&&!planSearching&&<p data-preview-clashes style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{fr?`${simpleClashCount} conflit${simpleClashCount>1?'s':''}`:`${simpleClashCount} clash${simpleClashCount>1?'es':''}`} · <button type="button" data-preview-change-time onClick={()=>{const input=document.querySelector<HTMLInputElement>('[data-bake-time-input], input[type="datetime-local"]');input?.focus();try{input?.showPicker?.();}catch{}}} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:600,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'changer l’heure':'change time'}</button></p>}
+                  {!handsOn&&simpleDecisionPending&&simpleClashCount>0&&!planSearching&&<p data-preview-clashes style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{simpleClashWords??(fr?`${simpleClashCount} conflit${simpleClashCount>1?'s':''}`:`${simpleClashCount} clash${simpleClashCount>1?'es':''}`)} · <button type="button" data-preview-change-time onClick={()=>{const input=document.querySelector<HTMLInputElement>('[data-bake-time-input], input[type="datetime-local"]');input?.focus();try{input?.showPicker?.();}catch{}}} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:600,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'changer l’heure':'change time'}</button></p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
                   {(handsOn||(breadReady&&!simpleDecisionPending))&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
                   {handsOn&&<div data-hands-on style={{minWidth:0}}>

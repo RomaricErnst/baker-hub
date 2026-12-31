@@ -298,7 +298,7 @@ interface SchedulePickerProps extends WarmupInputs {
   onScheduleValidityChange?: (valid: boolean) => void;
   /** Simple only: true while the one decision card awaits the baker's choice. */
   /** Round 70 (6): with the number of steps that clash, for the bake-time preview line. */
-  onSimpleDecisionChange?: (pending: boolean, clashes?: number, earliest?: number) => void;
+  onSimpleDecisionChange?: (pending: boolean, clashes?: number, earliest?: number, what?: string) => void;
   /** Bake-time question: a clash is answered once, in a sheet opened by Create my recipe (or the edit's return). */
   decisionSheet?: boolean;
   /** On the Recipe's plan: only the editor for this step, "Update recipe" to apply; onClose when it closes. */
@@ -9251,7 +9251,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   /** A suggested sourdough bake found with the requested bake's levers (round 25): `pct` the raised levain % it was
    * planned at (null: the default %), `ratio` its levain build's feed when that is not the baker's current one. */
   type StarterLevers={pct:number|null;ratio:number|null;factor:number;sameDay?:boolean};
-  type SuggestedTargets=Array<{start:Date;bake:Date;prefHours:number;inFridge?:boolean;blocks:AvailabilityBlock[];assistance?:number;clearedAction?:AvailabilityAction;starter?:ReturnType<typeof evaluateStarterCandidate>;levers?:StarterLevers;
+  type SuggestedTargets=Array<{start:Date;bake:Date;prefHours:number;inFridge?:boolean;blocks:AvailabilityBlock[];assistance?:number;clearedAction?:AvailabilityAction;starter?:ReturnType<typeof evaluateStarterCandidate>;levers?:StarterLevers;/** Round 143: the bake of the full rise, offered before the nearest one. */fullRise?:boolean;
     /** Round 115: the bulk this bake's plan takes (coolBulkPreferenceG). */ cool?:{factor:number;pct:number|null;long:boolean}}>;
   /** Hands-on steps of a starter plan, its dough included, between 22:00 and 07:00 the baker did not declare free
    * (newNightHandsOn, rule E1 edges): a suggestion never has one (round 25). */
@@ -9601,6 +9601,13 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
       }
       if(!found.length)yield* scan('all');
     }
+    // Round 143 (owner, 31 Dec 2026; Nok: a 7:15am brioche was offered 7:45am, 45 min after the fridge): when the nearest bake
+    // cuts a soft dough's rise, the bake that gives the full one is offered first and the nearest second. Order only.
+    const nearest=found[0],cutRise=nearest&&!isSourdough&&!hasPrefActive?softRiseAt(nearest.start,nearest.bake,nearest.blocks):null;
+    if(cutRise){
+      const from=Math.ceil((+nearest.bake+(cutRise.freeH-cutRise.outH)*3600000)/900000)*900000;
+      for(let q=0;q<5;q++){yield;const c=commercialAt(new Date(from+q*900000));if(c&&!softRiseAt(c.start,c.bake,c.blocks)){found.splice(0,found.length,{...c,fullRise:true},nearest);break;}}
+    }
     const plain=!found.length&&assisted?[assisted]:found;
     // Round 25: a sourdough bake that does not fit gets, first, the nearest later bake on the requested day that the
     // requested bake's levers plan (starterLeversAt), else the nearest on the next day; then the default search's own
@@ -9896,7 +9903,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
     const s=buildSchedule(start,bake,at,kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,false,1,undefined,planLadder);
     return softRiseCut({exit:s.coldRetard2End??(s.coldRetardHours>0?s.coldRetardEnd:null),start,bake,styleKey,kitchenTemp,preheatMin,mixerType,numItems,mixingBatches,planLadder:planLadder??'hot'});
   };
-  const sheetSuggestions=(simpleSuggestion?(simpleSuggestion.levers?suggestedTargets.slice(0,2):[simpleSuggestion]):[])
+  const sheetSuggestions=(simpleSuggestion?(simpleSuggestion.levers||simpleSuggestion.fullRise?suggestedTargets.slice(0,2):[simpleSuggestion]):[])
     .filter((c,i,all)=>all.findIndex(o=>+o.bake===+c.bake&&+o.start===+c.start&&o.prefHours===c.prefHours)===i)
     .filter(c=>removesCause(c,simpleConflicts.length));
   /** What a suggestion found with the requested bake's levers changes, in one short line; null for none to say. */
@@ -10153,7 +10160,10 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   const simpleDecisionPending=!!simpleDecision;
 
   const firstSuggestedBake=suggestedTargets[0]?+suggestedTargets[0].bake:undefined;
-  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length,firstSuggestedBake);},[simpleDecisionPending,simpleConflicts.length,firstSuggestedBake,onSimpleDecisionChange]);
+  // Round 143 (Manon, Dev: "1 clash" did not say what): the step, its time and why; several, the count and where.
+  const clashWords=simpleConflicts.length===1?`${simpleConflictName(simpleConflicts[0].action)} · ${optionWhen(new Date(Math.floor(+simpleConflicts[0].action.at/900000)*900000))}${clashReason(simpleConflicts[0].action.at)}`
+    :simpleConflicts.length>1?(isFr?`${simpleConflicts.length} étapes ${clashWhere}`:`${simpleConflicts.length} steps ${clashWhere}`):undefined;
+  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length,firstSuggestedBake,clashWords);},[simpleDecisionPending,simpleConflicts.length,firstSuggestedBake,clashWords,onSimpleDecisionChange]);
   const simpleCoveredNote=mode==='simple'&&eatTimeSet&&fridgeRemovalCovered&&canArrangeFridgeRemoval&&finalFridgeRemoval
     ? <p className="bh-key-detail" role="status" data-simple-covered>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`}{' '}
         <button type="button" className="bh-back-action" data-simple-undo style={{minHeight:44,minWidth:44}} onClick={()=>setFridgeRemovalCovered(false)}>{isFr?'Annuler':'Undo'}</button></p>

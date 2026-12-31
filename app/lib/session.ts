@@ -144,6 +144,8 @@ export interface SessionData {
   customBakeQuestion?: boolean;
   /** Bake again of a Customized bake, under way (round 117: left half-way, its draft came back as a Simple bake). */
   quickRebake?: boolean;
+  /** Round 143: an unfinished "Bake again" (Simple or Customized). */
+  rebakeDraft?: boolean;
   pizzaParty?: { qtys: Record<string, number>; bakedQtys?: Record<string, number>; shopTicks?: Record<string, boolean>; shopTickAmounts?: Record<string, number>; prepTicks?: string[] } | null;
   bakedDone?: boolean;
   /** Round 94: a draft (no recipe yet) the baker hid from home in My bakes; "Show on Home" clears it. */

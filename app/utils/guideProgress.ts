@@ -98,7 +98,13 @@ export function missedKeyStep(steps: readonly ClockStep[], now: number, lateMs =
   return null;
 }
 
-export function clockMark(steps: readonly ClockStep[], now: number): ClockMark | null {
+/** Round 143: until when a started step is the one to do: a mix for its own length (`askAfterMs` is that length plus 15
+ *  minutes), a poolish or biga for half an hour. The next fold, when sooner, still takes its place. */
+export function startedUntil(at: number, askAfterMs?: number): number {
+  return at + (askAfterMs !== undefined ? Math.max(15 * 60000, askAfterMs - 15 * 60000) : 30 * 60000);
+}
+export function clockMark(all: readonly ClockStep[], now: number): ClockMark | null {
+  const steps = all.filter(s => !(s.started && !s.done && s.holdUntil !== undefined && now >= s.holdUntil && all.some(o => o.at > s.at && !o.done)));
   const missed = missedKeyStep(steps, now);
   if (missed) return { step: missed.step, kind: 'now', held: true };
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);

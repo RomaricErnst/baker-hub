@@ -886,7 +886,7 @@
         "Feels airy and lighter than when you started"
       ],
       "pitfallsBase": [
-        "Over-bulk: more than 75% rise means gluten has started to break down — dough will be slack and tear during shaping",
+        "Over-bulk: more than 75% rise means gluten has started to break down — dough will be loose and tear during shaping",
         "Under-bulk: less than 30% rise — not enough gas development, dough will be dense",
         "Skipping stretch & folds — they build gluten strength that makes shaping much easier"
       ]
@@ -1042,7 +1042,7 @@
         "pitfalls": [
           "Flouring the bench: reduces friction, ball won't develop surface tension — use bare, slightly damp surface",
           "Skipping the bench rest: gluten tears when it's too tight",
-          "Under-tensioning: a slack ball spreads flat and won't hold shape in the oven"
+          "Under-tensioning: a loose ball spreads flat and won't hold shape in the oven"
         ]
       },
       "pizza": {
@@ -1127,7 +1127,7 @@
       "pokeResponses": [
         "Springs back immediately, feels tight — needs more time",
         "Springs back slowly and partially — ready to bake",
-        "Does not spring back, feels slack — over-proofed, bake immediately"
+        "Does not spring back, feels loose — over-proofed, bake immediately"
       ],
       "pitfalls": [
         "Forcing dough that keeps springing back — it needs more time, not more force",
@@ -1285,7 +1285,7 @@
         "steps": [
           {
             "bold": "Place stone or steel on the top rack",
-            "note": "close to the top element — top heat drives leoparding"
+            "note": "close to the top element — top heat makes the brown spots"
           },
           {
             "bold": "Set oven to maximum temperature with fan (usually 250–275 °C / 480–525 °F)",
@@ -1311,7 +1311,7 @@
           }
         ],
         "pitfalls": [
-          "Stone too low in the oven: top heat is what drives leoparding — use the top rack",
+          "Stone too low in the oven: top heat is what makes the brown spots — use the top rack",
           "Skipping the pre-grill phase: 10 min on grill/broil before launch supercharges the top element",
           "Cutting preheat short: steel needs 45–60 min to absorb enough heat"
         ]
@@ -1515,7 +1515,7 @@
           },
           {
             "bold": "Total bake: 60–90 sec",
-            "note": "leoparding on cornicione + slight char on base = done"
+            "note": "brown spots on the rim and a lightly charred base: done"
           }
         ],
         "watchFor": [
@@ -1598,7 +1598,7 @@
           "Cheese: bubbling and golden — if cheese is done but cornicione is pale, flash it under grill"
         ],
         "pitfalls": [
-          "Skipping the grill/broil phase: top heat is what drives leoparding — without it the pizza looks pale",
+          "Skipping the grill/broil phase: top heat is what makes the brown spots — without it the pizza looks pale",
           "Stone too low: must be on the top rack to get close to the top element",
           "Cutting preheat short: the oven at its highest setting, and the steel or stone 45–60 min to soak up the heat"
         ]

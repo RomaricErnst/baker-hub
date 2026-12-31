@@ -10,7 +10,7 @@ for(const lang of ['en','fr'])test(`${lang}: dinner an hour later, nothing ticke
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await page.addInitScript(st=>{if(location.protocol==='about:'||sessionStorage.getItem('s'))return;sessionStorage.setItem('s','1');localStorage.clear();for(const [k,v] of Object.entries(st))localStorage.setItem(k,String(v));},{...store});
   await page.goto(lang==='fr'?'/fr':'/');
-  const card=page.locator('[data-home-primary]').first();await expect(card).toBeVisible({timeout:20000});await card.tap();
+  const card=page.locator('[data-home-primary]').first();await expect(card).toBeVisible({timeout:20000});await card.tap();await page.waitForTimeout(1200); // the page settles on its step before the menu is opened
   await page.locator('.bh-bake-navigator-trigger').filter({visible:true}).first().tap();
   await page.getByRole('button',{name:lang==='fr'?/^Recette/:/^Recipe/}).filter({visible:true}).first().tap();
   await page.locator('[data-summary-time]').filter({visible:true}).tap();
