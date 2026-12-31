@@ -179,7 +179,7 @@ const CONTENT: Record<string, LocaleContent> = {
         body: (
           <>
             <P>The water temperature comes from an energy balance over what is actually in the bowl: flour, water, a poolish, biga or levain at its own temperature, the heat of kneading and, when needed, ice. Its aim is the target dough temperature at the end of mixing: 23 °C for Neapolitan, 22 °C for brioche, 25 °C for Roman and pan pizza, 24 °C for most breads.</P>
-            <P>Kneading heat is a rate times the kneading time the guide gives:</P>
+            <P>Kneading heat is a rate times one set time for each mixer. It is the same for every style, though the guide kneads some for longer:</P>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '12px' }}>
               {['By hand 0.16 °C/min · 10 min', 'Stand mixer 0.6 °C/min · 8 min', 'Spiral 0.55 °C/min · 14 min', 'No-knead 0'].map(l => (
                 <span key={l} style={{ ...monoSm, padding: '3px 12px', borderRadius: '20px', background: 'rgba(43, 36, 32,0.06)' }}>{l}</span>
@@ -456,7 +456,7 @@ const CONTENT: Record<string, LocaleContent> = {
         body: (
           <>
             <P>La température de l’eau vient d’un bilan thermique de ce qui est réellement dans le bol : farine, eau, poolish, biga ou levain à sa propre température, chaleur du pétrissage et, si besoin, glace. Elle vise la température de pâte en fin de pétrissage : 23 °C pour la napolitaine, 22 °C pour la brioche, 25 °C pour la romaine et la pizza en moule, 24 °C pour la plupart des pains.</P>
-            <P>La chaleur du pétrissage est un rythme multiplié par le temps de pétrissage du guide :</P>
+            <P>La chaleur du pétrissage est un rythme multiplié par une durée fixe pour chaque appareil. Elle est la même pour tous les styles, même si le guide en pétrit certains plus longtemps :</P>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '12px' }}>
               {['À la main 0,16 °C/min · 10 min', 'Robot 0,6 °C/min · 8 min', 'Spirale 0,55 °C/min · 14 min', 'Sans pétrissage 0'].map(l => (
                 <span key={l} style={{ ...monoSm, padding: '3px 12px', borderRadius: '20px', background: 'rgba(43, 36, 32,0.06)' }}>{l}</span>

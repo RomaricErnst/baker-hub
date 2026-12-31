@@ -63,7 +63,7 @@ test('moving the bake after the mix: the engine keeps a take-out already done (e
   assert.match(page, /if\(!found\|\|!found\.move\.ok\)\{warnRefusedApply\('remaining-timing','steps done would move'\);return false;\}/);
   assert.match(page, /setRemaining\(next\);setPreheatExtraMin\(move\.extra\);/);
   // The sentence is read from the two plans; "the dough is fine" only when the remaining plan is valid.
-  assert.match(page, /const fine=found\.fine&&!tooLong;/);
+  assert.match(page, /const fine=found\.fine&&!tooLong/);
 });
 
 test('Home asks about the mix until the next action is due; a forgotten fold gets one line', () => {

@@ -20,7 +20,8 @@ import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
-import { breadOutAt, breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadCooling, breadOutAt, breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadOvenLoads, leanBreadMinutes, nextLoadMinutes } from '../utils/leanBreadBake';
 import { breadCoolTitle } from '../utils/breadNames';
 import { startedOnly } from '../utils/bakeExecution';
 
@@ -362,17 +363,38 @@ export function journalBakeFinished(entry: JournalEntry): boolean {
  *  can be cut (`breadTimes`, the low end of its cooling, as the bake-time screen says); a bread with no slice time (whole
  *  "once cool") for two hours after the bake time, as a bake was over before. Null once rated, for pizzas and for breads
  *  served straight from the oven. */
+/** Round 144 (Greg: two loaves, one Dutch oven; Home said "Cool the bread" while loaf 2 waited in the fridge): when each load
+ *  goes in, in ms after the bake time; one load, [0]. */
+function laterLoads(entry: JournalEntry): number[] {
+  const oven = entry.session?.ovenType, n = entry.numItems ?? 1, next = entry.styleKey ? nextLoadMinutes(entry.styleKey, entry.itemWeight, oven, n) : null;
+  return next ? Array.from({ length: breadOvenLoads(entry.styleKey, oven, n) }, (_, i) => i * next * 60000) : [0];
+}
+/** The next loaf to bake once the first is out: its number and time, until the last one comes out. */
+export function nextLoafNow(entry: JournalEntry, now = Date.now()): { n: number; at: number } | null {
+  if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null) return null;
+  const loads = laterLoads(entry), cook = leanBreadMinutes(entry.styleKey, entry.itemWeight)?.[1];
+  if (loads.length < 2 || !cook || now < entry.eatTime + cook * 60000) return null;
+  const i = loads.findIndex(at => now < entry.eatTime! + at + cook * 60000);
+  return i < 1 ? null : { n: i + 1, at: entry.eatTime + loads[i] };
+}
+/** Round 144 (Inès: Home "slice once cool" for a focaccia whose page says 15 minutes): a bread with no line under its bake
+ *  time still reads its own cooling here. */
+function warmFrom(entry: JournalEntry, out: Date): { kind: SliceKind; slice: Date | null } {
+  const c = breadCooling(entry.styleKey!, entry.itemWeight);
+  return c && c.from !== null && (c.kind === 'slice' || c.kind === 'warm') ? { kind: 'warm', slice: new Date(+out + c.from * 60000) } : { kind: 'whenCool', slice: null };
+}
 export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: SliceKind; slice: number | null; until: number } | null {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null || now < entry.eatTime) return null;
-  const out = breadOutAt(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
-  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime)) ?? (out ? { kind: 'whenCool' as const, out, slice: null } : null);
+  // Round 144: loaves baked one after the other cool from the last one.
+  const bakedAt = entry.eatTime + laterLoads(entry).at(-1)!, out = breadOutAt(entry.styleKey, entry.itemWeight, new Date(bakedAt));
+  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(bakedAt)) ?? (out ? { ...warmFrom(entry, out), out } : null);
   if (!times || times.kind === 'serveWarm') return null;
   const until = times.slice ? +times.slice : entry.eatTime + 2 * 3600000;
   if (now >= until) return null;
   const steps = guidePlanSnapshot(entry.id)?.steps ?? [];
   // The guide's Cool step has no time of its own, so the bake is the last oven step saved.
   const bake = steps.filter(s => s.phase === 'cooking').at(-1);
-  if (now < +times.out && !entry.session.bakedDone && !bake?.done) return null;
+  if (now < +times.out && (laterLoads(entry).length > 1 || !entry.session.bakedDone && !bake?.done)) return null;
   return { kind: times.kind, slice: times.slice ? +times.slice : null, until };
 }
 
@@ -445,7 +467,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   // Round 124 (p8: "5:15pm · Take the dough out and shape" for the 5:00pm step): a page's name goes with the page's first action (never its rise: round 125).
   if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now && !(open?.aside && marked.mix)) { const label = name(marked), half = marked.mix && !waiting ? mixSecondHalf(entry, marked.at, now, locale) : null;
     if (half) return { ...half, current: true, ...beside };
-    return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...(marked.step === hand?.step ? {} : beside) }; }
+    return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...(marked.step === hand?.step || label === handTitle ? {} : beside) }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
   const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true, ...beside };
@@ -561,6 +583,11 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
     // Round 113 (3): a cooling bread is neither over nor on an oven step; at its slice time it is over (then to rate).
+    const loaf = nextLoafNow(entry, now);
+    if (loaf) {
+      rows.push({ entry, at: loaf.at, label: locale?.startsWith('fr') ? `Cuire le pain ${loaf.n}` : `Bake loaf ${loaf.n}`, current: loaf.at <= now, started: true });
+      continue;
+    }
     const cooling = breadCoolingNow(entry, now);
     if (cooling) {
       rows.push({ entry, at: cooling.until, label: breadCoolTitle(entry.styleKey, !!locale?.startsWith('fr')), current: true, started: true, cooling: { kind: cooling.kind, slice: cooling.slice } });
@@ -748,14 +775,14 @@ export function sessionJournalEntry(session: SessionData, id: string): JournalEn
 /** Past the time a bread can be cut (round 113, 3): over, whether its steps were ticked or not. */
 function breadSliceable(entry: JournalEntry, now: number): boolean {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null) return false;
-  const slice = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime))?.slice;
+  const slice = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime + laterLoads(entry).at(-1)!))?.slice;
   return !!slice && +slice <= now;
 }
 
 /** A bake that is over for home (round 94): finished (`journalBakeFinished`) or two hours past its bake time, as
  *  `liveJournalBakes` reads it. */
 export function journalBakeOver(entry: JournalEntry, now = Date.now()): boolean {
-  return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && !breadCoolingNow(entry, now) && (breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
+  return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && !nextLoafNow(entry, now) && !breadCoolingNow(entry, now) && (breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
 }
 
 /** A second bake whose next step comes by the end of tomorrow has its own row under the card (round 114; 12 h before). */

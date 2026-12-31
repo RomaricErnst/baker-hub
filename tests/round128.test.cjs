@@ -19,7 +19,7 @@ test('round 128: a sourdough bake with no plan says so, never a length it cannot
   a.match(picker,/No plan fits \$\{/);
   a.match(page,/const moveMixAt=recordedMixAt\?\?/);
   a.match(page,/feed&&\+feed\.time<=now&&now<=\+startTime\+mixOnTimeMs/);
-  a.match(page,/if\(!sure&&recordedMixAt===undefined&&moveMixAt!==undefined\)/);
+  a.match(page,/if\(!sure&&recordedMixAt===undefined&&movesAlone\)/);
   a.match(guide,/const noFolds = dryRolledDough\(styleKey, hydration\)/);
   a.match(guide,/mixDoneAt && mixDoneStated \? mixDoneAt \+ schedule\.mixingDurationH/);
 });

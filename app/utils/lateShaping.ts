@@ -31,6 +31,9 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   /** Shortest and longest time out of the fridge before the bake, in hours. */
   minOutH: number; maxOutH: number;
   busy: (at: number) => boolean;
+  /** Round 144 (Dev, twice: a levain loaf shaped 1 h 20 late at 29 °C, and no page said so): a loaf that comes out with the
+   *  preheat has no take-out to move, so only the times shown and the line change. */
+  keepOut?: boolean;
 }): { plan: ScheduleResult; note: ShapingNote | null } {
   if (!facts || !plan.coldRetard2Start || !plan.coldRetard2End) return { plan, note: null };
   const planShape = +plan.divideBallTime, planIn = +plan.coldRetard2Start, planOut = +plan.coldRetard2End, bake = +plan.bakeStart;
@@ -53,7 +56,7 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   const need = o.heq(plan), share = (out: number) => o.heq(at(out)) / need, inBand = (r: number) => r >= RECORDED_YEAST_BAND.min - 1e-9 && r <= RECORDED_YEAST_BAND.max + 1e-9;
   let out = planOut, r = share(planOut);
   const more = r > 1, ok = inBand(r);
-  if (!ok) {
+  if (!ok && !o.keepOut) {
     const step = more ? Q : -Q, last = more ? bake - Math.min(o.minOutH * H, bake - planOut) : Math.max(chilled + H, bake - Math.max(o.maxOutH * H, bake - planOut));
     for (let t = planOut + step; more ? t <= last : t >= last; t += step) {
       if (o.busy(t)) continue;

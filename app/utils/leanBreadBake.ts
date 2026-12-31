@@ -159,8 +159,8 @@ export function leanBreadBake(styleKey: string, pieceWeightG: number, ovenType: 
         : (fr ? 'gardez le reste couvert au frais jusqu’à son tour' : 'keep the rest covered in the fridge until its turn');
     // Round 70 (4): a Dutch oven holds one loaf: the next goes in after it, the empty pot reheated with its lid.
     if (oneByOne) return fr
-      ? s(`La cocotte prend un pain à la fois : le suivant ${nextAt ? `vers ${nextAt}` : 'après lui'}`, `${wait} ; remettez la cocotte vide et son couvercle ${LOAF_RECOVERY_MIN} min au four avant chaque pain`)
-      : s(`The Dutch oven takes one loaf at a time: the next ${nextAt ? `at about ${nextAt}` : 'after it'}`, `${wait}; put the empty pot back in, lid on, for ${LOAF_RECOVERY_MIN} min before each loaf`);
+      ? s(`La cocotte prend un pain à la fois : le suivant ${nextAt ? `vers ${nextAt}` : 'après lui'}`, `${wait} ; remontez le four à son réglage de préchauffage et remettez-y la cocotte vide et son couvercle ${LOAF_RECOVERY_MIN} min avant chaque pain`)
+      : s(`The Dutch oven takes one loaf at a time: the next ${nextAt ? `at about ${nextAt}` : 'after it'}`, `${wait}; turn the oven back up to its preheat setting, the empty pot back in with its lid, for ${LOAF_RECOVERY_MIN} min before each loaf`);
     return fr
       ? s('Si tout ne tient pas dans le four, cuisez en plusieurs fournées', `${wait} ; laissez le four reprendre sa température entre deux fournées`)
       : s('If they don’t all fit in the oven, bake in rounds', `${wait}; let the oven recover its heat between rounds`);
