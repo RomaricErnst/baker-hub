@@ -34,7 +34,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { startWithRest, toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, missedStepQuestion, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut, homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -1872,6 +1872,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 50 (11): the bake is named by what is made: "Bake the focaccia", never "Bake the bread" for a focaccia.
   const breadNoun = styleKey === 'brioche' ? (l === 'fr' ? 'la brioche' : 'the brioche') : styleKey === 'focaccia' ? (l === 'fr' ? 'la focaccia' : 'the focaccia') : (l === 'fr' ? 'le pain' : 'the bread');
   const ovenSteps = (items: { bold: string; note: string }[]) => items.map(item => ({ bold: guideUnitText(item.bold, u, l, 120), note: guideUnitText(item.note, u, l, 120) }));
+  /** Round 142 (Greg: the take-out step said to preheat and gave no temperature, one step early): the bread's own preheat. */
+  const preheatTo = (() => { const m = leanBake && ovenSteps(leanBake.preheat[l]).map(x => `${x.bold} ${x.note}`).join(' ').match(/\d{3}[\s\u00a0\u202f]?°[CF]/); return m ? (l === 'fr' ? ` à ${m[0]}` : ` to ${m[0]}`) : ''; })();
   // Round pizzas: the size to open each ball to, and in a home oven one pizza
   // at a time with its bake time, so the baker can pace the whole batch.
   const roundPizzaBake = (items: { bold: string; note: string }[]) => {
@@ -3144,7 +3146,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         : undefined,
       // Round 136: the record is the moment the starter and salt go in; a start with flour and water comes the rest before it
       // ("I'm starting now" at 8:31 read "Levain et sel, 8h30").
-      onLateStarted: mixing && onMixComplete ? onMixStarted && ((at?: number) => onMixStarted(at === undefined ? undefined : at + autolyseLeadMs)) : undefined,
+      onLateStarted: mixing && onMixComplete ? onMixStarted && ((at?: number) => onMixStarted(at === undefined ? undefined : startWithRest(at, autolyseLeadMs))) : undefined,
       waitingStarter: mixing && !actionDone && starterWaits(),
       onDone: () => {
         // The step the baker ticks is the step whose panel it is in; ticking it releases the open panel (round 26, B1.1).
@@ -3303,7 +3305,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                 // Round 60 (i, audit): the dilution here, in the step that uses it (it pointed back to the Recipe).
                 const dil=needsScaleHelp(pf.prefYeastGrams)?prefermentDilution(pf.prefYeastGrams,pf.prefWater,SCALE_HELP_BELOW_G):null;const g1=(g:number)=>formatPrefermentDose(g,l);
                 if(dil)return l==='fr'?`Pesez la farine. Mélangez ${DILUTION_BASE_YEAST_G} g de ${yeast.toLowerCase()} dans ${DILUTION_BASE_YEAST_G*99} g d’eau, remuez, prélevez ${g1(dil.solutionGrams)} de ce mélange (${dose} de levure), puis ajoutez ${g1(dil.remainingWaterGrams)} d’eau.`:`Weigh the flour. Stir ${DILUTION_BASE_YEAST_G} g ${yeast.toLowerCase()} into ${DILUTION_BASE_YEAST_G*99} g water, take ${g1(dil.solutionGrams)} of this mix (${dose} yeast), then add ${g1(dil.remainingWaterGrams)} water.`;
-                return needsScaleHelp(pf.prefYeastGrams)?(l==='fr'?`Pesez la farine et l’eau. ${dose} de ${yeast.toLowerCase()} : pesez-la sur une balance au 0,01 g.`:`Weigh flour and water. ${dose} ${yeast.toLowerCase()}: weigh it on a 0.01 g scale.`):(l==='fr'?`Pesez la farine, l’eau et ${dose} de ${yeast.toLowerCase()}.`:`Weigh the flour, water and ${dose} ${yeast.toLowerCase()}.`);})(),note:''},
+                return needsScaleHelp(pf.prefYeastGrams)?(l==='fr'?`Pesez la farine et l’eau. ${dose} de ${yeast.toLowerCase()} : pesez-la sur une balance au 0,1 g.`:`Weigh flour and water. ${dose} ${yeast.toLowerCase()}: weigh it on a 0.1 g scale.`):(l==='fr'?`Pesez la farine, l’eau et ${dose} de ${yeast.toLowerCase()}.`:`Weigh the flour, water and ${dose} ${yeast.toLowerCase()}.`);})(),note:''},
               {bold:isPoolish ? (l === 'fr' ? 'Mélangez jusqu’à disparition de la farine sèche.' : 'Stir until no dry flour remains.') : (l === 'fr' ? 'Mélangez pour humidifier toute la farine ; gardez une texture grumeleuse.' : 'Mix to moisten all the flour; keep a rough, lumpy texture.'),note:''},
               {bold:l === 'fr' ? 'Couvrez le récipient et laissez de la place pour la levée.' : 'Cover the container and leave room for expansion.',note:''},
               {bold:recipe?.preferment?.cold ? (l === 'fr' ? `Placez au réfrigérateur jusqu’à ${formatPlanTime(bgMixStart, _fmtLocale)}.` : `Refrigerate until ${formatPlanTime(bgMixStart, _fmtLocale)}.`) : chillPoolishAt ? (l==='fr'?`Laissez mûrir à température ambiante jusqu’à ${formatPlanTime(chillPoolishAt,l)}, puis placez le poolish au réfrigérateur.`:`Let the poolish ripen at room temperature until ${formatPlanTime(chillPoolishAt,l)}, then refrigerate it.`) : !isPoolish ? (l === 'fr' ? `Laissez mûrir dans un endroit frais (16–18 °C) jusqu’à ${formatPlanTime(bgMixStart, _fmtLocale)}.` : `Let it ripen in a cool spot (16–18 °C) until ${formatPlanTime(bgMixStart, _fmtLocale)}.`) : (l === 'fr' ? 'Laissez à température ambiante selon ce planning.' : 'Leave at room temperature according to this plan.'),
@@ -4088,8 +4090,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               // Out of the fridge as the oven heats, baked straight after: the plan's own line, not the poke test of a
               // long room-temperature rise (18 Nov 2026 retention round 4, Priya).
               { bold: l === 'fr'
-                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : oneLoafFirst ? 'le premier pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four${ovenType === 'dutch_oven' ? ', cocotte et couvercle dedans' : ''} · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
-                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : oneLoafFirst ? 'the first loaf' : numItems === 2 ? 'both loaves' : 'the loaves'} out of the fridge · preheat the oven${ovenType === 'dutch_oven' ? ' with the Dutch oven and its lid inside' : ''} · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
+                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : oneLoafFirst ? 'le premier pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four${preheatTo}${ovenType === 'dutch_oven' ? ', cocotte et couvercle dedans' : ''} · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
+                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : oneLoafFirst ? 'the first loaf' : numItems === 2 ? 'both loaves' : 'the loaves'} out of the fridge · preheat the oven${preheatTo}${ovenType === 'dutch_oven' ? ' with the Dutch oven and its lid inside' : ''} · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
                 note: l === 'fr' ? 'la pâte reste couverte pendant la chauffe · étape suivante : Cuisson & service' : 'keep the dough covered while the oven heats · next: Baking & serving' },
             ]} /> : <Steps items={[
               /* Round 124 (p5, p7): after "No" to "Balls in the fridge?" there is nothing to take out. */

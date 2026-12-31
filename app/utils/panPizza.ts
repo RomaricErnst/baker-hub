@@ -71,6 +71,19 @@ export const TRAY_DOUGH_PER_PERSON_G = 200;
 export function traysForFour(pieceWeightG: number): number {
   return Number.isFinite(pieceWeightG) && pieceWeightG > 0 ? Math.max(1, Math.round(4 * TRAY_DOUGH_PER_PERSON_G / pieceWeightG)) : 2;
 }
+/** Round 142 (Nok: 4 Neapolitan pizzas became 4 trays, 2.8 kg of dough): a count the baker gave, in the new style's pieces,
+ *  when a round pizza (one each) becomes a tray or the reverse; the same count between two of a kind. */
+export function countForStyle(count: number, from: string | null | undefined, to: string, trayWeightG: number): number {
+  const a = isPanPizzaStyle(from ?? ''), b = isPanPizzaStyle(to);
+  if (!from || a === b || !(trayWeightG > 0)) return count;
+  const people = TRAY_DOUGH_PER_PERSON_G / trayWeightG;
+  return Math.max(1, Math.round(b ? count * people : count / people));
+}
+/** "1 tray instead of 4 pizzas" / « 1 plaque au lieu de 4 pizzas », on the option that changes the style. */
+export function countChangeWords(count: number, to: string, next: number, fr: boolean): string {
+  const s = next > 1 ? 's' : '', piece = to === 'pan' ? (fr ? 'moule' : 'pan') : (fr ? 'plaque' : 'tray'), p = `${count} pizza${count > 1 ? 's' : ''}`;
+  return fr ? `${next} ${piece}${s} au lieu de ${p}` : `${next} ${piece}${s} instead of ${p}`;
+}
 /** One side in the reader's unit: whole centimetres, or inches to the half ("12", "15.5"). */
 export function traySide(cm: number, units: UnitSystem): number {
   return units === 'imperial' ? Math.round(cm / 2.54 * 2) / 2 : Math.round(cm * 10) / 10;

@@ -3,10 +3,10 @@
  * from the live recipe with one call.
  */
 import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, eighthSpoons, TABLE_SALT_G_PER_TSP, type UnitSystem } from '../utils/units';
-import { formatYeastDose } from '../utils/prefermentDose';
+import { formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
-import { yeastSpoonMeasure, needsScaleHelp, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
+import { yeastSpoonMeasure, needsScaleHelp, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 
 export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' | 'yeast' }
 
@@ -15,7 +15,7 @@ interface DoughShoppingRecipe {
   flourParts?: { key: string; name: string; nameFr: string; grams: number }[];
   yeast?: { convertedGrams: number; yeastType?: string } | null;
   sourdough?: unknown | null;
-  preferment?: { prefYeastGrams: number; finalYeastGrams?: number; prefYeastType?: string } | null;
+  preferment?: { prefYeastGrams: number; prefWater?: number; finalYeastGrams?: number; prefYeastType?: string } | null;
   enrichment?: { milk: number; eggs: number; butter: number } | null;
 }
 
@@ -156,7 +156,9 @@ export function doughShoppingItems(input: {
     // What is bought: one sachet when the dose fits in it; the dose itself stays beside it.
     // Round 65 (Claire: the list said 5.7 g; the poolish's dilution takes 5 g and the final dough 5.2 g): a preferment dose
     // too small to weigh is diluted from a 5 g base (RecipeOutput, the guide), so the list buys that base and the rest.
-    const diluted = recipe.preferment != null && measure !== 'noScale' && needsScaleHelp(recipe.preferment.prefYeastGrams);
+    const diluted = recipe.preferment != null && measure !== 'noScale' && needsScaleHelp(recipe.preferment.prefYeastGrams)
+      // Round 142 (Dev's biga): only where the recipe gives a dilution; a biga's water is often too little for one.
+      && !!prefermentDilution(recipe.preferment.prefYeastGrams, recipe.preferment.prefWater ?? 1e6, SCALE_HELP_BELOW_G);
     const buyGrams = diluted ? DILUTION_BASE_YEAST_G + (recipe.preferment!.finalYeastGrams ?? 0) : yeastGrams;
     const sachet = yeastSachet(buyGrams, type, locale, units);
     // Round 50 (8): with a preferment, the whole dough's figure as the Recipe shows it (its stages add up to it), never a

@@ -1,5 +1,6 @@
 'use client';
 import OpensHere, { Tick } from './Chevron';
+import { SOFT_RISE_STYLES, softRiseCut, softRiseWords } from '../utils/softRise';
 import { StepSign } from './StepSign';
 import { prefermentLimitLine } from '../utils/prefermentLimit';
 import {starterFeedLabelFor} from '../utils/starterBuild';
@@ -29,7 +30,7 @@ import { buildBakeLine, sharedScale, busyStepsLine, type BakeLineModel } from '.
 import { BakeLineMini } from './BakeLine';
 import { keyPlanEvents } from '../utils/planCalendar';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
-import { uncovered, type EntryPlan } from '../utils/yeastEntry';
+import { uncovered, bakerHours, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
 import { busyHit, stepCovered, suggestedBakeInNight, laterBakePreferred, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
 import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerType } from '../data';
@@ -333,7 +334,8 @@ interface SchedulePickerProps extends WarmupInputs {
   /** Custom, direct dough: drop the baker's yeast amount and plan with the calculated one. */
   onUseCalculatedYeast?: () => void;
   /** Round 37 (13): a faster style of the same family whose shortest plan fits before the requested bake. */
-  fasterStyle?: { key: string; name: string } | null;
+  /** `note`: what the count becomes when a tray replaces round pizzas (round 142). */
+  fasterStyle?: { key: string; name: string; note?: string } | null;
   /** Round 122 (p3): a made preferment fixes the quantity: one line says so where the baker looked for it. */
   madeForLine?: string;
   onFasterStyle?: (key: string) => void;
@@ -9885,6 +9887,12 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
   // 5 steps need someone at home" beside "Keep 7:00pm · I'll handle these 4 steps") does not remove the clash's cause:
   // it is not offered.
   const removesCause=(c:SuggestedTargets[number],clashes:number)=>!c.assistance||!clashes||c.assistance<clashes;
+  /** The rise a soft dough gets after the fridge at a bake offered here, when busy times cut it (softRiseCut; display only). */
+  const softRiseAt=(start:Date,bake:Date,at:AvailabilityBlock[])=>{
+    if(!SOFT_RISE_STYLES.includes(styleKey)||!mixerType)return null;
+    const s=buildSchedule(start,bake,at,kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,false,1,undefined,planLadder);
+    return softRiseCut({exit:s.coldRetard2End??(s.coldRetardHours>0?s.coldRetardEnd:null),start,bake,styleKey,kitchenTemp,preheatMin,mixerType,numItems,mixingBatches,planLadder:planLadder??'hot'});
+  };
   const sheetSuggestions=(simpleSuggestion?(simpleSuggestion.levers?suggestedTargets.slice(0,2):[simpleSuggestion]):[])
     .filter((c,i,all)=>all.findIndex(o=>+o.bake===+c.bake&&+o.start===+c.start&&o.prefHours===c.prefHours)===i)
     .filter(c=>removesCause(c,simpleConflicts.length));
@@ -10097,6 +10105,9 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
               // Round 71 (owner): with its day ("Knead Fri 4:30pm").
               : <>{isFr?'Pétrir':'Knead'} {dayClock(new Date(Math.round(+simpleSuggestion.start/900000)*900000),isFr?'fr':'en')}</>}</small>;
           })()}
+          {/* Round 142 (Nok: "7:45am · clear of sleep" for a brioche hid what the same bake says when typed): an option says it too. */}
+          {(()=>{const cut=isSourdough||hasPrefActive||!mixerType?null:softRiseAt(simpleSuggestion.start,simpleSuggestion.bake,simpleSuggestion.blocks);
+            return cut&&<small data-option-short-rise style={{display:'block',fontWeight:400}}>{softRiseWords(Math.round(cut.outH*4)/4,Math.round(cut.freeH*4)/4,isFr,bakerHours)}</small>;})()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étape${simpleSuggestion.assistance>1?'s demandent':' demande'} quelqu’un sur place`:`${simpleSuggestion.assistance} step${simpleSuggestion.assistance>1?'s need':' needs'} someone at home`}</small>:null}
         </button>)}
         {/* A pinned mix the busy times no longer allow: the nearest mix that keeps this bake time (round 7, Task 2). */}
@@ -10111,7 +10122,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
         {/* Round 37 (13): too little time for this dough: a faster style of the same family, from the style speed table,
             whose shortest plan fits before the requested bake. A plain option, never a second brown button. */}
         {simpleConflicts.length===0&&!isSourdough&&fasterStyle&&onFasterStyle&&<button type="button" className="bh-plan-option" data-faster-style={fasterStyle.key} style={optionCard} onClick={()=>onFasterStyle(fasterStyle.key)}>
-          <strong style={{display:'block'}}>{isFr?`Plus rapide : ${fasterStyle.name.charAt(0).toLowerCase()+fasterStyle.name.slice(1)}, prête pour ${simpleTimeLabel(pendingEatTime)}`:`Make it faster: ${fasterStyle.name}, ready by ${simpleTimeLabel(pendingEatTime)}`}</strong>
+          <strong style={{display:'block'}}>{isFr?`Plus rapide : ${fasterStyle.name.charAt(0).toLowerCase()+fasterStyle.name.slice(1)}, prête pour ${simpleTimeLabel(pendingEatTime)}`:`Make it faster: ${fasterStyle.name}, ready by ${simpleTimeLabel(pendingEatTime)}`}</strong>{fasterStyle.note&&<>{' '}<small data-faster-count style={{display:'block',fontWeight:400}}>{fasterStyle.note}</small></>}
         </button>}
         {simpleOnlyFridgeClash&&finalFridgeRemoval&&<button type="button" className="bh-plan-option" data-simple-keep style={optionCard} onClick={()=>{keepOven();setFridgeRemovalCovered(true);}}>
           <strong style={{display:'block'}}>{isFr?`Garder ${fmtCardDT(pendingEatTime,isFr)}`:`Keep ${fmtCardDT(pendingEatTime,isFr)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}`}</small>

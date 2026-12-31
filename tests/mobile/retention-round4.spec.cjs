@@ -226,7 +226,7 @@ test.describe('item 6 and the reopen · a cold-proofed loaf',()=>{
   const step=page.locator('section[data-guide-title="Take the shaped loaf out of the fridge"]');
   await openStepTitled(page,'Take the shaped loaf out of the fridge');
   await shot(page,'take-out-line');
-  await expect(step).toContainText('9:15am — take the loaf out of the fridge · preheat the oven with the Dutch oven and its lid inside · bake at 10:00am');
+  await expect(step).toContainText(/9:15am — take the loaf out of the fridge · preheat the oven to 250°C (?:\([^)]*\) )?with the Dutch oven and its lid inside · bake at 10:00am/);
   await expect(step).not.toContainText('floured fingertip');
  });
 });

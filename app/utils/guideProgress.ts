@@ -182,7 +182,7 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
  *  minutes after its time. Asked in one small line beside the oven, never a gate; a later tick, or the bake's, ends it. */
 /** Round 133 (Yuki, an hour late to shape: Home and the guide went on to "Next: Preheat the oven"): the shaping before the
  *  last rise (`shaping`, by its title) is asked about through that rise too, ticks or not, once the clock has left it. */
-export const isShapingTitle = (title: string | undefined): boolean => /shap|divid|spread|fa[cç]onn|divis|étal/i.test(title ?? '') && !/^(?:take|sort)/i.test(title ?? '');
+export const isShapingTitle = (title: string | undefined): boolean => /shap|divid|spread|press|fa[cç]onn|divis|étal/i.test(title ?? '') && !/^(?:take|sort)/i.test(title ?? '');
 export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000, shaping?: (s: ClockStep) => boolean): ClockStep | null {
   const oven = steps.filter(s => s.phase === 'cooking').sort((a, b) => a.at - b.at), last = oven[oven.length - 1];
   if (!oven.length || last.done) return null;
@@ -262,3 +262,8 @@ export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { c
   const aside = steps.some(s => s.action && !s.mix && later(s.at)) || (o.foldTimes ?? []).some(later);
   return { ...(pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga' } : { step: mix, ask: 'mix' as const }), due: true, ...(aside ? { aside: true as const } : {}) };
 }
+
+/** Round 142 (Dev, Greg: "I'm starting now" at 7:50am read "Started 8:25am"): a start with flour and water is recorded as the
+ *  moment the starter goes in, the rest later. The start sits on the quarter hour already begun, as the plan shows its times
+ *  (round 113), so the rest reads as long as it is: 7:45, starter and salt 8:15. No rest: the tap itself. */
+export const startWithRest = (at: number, restMs: number): number => restMs > 0 ? Math.floor(at / 900000) * 900000 + restMs : at;
