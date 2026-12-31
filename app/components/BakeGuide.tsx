@@ -2779,7 +2779,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const out = schedule.coldRetard2End ? +schedule.coldRetard2End : null, share = leftOut!(spell, now);
     return <div className="bh-start-status" data-missed-fridge={notChilled ? 'no' : 'ask'} role="status">{notChilled && Number.isFinite(share)
       ? <p style={{ margin: 0 }}>{leftOutLine({ share, spell, sourdough: isSourdough, bread: isBread, untilChill: spell === 2 && out && out - now >= 2 * 3600000 ? out : null, restH: out ? (+schedule.bakeStart - out) / 3600000 : schedule.finalProofHours }, ms => formatPlanClock(new Date(ms), _fmtLocale), h => formatPlanDuration(h, _fmtLocale), fr)}</p>
-      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{balls ? (fr ? 'Pâtons au frigo\u00a0?' : 'Balls in the fridge?') : fr ? 'Pâte au frigo\u00a0?' : 'Dough in the fridge?'}</span><button type="button" className="bh-start-link" data-fridge-yes onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-fridge-no onClick={() => setNotChilled(true)}>{fr ? 'Non' : 'No'}</button></p>}</div>;
+      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}>{/* Round 142 (Manon, her loaf just out in the morning: "Dough in the fridge?" No → "press the air out"): the evening before, by its time. */}<span>{fr ? `Au frigo à ${formatPlanClock(new Date(step.at), _fmtLocale)}\u00a0?` : `In the fridge at ${formatPlanClock(new Date(step.at), _fmtLocale)}?`}</span><button type="button" className="bh-start-link" data-fridge-yes onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-fridge-no onClick={() => setNotChilled(true)}>{fr ? 'Non' : 'No'}</button></p>}</div>;
   };
   /** Round 118 (1): said above every Preparation step until the take-out is done; "It was on time" takes the ticks back to
    *  the plan's times (steps ticked long after they were done), and the plan with them. */
@@ -3030,11 +3030,13 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || stepIsDone(lastStep) : ticked !== undefined || now >= bake)) return null;
     const on = atBake ? ticked : now;
     if (on - from < 10 * 60000 || on + full <= bake || atBake && (on - from > full / 2 || now > on + full)) return null;
-    const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), next = Math.ceil((on + full) / 900000) * 900000, fr = l === 'fr';
+    const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), exit = +(schedule?.coldRetard2End ?? NaN),
+      // Round 142 (Manon: "Bake at 8:30am", then 8:45, then 9:15 for one loaf): a loaf still to come out waits its own time too.
+      rest = !atBake && isBread && exit <= now && !(String(exit) in tickedAt) ? tickedAt[`outfor:${exit}`] ?? bake - exit : 0, next = Math.ceil((on + full) / 900000) * 900000 > on + rest - 450000 ? Math.ceil((on + full) / 900000) * 900000 : Math.round((on + rest) / 900000) * 900000, fr = l === 'fr';
     return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
       ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera assez chaud vers ${five(on + full)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is hot enough at about ${five(on + full)}: bake then.`
       : fr ? `Vous l’allumez seulement maintenant ? Il sera assez chaud pour cuire vers ${five(on + full)}.` : `Only turning it on now? It is hot enough to bake at about ${five(on + full)}.`}</p>
-      {onMoveBake && next > bake && (!canMoveBake || canMoveBake(new Date(next))) && <button type="button" data-late-oven-move className="bh-act" onClick={() => onMoveBake(new Date(next))}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
+      {onMoveBake && next > bake && (!canMoveBake || canMoveBake(new Date(next))) && <button type="button" data-late-oven-move className="bh-act" onClick={() => { if (rest) { const map = { ...tickedAt, [`outfor:${exit}`]: rest }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} } onMoveBake(new Date(next)); }}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}</div>;
   };
   // Round 128 (Hanna, four bakes: out at 8:30am for 7:15am, "2 h 15" and the 9:30am bake kept, nothing said): a dough out of
   // the fridge late gets its warm-up in full when the bake can wait, in one tap; nothing moves by itself.
@@ -3050,7 +3052,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // full rise after the fridge at most, never the longer one a moved bake now shows, so an accepted time is the last one asked.
     const fullH = styleMaxFinalProofHours(styleKey, kitchenTemp, true, isSourdough) + 1;
     if (`late:${exit}` in tickedAt) return null; // answered: kept with the ticks, so a reload never asks again
-    let next = Math.round((ticked + Math.min(bake - exit, fullH * 3600000)) / 900000) * 900000;
+    let next = Math.round((ticked + Math.min(bake - exit, tickedAt[`outfor:${exit}`] ?? Infinity, fullH * 3600000)) / 900000) * 900000;
     if (canMoveBake) while (next - bake >= 1800000 && !canMoveBake(new Date(next))) next -= 900000;
     if (next - bake < 1800000) return null;
     const at = formatClock(new Date(next), _fmtLocale);
@@ -4309,7 +4311,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             bagels' proof ends at their poach, so theirs is on the poach. */}
         {!hasPoachStep && proofReady}
         {/* Round 125 (Élise): the oven's heat was only on the preheat page. */}
-        {breadProtocol?.cooking === 'oven' && breadProtocol.ovenTempC && <p data-bake-heat style={{margin:'0 0 8px',fontSize:17,color:D.char}}>{l === 'fr' ? 'Four à ' : 'Oven at '}{guideUnitText(`${breadProtocol.ovenTempC}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)}</p>}
+        {breadProtocol?.cooking === 'oven' && breadProtocol.ovenTempC && <p data-bake-heat style={{margin:'0 0 8px',fontSize:17,color:D.char}}>{l === 'fr' ? 'Four à ' : 'Oven at '}{guideUnitText(`${breadProtocol.ovenTempC}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)}{(() => { /* Round 142 (Inès, a fan oven): the fan figure the preheat gave. */
+            const fan = breadProtocol.preheat[l].join(' ').match(/(\d{3})\s?°C (?:fan|en chaleur tournante)/)?.[1];
+            return fan ? ` · ${guideUnitText(`${fan}${l === 'fr' ? '\u00a0' : ''}°C`, u, l)} ${l === 'fr' ? 'en chaleur tournante' : 'fan'}` : ''; })()}</p>}
         {/* Round 125 (Mei: the oven on at 6:22pm for a 7:00pm bake, "Full 60 min preheat" beside "in 40 min"). */}
         {lateOut() ?? lateOven(true)}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}

@@ -18,7 +18,7 @@ function harness(overrides={}){
  const writes=[];
  class Clock extends Date{static now(){return now;}}
  const c={chronologicalBlocks,Date:Clock,isSourdough:false,recipeGenerated:false,eatTimeSet:true,startTimeInPast:false,execution:undefined,mixExecution:undefined,completedMixAt:undefined,replanRequested:false,hasPrefActive:true,
-  pendingStart:original,pendingEatTime:bake,prefOffsetH:8,_optimalMix:(+bake-original)/H,
+  pendingStart:original,startTime:original,savedPrefOffsetHours:undefined,pendingEatTime:bake,prefOffsetH:8,_optimalMix:(+bake-original)/H,
   prefermentType:'poolish',poolishStorage:'auto',poolishPeakAtMix:undefined,kitchenTemp:22,prefGoesInFridge:false,styleKey:'neapolitan',fridgeTemp:5,
   manualTimesRef:{current:overrides},solverNotifyBudgetRef:{current:{}},ratioApplyHistoryRef:{current:[]},
   draftOverridesRef:{current:{}},solverBlocksRef:{current:[]},resumeFrozenRef:{current:false},acceptedBakeRef:{current:0},movedBakeRef:{current:null},

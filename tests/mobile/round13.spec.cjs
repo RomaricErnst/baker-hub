@@ -54,7 +54,7 @@ for(const locale of ['en','fr']){
   await expect.poll(async()=>(await stored(page)).yeastPctOverride).toBe(0.12);
   await expect(ft.locator('[data-entry-night]')).toHaveCount(0);
   // Less than the calculated amount: the helper says so.
-  await expect(ft.getByText(fr?'Les horaires suivent cette quantité : moins de levure, pousse plus longue.':'Your timing follows this amount: less yeast, longer rise.',{exact:true})).toBeVisible();
+  await expect(ft.getByText(fr?'Les horaires suivent cette quantité.':'Your timing follows this amount.' /* round 142: kneaded later, at room temperature: no longer rise */,{exact:true})).toBeVisible();
   await update(page,fr);
   const s=await stored(page);
   // Round 17 (O2): fewer night steps first (Thu 8:30pm folded at 10:10pm and went into the fridge at 10:45pm).

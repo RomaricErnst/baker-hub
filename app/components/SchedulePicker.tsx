@@ -8867,7 +8867,10 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
     // canRaiseStarterPct reads, and the raise was refused, so the fewest-busy fallback (S1) replaced the suggestion's
     // plan with one whose autolyse fell in the night. The chosen bake's own % stays allowed for that bake.
     // Historical preparation is immutable; changing availability cannot restart it.
-    const pastPreparation=startTimeInPast||(recipeGenerated&&!execution&&!replanRequested&&movedBakeRef.current!==+pendingEatTime&&(+pendingStart<=Date.now()||(!isSourdough&&hasPrefActive&&+pendingStart-prefOffsetH*3600000<Date.now())));
+    // Round 142 (Luca: his 0.3 % was accepted in Fine-tune, then refused): a planner opened on a made recipe seeds the biga's hours
+    // with its default (48 h), so a plan of 24 h read as begun yesterday and was never replanned. The plan's own hours are the page's.
+    const planPrefH=recipeGenerated&&savedPrefOffsetHours!==undefined&&Number.isFinite(savedPrefOffsetHours)&&+pendingStart===+startTime?savedPrefOffsetHours:prefOffsetH;
+    const pastPreparation=startTimeInPast||(recipeGenerated&&!execution&&!replanRequested&&movedBakeRef.current!==+pendingEatTime&&(+pendingStart<=Date.now()||(!isSourdough&&hasPrefActive&&+pendingStart-planPrefH*3600000<Date.now())));
     if(!eatTimeSet||pastPreparation){onChange(pendingStart,pendingEatTime,candidateBlocks,{preservePlan:true,timingOverrides:overrides});return;}
     resumeFrozenRef.current=false;
     acceptedBakeRef.current=+pendingEatTime;

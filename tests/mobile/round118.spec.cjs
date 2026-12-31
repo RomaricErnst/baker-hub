@@ -82,7 +82,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   store[key]='[]';delete store[key+':at'];store[key+':folds']='["fold-1","fold-2"]';
   await open(page,store,'20:40',fr);
   await page.goto('about:blank');await page.clock.setSystemTime(new Date('2027-01-16T07:50:00+01:00'));await page.goto(fr?'/fr':'/');await enter(page);
-  await expect(page.locator('[data-missed-fridge]:visible')).toContainText(L('Balls in the fridge?','Pâtons au frigo\u00a0?'));
+  await expect(page.locator('[data-missed-fridge]:visible')).toContainText(L(/In the fridge at \d+:\d\d[ap]m\?/,/Au frigo à \d+h\d\d\s\?/));
   await noOverflow(page);await shot(page,`123-fridge-${lang}`);
  });
 
@@ -90,7 +90,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await open(page,P.mixed18,'20:40',fr);
   await page.goto('about:blank');await page.clock.setSystemTime(new Date('2027-01-16T07:50:00+01:00'));await page.goto(fr?'/fr':'/');await enter(page);
   const ask=page.locator('[data-missed-fridge]:visible');
-  await expect(ask).toContainText(L('Balls in the fridge?','Pâtons au frigo\u00a0?'));
+  await expect(ask).toContainText(L(/In the fridge at \d+:\d\d[ap]m\?/,/Au frigo à \d+h\d\d\s\?/));
   const [q,no]=[await ask.locator('span').first().boundingBox(),await ask.locator('[data-fridge-no]').boundingBox()];
   expect(Math.abs((q?.y??0)+(q?.height??0)/2-(no?.y??99)-(no?.height??0)/2)).toBeLessThan(4);
   await ask.locator('[data-fridge-no]').tap();

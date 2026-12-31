@@ -9584,7 +9584,9 @@ export default function Home() {
                     const applyYeast=(idy:number)=>{setYeastEntryIssue(null);setYeastPctOverride(idy);if(fridgeTimeH!==undefined){setFridgeTimeH(undefined);setFridgeTimeNote('fridgeCleared');}else setFridgeTimeNote(null);setPlanReplanPending(true);};
                     // One helper line, none while a statement shows (round 8, S3).
                     // Round 13 (item 7): "less yeast, longer rise" only when less than the calculated amount was entered.
-                    const lessDough = yeastPctOverride!==undefined&&calcYeast?.idyPct!==undefined&&yeastPctOverride<calcYeast?.idyPct-1e-9;
+                    const lessDough = yeastPctOverride!==undefined&&calcYeast?.idyPct!==undefined&&yeastPctOverride<calcYeast?.idyPct-1e-9
+                      // Round 142 (Luca: "a longer rise" for a dough kneaded ten hours later, out of the fridge): only when it does start no later.
+                      &&!(()=>{const mine=eatTime&&autoPlan?planEntryFor(blocks,eatTime):null;return !!mine&&+mine.times.start>+autoPlan!.times.start+60000;})();
                     // Round 17 (finding 6): "a longer biga" only when the plan's preferment is longer than the calculated plan's
                     // (a biga held at its storage's shortest window stays 24 h whatever the amount).
                     const lessPref = prefEntered!==undefined&&calcYeast?.pref?.type===pref&&prefEntered<calcYeast?.pref.pct-1e-9&&(!autoPlan||prefOffsetH>autoPlan.times.prefHours+0.01);
