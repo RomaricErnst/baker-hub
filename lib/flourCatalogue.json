@@ -19032,5 +19032,1887 @@
       "ashPct": "≤ 0.52",
       "wetGlutenPct": "≥ 33"
     }
+  },
+  {
+    "id": "laucke_euro_t55",
+    "brand": "Laucke",
+    "name": "Euro Type 55 Strong Bakers Flour",
+    "type": "bread",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 12.4,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "proteinRange": [
+      11.7,
+      12.7
+    ],
+    "proteinRangePublished": true,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "proteinRange"
+      ],
+      "sources": [
+        "https://www.lollipopcakesupplies.com.au/product/laucke-euro-type-55-strong-flour-125kg-bag"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.lollipopcakesupplies.com.au/product/laucke-euro-type-55-strong-flour-125kg-bag"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "proteinRange": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.lollipopcakesupplies.com.au/product/laucke-euro-type-55-strong-flour-125kg-bag"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "white_wings_plain",
+    "brand": "White Wings",
+    "name": "Premium All Purpose Plain Flour",
+    "type": "all_purpose",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 9.7,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.woolworths.com.au/shop/productdetails/33064"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/33064"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "la_gina_tipo_00",
+    "brand": "La Gina",
+    "name": "Tipo 00 Flour",
+    "type": "00",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 9.0,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.woolworths.com.au/shop/productdetails/6021339/la-gina-tipo-00-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/6021339/la-gina-tipo-00-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "la_gina_pizza_00",
+    "brand": "La Gina",
+    "name": "Pizza Flour",
+    "type": "00",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 11.0,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "neapolitan"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.woolworths.com.au/shop/productdetails/6021550/la-gina-pizza-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/6021550/la-gina-pizza-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/6021550/la-gina-pizza-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "la_gina_semolina",
+    "brand": "La Gina",
+    "name": "Semolina Flour",
+    "type": "semolina",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 11.0,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "pasta",
+      "pizza",
+      "focaccia"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.woolworths.com.au/shop/productdetails/6021336/la-gina-semolina-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/6021336/la-gina-semolina-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/6021336/la-gina-semolina-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "lighthouse_wholemeal_bread_pizza",
+    "brand": "Lighthouse",
+    "name": "Wholemeal Plain Flour for Bread, Pizza & Tortilla",
+    "type": "wholemeal",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 12.7,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread",
+      "pizza"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.woolworths.com.au/shop/productdetails/820127/lighthouse-wholemeal-plain-flour-for-bread-pizza-tortilla"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/820127/lighthouse-wholemeal-plain-flour-for-bread-pizza-tortilla"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.woolworths.com.au/shop/productdetails/820127/lighthouse-wholemeal-plain-flour-for-bread-pizza-tortilla"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "wm_organic_stoneground_white",
+    "brand": "Wholegrain Milling",
+    "name": "Organic Stoneground White Bakers Flour",
+    "type": "bread",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 12.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough",
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.goodness.com.au/organic-unbleached-white-bakers-flour-12-5kg/"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/organic-unbleached-white-bakers-flour-12-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/organic-unbleached-white-bakers-flour-12-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "wm_sustainable_stoneground_white",
+    "brand": "Wholegrain Milling",
+    "name": "Sustainable White Bakers Flour (stoneground)",
+    "type": "bread",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 13,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.goodness.com.au/sustainable-white-bakers-flour-5kg"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/sustainable-white-bakers-flour-5kg"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "wm_organic_wholewheat_bakers",
+    "brand": "Wholegrain Milling",
+    "name": "Organic Stoneground Wholewheat Bakers Flour",
+    "type": "wholemeal",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 12,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough",
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://goodness.com.au/organic-stoneground-wholewheat-bakers-flour-5kg/"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://goodness.com.au/organic-stoneground-wholewheat-bakers-flour-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://goodness.com.au/organic-stoneground-wholewheat-bakers-flour-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "wm_organic_whole_rye",
+    "brand": "Wholegrain Milling",
+    "name": "Organic Stoneground Whole Rye Flour",
+    "type": "rye",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 10,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.goodness.com.au/organic-whole-rye-flour-5kg"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/organic-whole-rye-flour-5kg"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/organic-whole-rye-flour-5kg"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_unbleached_plain",
+    "brand": "Kialla Pure Foods",
+    "name": "Organic Unbleached Plain Flour",
+    "type": "all_purpose",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 10.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://goodness.com.au/organic-unbleached-plain-flour-5kg/"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://goodness.com.au/organic-unbleached-plain-flour-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_white_spelt",
+    "brand": "Kialla Pure Foods",
+    "name": "Organic White Spelt Flour",
+    "type": "spelt",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": 13.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.goodness.com.au/organic-unbleached-white-spelt-flour-5kg/"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.goodness.com.au/organic-unbleached-white-spelt-flour-5kg/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_bread_pizza",
+    "brand": "Kialla Pure Foods",
+    "name": "Specialty Wheat Flour · Bread & Pizza (organic)",
+    "type": "bread",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "pizza",
+      "focaccia",
+      "long_ferment",
+      "high_hydration"
+    ],
+    "manufacturerType": "T65",
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "usesPublished"
+      ],
+      "sources": [
+        "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_rustic_white",
+    "brand": "Kialla Pure Foods",
+    "name": "Rustic White Flour (organic)",
+    "type": "T80",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread",
+      "pizza"
+    ],
+    "manufacturerType": "T80",
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "usesPublished"
+      ],
+      "sources": [
+        "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_stoneground_wholegrain",
+    "brand": "Kialla Pure Foods",
+    "name": "Stoneground Wholegrain Flour (organic)",
+    "type": "wholemeal",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread",
+      "long_ferment"
+    ],
+    "manufacturerType": "T150",
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "usesPublished"
+      ],
+      "sources": [
+        "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "kialla_wholegrain_rye",
+    "brand": "Kialla Pure Foods",
+    "name": "Wholegrain Rye Flour (organic)",
+    "type": "rye",
+    "country": "au",
+    "w": null,
+    "wPublished": false,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "usesPublished"
+      ],
+      "sources": [
+        "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://kiallafoods.com.au/wp-content/uploads/2026/06/Kialla-Bakers-Brochure.pdf"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "garofalo_w260",
+    "brand": "Garofalo",
+    "name": "Farina W 260",
+    "type": "00",
+    "country": "it",
+    "w": 260,
+    "wPublished": true,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "round",
+      "pan",
+      "bread",
+      "focaccia",
+      "high_hydration"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "w",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.pasta-garofalo.com/uk/?p=1098"
+      ],
+      "checked": "2026-12-31",
+      "note": "Protein left empty: the maker's UK page states 8.9 g, a reviewer 13 g; not resolved."
+    },
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.pasta-garofalo.com/uk/?p=1098"
+        ],
+        "checked": "2026-12-31",
+        "quote": "W 260"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.pasta-garofalo.com/uk/?p=1098"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "garofalo_w350",
+    "brand": "Garofalo",
+    "name": "Farina W 350",
+    "type": "00",
+    "country": "it",
+    "w": 350,
+    "wPublished": true,
+    "protein": 11,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "pan",
+      "brioche",
+      "long_ferment",
+      "high_hydration"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "w",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.pasta-garofalo.com/uk/?p=677"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.pasta-garofalo.com/uk/?p=677"
+        ],
+        "checked": "2026-12-31"
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.pasta-garofalo.com/uk/?p=677"
+        ],
+        "checked": "2026-12-31",
+        "quote": "W 350"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.pasta-garofalo.com/uk/?p=677"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "chiavazza_manitoba_0",
+    "brand": "Il Molino Chiavazza",
+    "name": "Farina Manitoba Tipo 0",
+    "type": "0",
+    "country": "it",
+    "w": null,
+    "wPublished": false,
+    "protein": 13,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "pizza",
+      "focaccia",
+      "bread",
+      "croissant"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.sezamo.ro/en-RO/25741-chiavazza-type-0-manitoba-young-wheat-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.sezamo.ro/en-RO/25741-chiavazza-type-0-manitoba-young-wheat-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.sezamo.ro/en-RO/25741-chiavazza-type-0-manitoba-young-wheat-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "spadoni_farina_america",
+    "brand": "Molino Spadoni",
+    "name": "Farina d’America (Manitoba) Tipo 0",
+    "type": "0",
+    "country": "it",
+    "w": null,
+    "wPublished": false,
+    "protein": 13.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.qualescegliere.it/farine/classifiche/migliori-farine-manitoba/"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.qualescegliere.it/farine/classifiche/migliori-farine-manitoba/"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "spadoni_friends_manitoba_1",
+    "brand": "Molino Spadoni",
+    "name": "Friends of Manitoba Tipo 1",
+    "type": "1",
+    "country": "it",
+    "w": null,
+    "wPublished": false,
+    "protein": 14,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://world.openfoodfacts.org/product/8002213010601"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://world.openfoodfacts.org/product/8002213010601"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "markal_t65_bio",
+    "brand": "Markal",
+    "name": "Farine de blé T65 bio",
+    "type": "T65",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 11.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-t65-france-5kg/1MKAL0030"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-t65-france-5kg/1MKAL0030"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "markal_t80_bio",
+    "brand": "Markal",
+    "name": "Farine de blé bise T80 bio",
+    "type": "T80",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 9.4,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-t80-bise-france-5kg/1MKAL0032"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-t80-bise-france-5kg/1MKAL0032"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "primeal_t80_bio",
+    "brand": "Priméal",
+    "name": "Farine bise de blé T80 bio",
+    "type": "T80",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 11.6,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-bise-de-ble-france-t80-1kg/1PRIM0187"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-bise-de-ble-france-t80-1kg/1PRIM0187"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-bise-de-ble-france-t80-1kg/1PRIM0187"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "primeal_t150_bio",
+    "brand": "Priméal",
+    "name": "Farine intégrale de blé T150 bio",
+    "type": "T150",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 12.5,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough",
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-integrale-de-ble-france-t150-1kg/1PRIM0189"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-integrale-de-ble-france-t150-1kg/1PRIM0189"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-integrale-de-ble-france-t150-1kg/1PRIM0189"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "moulin_des_moines_t45_bio",
+    "brand": "Moulin des Moines",
+    "name": "Farine de blé blanche T45 bio",
+    "type": "T45",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 10.6,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-bio-blanche-t45-1kg/1MOUL0167"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-bio-blanche-t45-1kg/1MOUL0167"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "celnat_t110_bio",
+    "brand": "Celnat",
+    "name": "Farine de blé semi-complète T110 bio",
+    "type": "T110",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 12,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-semi-complete-t110-bio-1kg/1CELN0024"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-semi-complete-t110-bio-1kg/1CELN0024"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-semi-complete-t110-bio-1kg/1CELN0024"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "greenweez_t55_bio",
+    "brand": "Greenweez",
+    "name": "Farine de blé T55 bio",
+    "type": "T55",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 11,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-t55-bio-france-1kg/2WEEZ0012"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-t55-bio-france-1kg/2WEEZ0012"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "greenweez_t150_bio",
+    "brand": "Greenweez",
+    "name": "Farine intégrale de blé T150 bio",
+    "type": "T150",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 12,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.greenweez.com/produit/farine-de-ble-t150-bio-france-1kg/2WEEZ0011"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-t150-bio-france-1kg/2WEEZ0011"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.greenweez.com/produit/farine-de-ble-t150-bio-france-1kg/2WEEZ0011"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "cest_qui_le_patron_t65",
+    "brand": "C’est qui le Patron ?!",
+    "name": "Farine T65",
+    "type": "T65",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 12,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.auchan.fr/c-est-qui-le-patron-farine-t65/pr-C1307866"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.auchan.fr/c-est-qui-le-patron-farine-t65/pr-C1307866"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "auchan_t45",
+    "brand": "Auchan",
+    "name": "Farine de blé T45",
+    "type": "T45",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 8.8,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.auchan.fr/auchan-farine-de-ble-t45/pr-C1274231"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.auchan.fr/auchan-farine-de-ble-t45/pr-C1274231"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "auchan_bio_epeautre_t65",
+    "brand": "Auchan Bio",
+    "name": "Farine d’épeautre T65 (Cultivons le bon)",
+    "type": "spelt",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 12,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.auchan.fr/auchan-bio-cultivons-le-bon-farine-d-epeautre-t65/pr-C1260619"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.auchan.fr/auchan-bio-cultivons-le-bon-farine-d-epeautre-t65/pr-C1260619"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "le_farinier_t80_bio",
+    "brand": "Le Farinier",
+    "name": "Farine de blé T80 bio",
+    "type": "T80",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 11,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.auchan.fr/le-farinier-farine-de-ble-bio-t80/pr-C1760497"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.auchan.fr/le-farinier-farine-de-ble-bio-t80/pr-C1760497"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "paysans_d_ici_t65_bio",
+    "brand": "Paysans d’ici",
+    "name": "Farine de blé blanche T65 bio",
+    "type": "T65",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 9.1,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein"
+      ],
+      "sources": [
+        "https://www.auchan.fr/paysans-d-ici-farine-de-ble-blanche-bio-t65/pr-C1307024"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.auchan.fr/paysans-d-ici-farine-de-ble-blanche-bio-t65/pr-C1307024"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "gmp_tradition_t65_acs_04854",
+    "brand": "Grands Moulins de Paris",
+    "name": "Tradition T65 · conservation des sols (ref 04854)",
+    "type": "T65",
+    "country": "fr",
+    "w": null,
+    "wPublished": false,
+    "protein": 10.3,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "baguette_tradition"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://grandsmoulinsdeparis.com/media/fiche_technique/04854.pdf"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://grandsmoulinsdeparis.com/media/fiche_technique/04854.pdf"
+        ],
+        "checked": "2026-12-31"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://grandsmoulinsdeparis.com/media/fiche_technique/04854.pdf"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "janies_high_protein",
+    "brand": "Janie’s Mill",
+    "name": "Organic High-Protein Bread Flour",
+    "type": "bread",
+    "country": "us",
+    "w": null,
+    "wPublished": false,
+    "protein": 13.9,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "bread",
+      "sourdough",
+      "long_ferment"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://janiesmill.com/products/high-protein"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://janiesmill.com/products/high-protein"
+        ],
+        "checked": "2026-12-31"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://janiesmill.com/products/high-protein"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "janies_whole_kernel",
+    "brand": "Janie’s Mill",
+    "name": "Organic Whole-Kernel Bread Flour",
+    "type": "Whole Wheat",
+    "country": "us",
+    "w": null,
+    "wPublished": false,
+    "protein": 13.2,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough",
+      "bread",
+      "long_ferment"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.janiesmill.com/products/whole-kernel-bread-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.janiesmill.com/products/whole-kernel-bread-flour"
+        ],
+        "checked": "2026-12-31"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.janiesmill.com/products/whole-kernel-bread-flour"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "janies_artisan_blend",
+    "brand": "Janie’s Mill",
+    "name": "Organic Artisan Blend Flour",
+    "type": "bread",
+    "country": "us",
+    "w": null,
+    "wPublished": false,
+    "protein": 10.3,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "sourdough",
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.janiesmill.com/products/artisan-blend-organic-bread-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.janiesmill.com/products/artisan-blend-organic-bread-flour"
+        ],
+        "checked": "2026-12-31"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.janiesmill.com/products/artisan-blend-organic-bread-flour"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "janies_italian_pizza",
+    "brand": "Janie’s Mill",
+    "name": "Organic Italian-Style Pizza Flour",
+    "type": "bread",
+    "country": "us",
+    "w": null,
+    "wPublished": false,
+    "protein": 11.1,
+    "proteinPublished": true,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "usesPublished": [
+      "pizza",
+      "newyork",
+      "focaccia"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "protein",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://janiesmill.com/collections/all/products/italian-style-pizza-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://janiesmill.com/collections/all/products/italian-style-pizza-flour"
+        ],
+        "checked": "2026-12-31"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://janiesmill.com/collections/all/products/italian-style-pizza-flour"
+        ],
+        "checked": "2026-12-31"
+      }
+    },
+    "addedRound": 141
+  },
+  {
+    "id": "cairnspring_expresso_t85",
+    "brand": "Cairnspring Mills",
+    "name": "Organic Expresso Bread Flour (T85)",
+    "type": "T85",
+    "country": "us",
+    "w": null,
+    "wPublished": false,
+    "protein": null,
+    "proteinPublished": false,
+    "hydration": null,
+    "hydrationPublished": false,
+    "bestFor": [],
+    "crowdFavourite": [],
+    "note": "",
+    "bagImage": "",
+    "logo": null,
+    "proteinRange": [
+      13.8,
+      15
+    ],
+    "proteinRangePublished": true,
+    "usesPublished": [
+      "bread"
+    ],
+    "verification": {
+      "status": "partially-verified",
+      "fields": [
+        "proteinRange",
+        "usesPublished"
+      ],
+      "sources": [
+        "https://www.desertcart.vn/products/411039187-cairnspring-mills-organic-expresso-bread-flour-artisan-organic-bread-flour"
+      ],
+      "checked": "2026-12-31",
+      "note": "Round 141: only listed fields are sourced."
+    },
+    "sourcing": {
+      "proteinRange": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.desertcart.vn/products/411039187-cairnspring-mills-organic-expresso-bread-flour-artisan-organic-bread-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      },
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.desertcart.vn/products/411039187-cairnspring-mills-organic-expresso-bread-flour-artisan-organic-bread-flour"
+        ],
+        "checked": "2026-12-31",
+        "sourceKind": "pack figure as listed by the seller"
+      }
+    },
+    "addedRound": 141
   }
 ]

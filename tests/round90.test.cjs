@@ -30,7 +30,7 @@ const page = (locale, props) => intl(locale, React.createElement(FlourPicker, { 
 const B = require('../app/components/FlourCatalogueBrowser.tsx');
 const { FLOUR_DB } = require('../lib/flourDatabase.ts');
 const by = id => FLOUR_DB.find(f => f.id === id);
-const listed = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || f.addedRound === 58));
+const listed = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || !!f.addedRound));
 const hits = q => listed.filter(f => B.matchesFlour(f, q)).map(f => f.id).sort();
 const one = (name, w, src = 'exact', f1 = 'pizza00') => ({ flour1: f1, flour2: null, ratio1: 100, w1: w, wOverride: w, w1Source: src, brandProduct: name });
 

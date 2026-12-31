@@ -234,7 +234,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  // Round 138: a flour picked from a search ends the search (it showed twice, under "2 results").
  const [pickedId,setPickedId]=useState(selId);if(pickedId!==selId){setPickedId(selId);if(selId&&query){setQuery('');setLimit(firstLimit);}}
  const listTitleRef=useRef<HTMLDivElement>(null);const groupsRef=useRef<HTMLDivElement>(null);
- const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
+ const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||!!f.addedRound)) /* rounds 58 and 141: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
  // Round 90 (1, supersedes round 65's "not listed again"): the baker's own flours sit in the list. At rest, up to two of
  // them come first (one row per product), then the usual suggestions without those products; the selected bag is the
  // card above. A search or a filter reads the whole catalogue and every saved flour: a saved product is its catalogue

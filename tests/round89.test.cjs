@@ -37,7 +37,7 @@ const { scanReading } = require('../app/api/flour-scan/route.ts');
 const { recentFlours } = require('../app/utils/recentFlours.ts');
 const { archivedBlendSelections } = require('../app/lib/flourRecovery.ts');
 const by = id => FLOUR_DB.find(f => f.id === id);
-const cat = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || f.addedRound === 58));
+const cat = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || !!f.addedRound));
 const ASKS = [{ chip: 'overnight' }, { chip: 'days' }, ...[6, 10, 12, 17, 20.75, 24, 36, 48, 60, 72, 96, 144].map(coldH => ({ coldH }))];
 
 test('no green without a mill source: every green tag rests on the product\'s own hours from the mill', () => {

@@ -7,9 +7,9 @@ const recipes=require('../app/lib/auditedPizzaRecipes.json');
 test('selectable branded flour catalogue has unique IDs and local photos',()=>{
  a.equal(new Set(flours.map(f=>f.id)).size,flours.length);
  // Round 58: 53 products added from the deep research carry no photo yet (bagImage ''), each with its sources.
- const branded=flours.filter(f=>f.brand!=='Generic'),pictured=branded.filter(f=>f.addedRound!==58),added=branded.filter(f=>f.addedRound===58);
+ const branded=flours.filter(f=>f.brand!=='Generic'),pictured=branded.filter(f=>!f.addedRound),added=branded.filter(f=>f.addedRound);
  a.equal(pictured.length,246); // round 89: Caputo Cuoco folded into Caputo Saccorosso
- a.equal(added.length,53);
+ a.equal(added.length,53+40); // round 141: 40 more for France, Italy, the US and Australia
  for(const f of pictured){a.notEqual(f.catalogStatus,'retired');a.ok(f.bagImage.startsWith('/images/flours/'),f.id);a.ok(fs.statSync(path.join(root,'public',f.bagImage)).size>1000,f.id);}
  for(const f of added){a.equal(f.bagImage,'',f.id);a.ok(f.verification.sources.length,f.id);}
 });
