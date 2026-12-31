@@ -100,10 +100,11 @@ export function trayShapeTitle(styleKey: string | null | undefined, count: numbe
 /** Round 48 (11): the tray for one focaccia, by its dough (about 1–1.2 g a square centimetre, a thick focaccia), and the
  *  oil for it (extra: the recipe's oil is the dough's own). */
 const FOCACCIA_TRAYS: [number, string, string][] = [[450, '20 × 20 cm', '8 × 8 in'], [700, '20 × 30 cm', '8 × 12 in'], [1000, '23 × 33 cm', '9 × 13 in'], [1400, '25 × 38 cm', '10 × 15 in'], [Infinity, '33 × 46 cm', '13 × 18 in']];
+// Within 2 %: the step weighs the dough with its bowl allowance, the list without (round 141: 20 × 30 and 23 × 33 cm for one focaccia).
 /** The tray's size alone, for the shopping list (round 136). */
-export const focacciaTraySize = (doughG: number, imperial: boolean): string => FOCACCIA_TRAYS.find(t => doughG <= t[0])![imperial ? 2 : 1];
+export const focacciaTraySize = (doughG: number, imperial: boolean): string => FOCACCIA_TRAYS.find(t => doughG <= t[0] * 1.02)![imperial ? 2 : 1];
 export function focacciaTray(doughG: number, recipeOilG: number, fr: boolean): string {
-  const [, cm, inch] = FOCACCIA_TRAYS.find(t => doughG <= t[0])!;
+  const [, cm, inch] = FOCACCIA_TRAYS.find(t => doughG <= t[0] * 1.02)!;
   // One oil figure for the step and the shopping list (round 49, 3).
   const tbsp = trayOilTbsp('focaccia', doughG) ?? 1;
   // The recipe's oil belongs to the dough (breadProfiles: pan oil is separate), so the tray's is extra, never taken from it.

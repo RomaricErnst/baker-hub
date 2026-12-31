@@ -2554,6 +2554,8 @@ export default function ToppingSelector({ calmForward, bakeLine, doughMixed, for
                         <span style={{ fontSize: '12px', color: '#6B4423', fontFamily: 'var(--font-ui)' }}>→</span>
                       </div>
                     );
+                    // Round 142 (Inès: "adjust in My choices" for balls already shaped, and My choices refused): nothing to add there.
+                    if (doughMixed && !onAddBalls) return null;
                     return (
                       <div
                         onClick={() => { closeSummary(); onGoToMyDough?.(); }}

@@ -82,6 +82,9 @@ export function finalizeJournalRemoval(): void {
 /** Each part of the app reports where it is ('page': section and home, 'menu': the menu page). A change after a
  *  removal is the next navigation, which ends Undo; `rebase` records a move the removal itself caused. */
 export function noteJournalNavigation(part: string, key: string, rebase = false): void {
+  // Round 141 (Ruth, 67: she deleted the wrong bake, looked in Menu › My bakes, and Undo was gone everywhere): looking in the
+  // menu is not leaving; My bakes shows the removed bake with its Undo.
+  if (part === 'menu') return;
   navigation[part] = key;
   // The removal itself moved this part (the draft on screen went with the bake): not a navigation.
   if (rebase && pending) { pending.at[part] = key; return; }

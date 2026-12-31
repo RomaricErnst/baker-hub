@@ -130,7 +130,7 @@ test('3: the out-of-fridge line says what to do, on the Recipe and on the take-o
   assert.doesNotMatch(page, /sans elle|without it\)/);
   assert.equal((page.match(/takeOutNote=\{shortOutLine\?\?undefined\}/g) || []).length, 2);
   const guide = read('app/components/BakeGuide.tsx');
-  assert.match(guide, /\{takeOutNote && hasCold && <p data-short-out/);
+  assert.match(guide, /\{takeOutNote && hasCold && !\(schedule\.divideBallTime .*? && <p data-short-out/);
   const { bakerHours } = require('../app/utils/yeastEntry.ts');
   assert.equal(bakerHours(1), '1 h');
 });

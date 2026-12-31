@@ -57,7 +57,8 @@ import { starterFeedToMixHours } from '../lib/starterTiming';
 import { mixerDoughCapacity, suggestedMixingBatchCount } from '../utils/mixingBatches';
 import { doughShoppingItems as buildDoughShoppingItems, yeastShoppingName, yeastBuyingHint, breadFinishShopping, flourPartIds, trayOilGrams, trayOilHint, type TrayOil } from '../lib/doughShopping';
 import { trayOilTbsp, traySizeInUse } from '../utils/panPizza';
-import { isPanPizzaStyle } from '../utils/panPizza';
+import { isPanPizzaStyle, countForStyle, countChangeWords } from '../utils/panPizza';
+import { softRiseCut, softRiseWords } from '../utils/softRise';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
 import { loafTin } from '../utils/loafTin';
 import { LEAN_BREAD_STYLES, leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
@@ -3935,6 +3936,8 @@ export default function Home() {
     const at=Date.now();
     if(!eatTime||!recipe){request.done();return;}
     const commercial=!!commercialMethod&&yeastType!=='sourdough'&&(request.kind==='preferment'||request.kind==='mix');
+    // Round 141 (Ruth: tapped at 7:58pm for 8:00pm, forgotten; at 8:33pm "Have you started the dough?"): a start on plan is recorded.
+    if(request.kind==='mix'&&recordedOnPlan(at,+startTime)){snapshotStartNow('mix');recordMixAt(at,true);return;}
     if(!commercial){
       // A starter step (or any other first step) the plan can take: as before. Further off: keep the plan, or plan from now.
       if(Math.abs(at-request.plannedAt)<=2*3600000){snapshotStartNow(request.kind);request.done();return;}
@@ -4266,12 +4269,11 @@ export default function Home() {
    *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
   const shortRise = useMemo(() => {
     try {
-      if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough' || !['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey)) return null;
+      if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough') return null;
       const exit = schedule.coldRetard2End ?? (schedule.coldRetardHours > 0 ? schedule.coldRetardEnd : null);
-      if (!exit) return null;
-      const free = buildSchedule(startTime, eatTime, [], kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), freeExit = free.coldRetard2End ?? free.coldRetardEnd;
-      const outH = (+eatTime - +exit) / 3600000, freeH = freeExit ? (+eatTime - +freeExit) / 3600000 : 0;
-      if (!(outH <= freeH * 0.75)) return null;
+      const cut = softRiseCut({ exit, start: startTime, bake: eatTime, styleKey, kitchenTemp, preheatMin: planPreheatMin, mixerType, numItems, mixingBatches: selectedMixingBatches, planLadder });
+      if (!exit || !cut) return null;
+      const { outH, freeH } = cut;
       const bake = new Date(Math.round((+exit + freeH * 3600000) / 900000) * 900000);
       // Round 133 (Sofia: "5 h is ideal. Bake at 1:00pm" put the fridge at midnight, in the sleep she had entered): only a bake
       // whose own plan is clear of her busy times and gives the rise more time; the nearest to the ideal one, else nothing.
@@ -5353,7 +5355,9 @@ export default function Home() {
     // bake's count (its most recent one on this device); else the style's default.
     const lastCount = (() => { try { return listJournal().filter(e => e.styleKey === sk && e.id !== journalId && e.session?.recipeGenerated && Number.isInteger(e.numItems) && e.numItems > 0)
       .sort((x, y) => y.updatedAt - x.updatedAt)[0]?.numItems; } catch { return undefined; } })();
-    if (!(qtyChosen && bakeType === 'pizza')) setNumItems(lastCount ?? getBreadProtocol(sk)?.portions.count ?? STYLE_BALL_DEFAULTS[sk] ?? (bakeType === 'bread' ? 1 : tab === 'custom' ? 8 : 4));
+    // Round 142: from one pizza each to a tray to share (or back), the count is said in the new style's pieces.
+    if (qtyChosen && bakeType === 'pizza') setNumItems(countForStyle(numItems, styleKey, sk, isPanPizzaStyle(sk) ? ALL_STYLES[sk].ballW : itemWeight));
+    else setNumItems(lastCount ?? getBreadProtocol(sk)?.portions.count ?? STYLE_BALL_DEFAULTS[sk] ?? (bakeType === 'bread' ? 1 : tab === 'custom' ? 8 : 4));
     if (STYLE_HAS_DIAMETER.includes(sk)) {
       const defaultD = STYLE_DEFAULT_DIAMETER[sk] ?? 30;
       setPizzaDiameter(defaultD);
@@ -7834,7 +7838,10 @@ export default function Home() {
     if(guideClock){
       const under=mixStarted?mixExecution??execution:prefStarted?execution:null;
       // Only on the started step itself: on Saturday the take-out read Friday's "Started 7:15pm" (round 117).
-      if(under&&guideClock.at-under.actualAt<=RECORDED_ON_PLAN_MS&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
+      if(under&&guideClock.at-under.actualAt<=RECORDED_ON_PLAN_MS&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS)){
+        // Round 142: a dough that began with flour and water began before its starter went in.
+        const flour=mixStarted?schedule?.availabilityActions?.find(a=>a.id==='autolyse')?.at:undefined;
+        return {text:`${fr?'Début':'Started'} ${formatClock(new Date(flour&&+flour<under.actualAt?+flour:under.actualAt),locale)}`,due:true};}
       if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until a later step has come (round 126)
       if(barWait&&barNowLine?.due&&barNext)return dueLine(barNext.title);
       if((guideClock.kind==='now'||guideClock.at<=now)&&!barWait)return dueLine(guideClock.title);
@@ -7994,7 +8001,9 @@ export default function Home() {
     if (own === null || own <= awayH) return null;
     const fits = pool.filter(k => k !== styleKey).map(k => ({k, h: shortestHours(k, kitchenTemp)})).filter((c): c is {k: string; h: number} => c.h !== null && c.h <= awayH && c.h < own);
     const pick = fits.sort((a, b) => b.h - a.h)[0];
-    return pick ? {key: pick.k, name: styleDisplayName(pick.k as StyleKey)} : null;
+    if (!pick) return null;
+    const next = bakeType === 'pizza' ? countForStyle(numItems, styleKey, pick.k, ALL_STYLES[pick.k as StyleKey].ballW) : numItems;
+    return {key: pick.k, name: styleDisplayName(pick.k as StyleKey), note: next !== numItems && qtyChosen ? countChangeWords(numItems, pick.k, next, fr) : undefined};
   })();
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,pizzasBaked,ovenType,itemWeight), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
@@ -8831,7 +8840,7 @@ export default function Home() {
                   </div>}
                   {breadReady&&!simpleDecisionPending&&<FitLine data-bread-ready wrapLast variants={breadReady.variants} spoken={breadReady.spoken} style={{margin:0,fontSize:14,color:'var(--ash)'}}/>}
                   </div>}
-                  {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`${bakerHours(shortRise.outH)} de pousse après le frigo\u00a0; ${bakerHours(shortRise.freeH)} idéalement.`:`${bakerHours(shortRise.outH)} to rise after the fridge; ${bakerHours(shortRise.freeH)} is ideal.`}{' '}
+                  {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{`${softRiseWords(shortRise.outH,shortRise.freeH,fr,bakerHours)}.`}{' '}
                     <button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button></p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
@@ -9575,7 +9584,9 @@ export default function Home() {
                     const applyYeast=(idy:number)=>{setYeastEntryIssue(null);setYeastPctOverride(idy);if(fridgeTimeH!==undefined){setFridgeTimeH(undefined);setFridgeTimeNote('fridgeCleared');}else setFridgeTimeNote(null);setPlanReplanPending(true);};
                     // One helper line, none while a statement shows (round 8, S3).
                     // Round 13 (item 7): "less yeast, longer rise" only when less than the calculated amount was entered.
-                    const lessDough = yeastPctOverride!==undefined&&calcYeast?.idyPct!==undefined&&yeastPctOverride<calcYeast?.idyPct-1e-9;
+                    const lessDough = yeastPctOverride!==undefined&&calcYeast?.idyPct!==undefined&&yeastPctOverride<calcYeast?.idyPct-1e-9
+                      // Round 142 (Luca: "a longer rise" for a dough kneaded ten hours later, out of the fridge): only when it does start no later.
+                      &&!(()=>{const mine=eatTime&&autoPlan?planEntryFor(blocks,eatTime):null;return !!mine&&+mine.times.start>+autoPlan!.times.start+60000;})();
                     // Round 17 (finding 6): "a longer biga" only when the plan's preferment is longer than the calculated plan's
                     // (a biga held at its storage's shortest window stays 24 h whatever the amount).
                     const lessPref = prefEntered!==undefined&&calcYeast?.pref?.type===pref&&prefEntered<calcYeast?.pref.pct-1e-9&&(!autoPlan||prefOffsetH>autoPlan.times.prefHours+0.01);

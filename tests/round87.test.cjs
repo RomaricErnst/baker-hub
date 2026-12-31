@@ -30,13 +30,17 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/[ \t\n]+/g, ' ');
 const browse = (locale, props) => renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale, messages: messages[locale], timeZone: 'Asia/Singapore' }, React.createElement(B.default, { onChoose() {}, onGeneric() {}, onScan() {}, recommendedIds: [], riseChips: true, styleKey: 'neapolitan', ...props })));
 
 // What the browser lists (round 58: research additions have no photo yet).
-const cat = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || f.addedRound === 58));
+const cat = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || !!f.addedRound));
 const by = id => FLOUR_DB.find(f => f.id === id);
 const count = (set, chip) => { const o = { published: 0, estimated: 0, unknown: 0, short: 0 }; for (const f of set) { const e = D.durationEvidence(f, { chip }); o[e.group]++; if (e.group === 'estimated' && e.ladder[1] < D.CHIP_WINDOW[chip][0]) o.short++; } return o; };
 
 test('counts: the audit\'s, plus GMI Pizza Moderna published; round 89\'s evidence clean-up', () => {
+  // Round 141: the audit's counts stay on the products it judged; the 40 added since are counted apart.
+  const all = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || !!f.addedRound)), cat = all.filter(f => f.addedRound !== 141);
   // Round 89: Caputo Cuoco folded into Caputo Saccorosso (300 → 299 listed).
   assert.equal(cat.length, 299);
+  assert.equal(all.length, 339);
+  assert.deepEqual(count(all.filter(f => f.addedRound === 141), 'overnight'), { published: 0, estimated: 2, unknown: 38, short: 0 });
   // Audit: overnight 16/211/73; 2–3 days 15/98/113/74 (V/E/E✗/U). Pizza Moderna moves E → V in both (round 87: 17/210/73,
   // 16/210/74). Round 89 (owner decisions 1, 3, 5): Petra 1 and 5072 E → V (the mill's sheet via Marchi, "fino a oltre
   // 48 ore"); importer/retailer hours never published: Pasini Verde and Dallagiovanna La Napoletana V → E, Fazer 00 V → U
@@ -54,7 +58,7 @@ test('counts: the audit\'s, plus GMI Pizza Moderna published; round 89\'s eviden
   assert.deepEqual(count(q('Petra'), 'days'), { published: 7, estimated: 2, unknown: 0, short: 0 }); // round 89: Petra 1 and 5072 published
 });
 
-test('one judge: the group and the badge agree for all 299 products × 3 durations; green only from published hours', () => {
+test('one judge: the group and the badge agree for all 339 products × 3 durations; green only from published hours', () => {
   const asks = [{ chip: 'overnight' }, { chip: 'days' }, { coldH: 17 }];
   for (const f of cat) for (const ask of asks) for (const locale of ['en', 'fr']) {
     const ev = D.durationEvidence(f, ask), b = D.durationBadge(ev, ask, locale);
@@ -140,7 +144,7 @@ test('the list: two chips; groups in order; the show-all row; the empty verified
     assert.ok(!none.includes('data-fit-kind="estimated'), 'no estimate shown without a chip or a plan');
     const ov = browse(locale, { band: 'overnight' });
     assert.ok(text(ov).includes(fr ? 'Durée publiée pour une nuit au froid (16)' : 'Published for a night in the fridge (16)')); // round 89: 17 → 16
-    assert.ok(text(ov).includes(fr ? 'Afficher tous les résultats (299)' : 'Show all results (299)')); // round 89: Cuoco folded
+    assert.ok(text(ov).includes(fr ? 'Afficher tous les résultats (339)' : 'Show all results (339)')); // round 89: Cuoco folded
     assert.ok(!ov.includes('data-duration-group="estimated"'), 'groups 2 and 3 behind the row');
     assert.equal((ov.match(/data-fit-kind="published"/g) || []).length, 16);
     // A plan: the tag reads against the dough's fridge hours; no "Fine for this plan" and no mix-to-bake hours.

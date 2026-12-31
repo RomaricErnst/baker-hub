@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 test('a late take-out moves the bake once: the lead is held to the full rise after the fridge', () => {
   const g = read('app/components/BakeGuide.tsx');
-  assert.match(g, /Math\.min\(bake - exit, fullH \* 3600000\)/);
+  assert.match(g, /Math\.min\(bake - exit, tickedAt\[`outfor:\$\{exit\}`\] \?\? Infinity, fullH \* 3600000\)/);
   // Ben: bake 1:45pm, planned out 8:00am, ticked 10:15am. With the lead held to 3.5 h the asked time stays 1:45pm.
   const H = 3600000, next = (ticked, bake, exit, fullH) => Math.round((ticked + Math.min(bake - exit, fullH * H)) / 900000) * 900000;
   const first = next(10.25 * H, 12.25 * H, 8.75 * H, 3.5);

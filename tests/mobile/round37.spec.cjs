@@ -115,7 +115,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
    const faster=page.locator('[data-faster-style]:visible');
    await expect(faster).toHaveAttribute('data-faster-style','pan');
-   await expect(faster).toContainText(L(/^Make it faster: .+, ready by 3:00pm$/,/^Plus rapide : .+, prête pour 15h00$/));
+   await expect(faster).toContainText(L(/^Make it faster: .+, ready by 3:00pm( \d pans? instead of \d pizzas)?$/,/^Plus rapide : .+, prête pour 15h00( \d moules? au lieu de \d pizzas)?$/));
    // One brown button at most on screen while the sheet is open, and the option is not it.
    expect(await faster.evaluate(b=>getComputedStyle(b).backgroundColor)).not.toBe('rgb(107, 68, 35)');
    await noOverflow(page);

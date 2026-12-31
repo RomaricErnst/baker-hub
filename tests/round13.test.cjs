@@ -159,7 +159,7 @@ test('item 7: a suggested amount has no night step when one exists', () => {
 test('item 7: small texts and displays', () => {
   // "less yeast, longer rise" only when less than the calculated amount was entered.
   // Round 15: the calculated amount is derived for the current inputs (calcYeast).
-  assert.match(page, /const lessDough = yeastPctOverride!==undefined&&calcYeast\?\.idyPct!==undefined&&yeastPctOverride<calcYeast\?\.idyPct-1e-9;/);
+  assert.match(page, /const lessDough = yeastPctOverride!==undefined&&calcYeast\?\.idyPct!==undefined&&yeastPctOverride<calcYeast\?\.idyPct-1e-9\n/);
   assert.match(page, /'Your timing follows this amount\.'/);
   // A rise of a few minutes is not its own guide step.
   assert.match(guide, /const briefBulk = !isSourdough && schedule\.bulkFermHours < 0\.25/);

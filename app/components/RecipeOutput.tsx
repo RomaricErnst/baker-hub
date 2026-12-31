@@ -569,7 +569,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
   // dough's main liquid): the eggs and milk go in cold, straight from the fridge, as the water line says for the water.
   const coldLiquids = !!enrichment && kitchenTemp >= 26 && typeof waterTemp === 'number' && waterTemp < kitchenTemp - 2;
   const coldNote = locale === 'fr' ? 'froids, sortis du réfrigérateur' : 'cold, straight from the fridge';
-  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} vol={key === 'eggs' ? undefined : key} volG={enrichment[key]} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={pctView ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
+  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} vol={key === 'eggs' ? undefined : key} volG={enrichment[key]} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : key === 'butter' ? (locale === 'fr' ? 'mou : hors du frigo 1 h avant' : 'soft: out of the fridge 1 h before') : undefined} advancedPct={pctView ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
   // Sourdough starter accounting: half the starter is flour, half water
   // (100% hydration). Subtract from the main-dough amounts so the card's
   // total actually tallies. Preferment mode has its own accounting already.
@@ -778,7 +778,10 @@ export default function RecipeOutput({ coolNote, overnightNote,
   // Round 121 (p2: 35 / 35 / 35 g here, 12 / 48 / 48 g in "Prepare the starter"): the levain is built by the plan's own
   // final feed, at that feed's ratio.
   const buildRatio = sharedStarterFeed?.ratio ?? finalFeedRatio(starterEvents, mixingTime) ?? feedRatio ?? 1;
-  const stages = staged ? recipeStages(result, buildRatio) : [];
+  // Round 142 (Dev: "Levain build" to make at 1:00pm for a 1:30pm dough): with no feed ahead of the mix the starter is the one the
+  // baker already fed, so there is nothing to build.
+  const starterFed = sdActive && !!starterEvents && !sharedStarterFeed && !starterEvents.some(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mixingTime || +e.time <= +mixingTime));
+  const stages = staged ? recipeStages(result, buildRatio).filter(s => !(starterFed && s.key === 'levain')) : [];
   const yeastDoses = pf ? stageYeastDoses([pf.prefYeastGrams, pf.finalYeastGrams ?? 0], locale) : null;
   const custom = mode === 'custom';
   const pctOf = (g: number) => pctView ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
@@ -869,7 +872,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
         }
         // The levain's % is the % it was sized from (round 9, S4): its grams are rounded to 5 g, so grams ÷ flour moved
         // with the flour's weight (15.9 % Manitoba, 16.5 % all-purpose) though no flour changes the starter.
-        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={pctView && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} vol="starter" volG={row.grams} />;
+        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={pctView && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={starterFed ? (locale === 'fr' ? 'De votre dernier rafraîchi, bien actif' : 'From your last feed, ripe and bubbly') : jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} vol="starter" volG={row.grams} />;
     }
   };
   const chillAt = stagedPref && mixingTime ? poolishCoolingAt(mixingTime, result) : null;

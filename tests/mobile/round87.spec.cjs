@@ -45,7 +45,7 @@ const shot=async(page,name,at)=>{if(!SHOTS)return;if(at)await at.first().evaluat
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
- test(`${lang}: T65 typed + Overnight: four published first, "Show all T65 results (20)" opens estimated (6) and unknown (10)`,async({page})=>{
+ test(`${lang}: T65 typed + Overnight: four published first, "Show all T65 results (26)" opens estimated (6) and unknown (16)`,async({page})=>{
   await open(page,lang);
   await expect(page.locator('[data-rise-chip]')).toHaveCount(2);
   await expect(page.locator('[data-rise-chip="day"]')).toHaveCount(0);
@@ -64,17 +64,17 @@ for(const lang of ['en','fr']){
   expect(col).toBe(ash);
   await expect(page.locator('[data-duration-group="estimated"]')).toHaveCount(0);
   const all=page.locator('[data-duration-show-all]');
-  await expect(all).toContainText(L('(20)','(20)'));
-  expect(await all.textContent()).toContain(L('Show all T65 results (20)','Afficher tous les résultats T65 (20)'));
+  await expect(all).toContainText(L('(26)','(26)'));
+  expect(await all.textContent()).toContain(L('Show all T65 results (26)','Afficher tous les résultats T65 (26)'));
   expect((await all.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await oneLine(all.locator('.bh-one-line'));
   await noOverflow(page);
   await shot(page,`t65-overnight-${lang}`,page.locator('[data-duration-group="published"]'));
   await all.tap();
   await expect(groupRows(page,'estimated')).toHaveCount(6);
-  await expect(groupRows(page,'unknown')).toHaveCount(10);
+  await expect(groupRows(page,'unknown')).toHaveCount(16);
   await expect(page.locator('[data-duration-group="estimated"] .bh-one-line, [data-duration-group="estimated"] [data-fit-level]').first()).toContainText(L('Other results (6)','Autres résultats (6)') /* round 90 (3) */);
-  await expect(page.locator('[data-duration-group="unknown"]').first()).toContainText(L('Duration unknown (10)','Durée inconnue (10)'));
+  await expect(page.locator('[data-duration-group="unknown"]').first()).toContainText(L('Duration unknown (16)','Durée inconnue (16)'));
   // Estimated W only (Celnat T65): grey, never green.
   const celnat=rowOf(page,'Celnat T65 Bio').locator('[data-flour-fit]');
   await expect(celnat).toHaveText(L('Estimated to hold a night','Devrait tenir une nuit (estimation)'));
