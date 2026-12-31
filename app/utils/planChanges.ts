@@ -60,6 +60,10 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   const out: PlanChange[] = [];
   if (before.bake !== undefined && after.bake !== undefined && q(before.bake) !== q(after.bake))
     out.push({ kind: 'bake', key: 'bake', text: `${fr ? 'Enfourner' : 'Bake'} ${when(q(after.bake), null, locale)} (${was} ${when(q(before.bake), q(after.bake), locale)})` });
+  // Round 144 (Luca: a biga due in 16 minutes, never announced): a preferment the plan did not have comes before what moved.
+  const newPref = after.steps.find(a => /^pref/.test(a.key) && !before.steps.some(b => /^pref/.test(b.key) && b.label === a.label));
+  const prefChange: PlanChange | null = newPref ? { kind: 'step', key: newPref.key, text: `${newPref.label} ${when(q(newPref.at), null, locale)}` } : null;
+  if (prefChange) out.push(prefChange);
   const moved = matchSteps(before.steps, after.steps).filter(([b, a]) => q(b.at) !== q(a.at)).sort((x, y) => x[1].at - y[1].at);
   // Round 50 (8): a small bake change that moves the starter by half a day says why, once, on the first starter step that
   // moved (Chicago: 7:30 → 8:30pm moved the take-out from 6:30am to 6:15pm).
@@ -85,7 +89,8 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
     const text = after.fridgeH <= 0 ? `${fr ? 'sans frigo' : 'no fridge'} (${was} ${h(before.fridgeH)})`
       : before.fridgeH <= 0 ? `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${fr ? 'aucun avant' : 'none before'})`
       : `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})`;
-    if (h(before.fridgeH) !== h(after.fridgeH)) out.push({ kind: 'fridge', key: 'fridge', text });
+    // Round 144 (Luca: the lost fridge hidden in "and 4 more"): a fridge lost or gained is said before the times that follow it.
+    if (h(before.fridgeH) !== h(after.fridgeH)) out.splice(after.fridgeH <= 0 || before.fridgeH <= 0 ? out.findIndex(c => c.kind === 'step' && c !== prefChange) >>> 0 : out.length, 0, { kind: 'fridge', key: 'fridge', text });
   }
   if (before.yeastStages && after.yeastStages && before.yeastStages.name === after.yeastStages.name) {
     const name = after.yeastStages.name;

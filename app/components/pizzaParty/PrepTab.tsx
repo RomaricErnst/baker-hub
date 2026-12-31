@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier } from '../../lib/toppingDatabase';
-import { usEnglish } from '../../utils/units';
+import { usEnglish, storedUnits, weightUnits } from '../../utils/units';
 import { toppingBuyName } from '../ToppingSelector';
 import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
@@ -13,6 +13,9 @@ import { readerText } from '../../utils/readerText';
 import { PREP_GROUPS, prepGroup } from '../../utils/prepGroup';
 
 function formatQty(amount: number, unit: string, locale: string): string {
+  // Round 144 (Nok, twice: 125 g to prepare, 104 g on the pizza's card): what the pizzas use, as their cards say; only the list
+  // rounds up to what is bought.
+  if ((unit === 'g' || unit === 'ml') && !(locale !== 'fr' && weightUnits(storedUnits()) === 'imperial')) return `${Math.max(1, Math.round(amount))}\u00a0${unit}`;
   return shopQty(amount, unit, locale);
 }
 

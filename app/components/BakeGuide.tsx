@@ -46,7 +46,7 @@ import { WOOD_OVEN_FAQ, WOOD_FIRE_GUIDE, WOOD_FIRE_SOURCES } from '../lib/woodOv
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol, ROLL_LATE_BREADS, rollTitle } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
-import { leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { LOAF_RECOVERY_MIN, leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { withLoafTin } from '../utils/loafTin';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
@@ -2236,6 +2236,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // step, the first pending step is "Next" (16 Nov 2026 review; 18 Nov 2026 retention round 3).
   // The oven is its own moment after Preparation: at the preheat time the bar says "Now: Preheat the oven"
   // and Preparation leads on to Baking & serving. Once the bake is three hours past, nothing is marked.
+  const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
   const clockSteps = (): ClockStep[] => {
     if (!stepTimesCtx) return [];
     const timed = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n]);
@@ -2243,7 +2244,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return [...timed.filter(([n]) => stepPhaseOf(n) === 'preparation'), ...cooking]
       .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
         const mix = stepPhaseOf(n) === 'preparation' && !!stepKinds.current.get(n)?.mixing;
-        const done = stepIsDone(n), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
+        // Round 144 (Inès, twice: cooling ticked, and a reload said "Now: Bake the brioche"): a bread ticked as cooled was baked.
+        const done = stepIsDone(n) || (stepPhaseOf(n) === 'cooking' && !!coolStep && stepIsDone(coolStep)), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
         // Round 113: started, not done: it is the one to do until the next fold or action, never done by the clock.
         const under = !done && ((mix && mixStarted) || (!!stepKinds.current.get(n)?.firstAction && prefStarted));
         // Round 143 (Nok, Dev, Greg: one start asked for two taps, and Home kept Fold 1 back until the second): a start stays the
@@ -2251,7 +2253,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         const holdUntil = under ? Math.min(startedUntil(at, mix ? mixAskAfterMs : undefined), ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > at).map(a => +a.at)) : Infinity;
         return { step: n, at, phase: stepPhaseOf(n), ...(under ? { started: true, ...(Number.isFinite(holdUntil) ? { holdUntil } : {}) } : {}), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix, askAfterMs: mixAskAfterMs } : {}) }; });
   };
-  const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
   const coolingFrom = (now: number): number | null => {
     if (!isBread || servedWarm || !coolStep || stepIsDone(coolStep) || now < +schedule.bakeStart) return null;
     const out = breadOutAt(styleKey, pieceWeight, schedule.bakeStart);
@@ -2286,6 +2287,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 133 (Aisha, Tom, Pierre: Home "Cool the brioche", the bar "Now: Bake the brioche"): a bread out of the oven by the
     // plan, or its bake ticked, is cooling, as on Home (`breadCoolingNow`).
     if (coolingFrom(now)) mark = { step: coolStep, kind: 'now', held: false };
+    // Round 144 (Dev, twice: Home "Now: Shape the loaf and refrigerate", the bar on that page "Now: Refrigerate"): what is not
+    // shaped cannot go into the fridge, so an unticked shaping just before it leads, as on Home.
+    if (mark.kind === 'now' && !stepIsDone(mark.step)) { const all = clockSteps(), at = all.find(st => st.step === mark.step)?.at ?? 0, before = all.filter(st => st.action && st.at < at && at - st.at <= 45 * 60000).sort((a, b) => b.at - a.at)[0];
+      if (before && !before.done && isShapingTitle(stepRefs.current[before.step]?.dataset.guideTitle ?? '')) mark = { ...mark, step: before.step }; }
     const { step, kind, held } = mark;
     return { step, kind, held, mixAsked: !!unmixed?.due, ...(unmixed?.aside ? { mixAside: { step: unmixed.step.step, ask: unmixed.ask } } : {}), cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
@@ -4065,7 +4070,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           duration={finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
-          {takeOutNote && hasCold && !(schedule.divideBallTime && schedule.coldRetardEnd && !schedule.coldRetard2End && +schedule.divideBallTime >= +schedule.coldRetardEnd) /* round 141: out and shaped already, on this very page */ && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
+          {takeOutNote && hasCold && Date.now() <= +(schedule.coldRetard2End ?? schedule.coldRetardEnd ?? Infinity) + 15 * 60000 /* round 144: "it has 1 h 45" for a loaf taken out late */ && !(schedule.divideBallTime && schedule.coldRetardEnd && !schedule.coldRetard2End && +schedule.divideBallTime >= +schedule.coldRetardEnd) /* round 141: out and shaped already, on this very page */ && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
           {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
           {/* Round 127 (Grace: 8 balls shaped, 6 pizzas chosen, all 8 on the counter). */}
@@ -4239,7 +4244,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               ovenType === 'wood_fired' ? 'preheat.woodBread.steps' :
               'preheat.standardBread.steps'
             ) as { bold: string; note: string }[]).filter((_, index) => !(ovenType === 'steam_oven' && index === 1 && preheatTimed)))} />
-          ) : panGuide ? <Steps items={ovenSteps(panGuide.preheat[l])} /> : ovenType === 'pizza_oven' ? (
+          ) : panGuide ? <Steps items={ovenSteps(panGuide.preheat[l]).filter(step => !(preheatTimed && /^(Allow 45 min|Comptez 45 min)/.test(step.bold))) /* round 144: the time line gives it */} /> : ovenType === 'pizza_oven' ? (
             // Round 81 (owner: one sentence per fact): the floor check is said once, as the Bake step's launch condition
             // (the masonry oven's "let it recover between pizzas" goes with it); "Allow 30–45 min" goes when the time line
             // gives the duration, its reason then under that line (`preheatReason`).
@@ -4440,6 +4445,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               : clean ? (l === 'fr' ? `Tranches tièdes après 1\u00a0h, plus nettes après ${clean / 60}\u00a0h.` : `Warm slices after 1 h, cleanest after ${clean / 60} h.`)
               : (l === 'fr' ? `Comptez environ ${range} avant de trancher.` : `Allow about ${range} before slicing.`),note:''},
           ]}/></Section><p style={{marginTop:16,fontSize:17,lineHeight:1.4}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : clean ? (l === 'fr' ? 'Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher.' : 'For clean slices, the loaf no longer feels warm underneath.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
+        })()}
+        {/* Round 144 (Greg: two loaves, one Dutch oven, and nothing after the first): the loaves still to bake. */}
+        {nextLoadMin && Date.now() < +schedule.bakeStart + ((numItems - 1) * nextLoadMin + nextLoadMin - LOAF_RECOVERY_MIN) * 60000 && (() => {
+          const k = Math.min(numItems - 1, Math.max(1, Math.ceil((Date.now() - +schedule.bakeStart) / (nextLoadMin * 60000) - (nextLoadMin - LOAF_RECOVERY_MIN) / nextLoadMin)));
+          const at = roundToQuarter(new Date(+schedule.bakeStart + k * nextLoadMin * 60000)), out = roundsTakeOut && 'takeOutMin' in roundsTakeOut ? new Date(+at - roundsTakeOut.takeOutMin * 60000) : null;
+          return <p data-next-load style={{ margin: '12px 0 0', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? `Pain ${k + 1}\u00a0: au four vers ${formatClock(at, _fmtLocale)}.` : `Loaf ${k + 1}: into the oven at about ${formatClock(at, _fmtLocale)}.`}</strong>{out && Date.now() < +at ? (l === 'fr' ? ` Sortez-le du frigo à ${formatClock(out, _fmtLocale)}.` : ` Take it out of the fridge at ${formatClock(out, _fmtLocale)}.`) : ''}</p>;
         })()}
         {!breadProtocol && <StepExtras tips={null} faqKey="cool" coachStepId="cool" coachTitle={l === 'fr' ? 'Refroidissement' : 'Cooling'} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} locale={l} ovenType={ovenType} />}
         {fillingsAction}

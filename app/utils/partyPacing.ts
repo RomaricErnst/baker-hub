@@ -20,6 +20,13 @@ export function finishMinutesPerPizza(ovenType: string | null | undefined): numb
   return minutesPerPizza(ovenType) + (ovenType === 'home_oven_steel' || ovenType === 'pizza_oven' ? 2 : 0);
 }
 
+/** Round 144 (Luca: "Pizzas out ~1:10–1:25pm" beside "bake 12–15 min; one pan at a time"): a tray or pan pizza's own minutes, as
+ *  its bake step gives them (`panPizza.ts`); null for a round pizza, or when the pans may bake side by side. */
+export function trayBakeMinutes(styleKey: string | null | undefined, ovenType: string | null | undefined): number | null {
+  if (styleKey !== 'roman' && styleKey !== 'pan') return null;
+  return ovenType === 'pizza_oven' ? 12 : 15;
+}
+
 export interface PartyPacing {
   /** Pizzas per wave, served together. */
   wave: number;

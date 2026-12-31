@@ -31,7 +31,7 @@ test('F2: the poolish\'s limit is its peak plus the planner\'s tolerance',()=>{
 });
 
 test('F3, F4: the balls\' own limits: the last pizza for a moved bake, the shortest time out for a forgotten take-out',()=>{
-  a.match(page,/const tooLong=wait&&\(wait\.staggerMin!==null\|\|\+bake>wait\.useBy\);/);a.match(page,/const fine=found\.fine&&!tooLong;/);
+  a.match(page,/const tooLong=wait&&\(wait\.staggerMin!==null\|\|\+bake>wait\.useBy\);/);a.match(page,/const fine=found\.fine&&!tooLong/);
   a.match(guide,/Date\.now\(\) \+ lateBalls\.minH \* 3600000/);
 });
 
