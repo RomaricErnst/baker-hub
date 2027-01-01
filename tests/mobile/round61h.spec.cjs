@@ -119,29 +119,9 @@ for(const lang of ['en','fr']){
    // 4. Bake day: the strip's Now tick, then (in live Preparation) the button, once each.
    await reopenAt(page,SGT('2026-12-11T15:00'),fr);
    await expect(page.locator('section[data-direct-step]:visible [data-strip-now]').first()).toBeVisible();
-   // Round 70 (A): both are first shown on bake day, so whichever control is on screen first leads (POINTER_ORDER puts
-   // the button first when both are ready: WebKit CI on combo4; Chromium had the strip in view first). One each.
-   const STRIP=L('Where your dough is now — the dot is now','Où en est votre pâte — le point, c’est maintenant');
-   const BUTTON=L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment');
-   // Round 78: Preparation's bottom button no longer follows the bake (it is "Next step ›", the next step in order), so the
-   // button's pointer has no control to point at there: only the strip's shows.
-   void BUTTON;
-   // Round 114: the strip is on the step's page, under which "Have you mixed the dough?" stands; a pointer never shows over
-   // an open question (round 110), so the mix is answered first.
-   await require('./answer-mix.cjs').answerMixOnStep(page,6000);
-   // Round 118 (2): the balls' fridge step was never ticked either, and is asked once: another open question.
-   const fridge=page.locator('[data-fridge-yes]:visible').first();
-   await fridge.waitFor({timeout:6000}).then(()=>fridge.tap()).catch(()=>{});
-   await scrollUntilPointer(page); // round 108: once no title or control is under the bar
-   await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
-   await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');
-   await coversNothing(page);
-   p=await pointerShown(page,'strip',STRIP,`strip-${lang}-${w}`);
-   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
-   await toSection(page,fr?/^Préparation/:/^Preparation/);
-   await page.waitForTimeout(1500);
-   await expect(page.locator('[data-pointer]')).toHaveCount(0);
-   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_pointers_v1')||'[]'))).toEqual(['bar','strip']); // round 108: no Menu pointer
+   // Round 145: the strip has no hint any more (its title above, its links below: no clear place); the bar's is the only one.
+   await page.waitForTimeout(1500);await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_pointers_v1')||'[]'))).toEqual(['bar']); // round 108: no Menu pointer
    // Never again on this device.
    await reopenAt(page,SGT('2026-12-11T16:00'),fr);
    await page.waitForTimeout(1500);

@@ -8493,7 +8493,7 @@ export default function Home() {
         {/* Round 61h (owner, 14 Dec, option B): round 60's one-time card is three one-time pointers on the real controls:
             after the first recipe the bar then the Menu, Preparation's bottom button on the first visit, the strip's Now
             tick on the first bake day. One at a time (a queue), once per device (`bh_pointers_v1`). */}
-        <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome,strip:recipeGenerated&&!showProductHome}} />
+        <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome}} />{/* round 145: no hint on the strip, whose title and links leave no clear place for it */}
         {renderOvenOfferSheet()}
         {yeastSheet}
         {switchAsk && <SwitchBakeDialog fr={fr} subject={switchSubjectNow()} onAnswer={answer => { void answerSwitch(answer); }} />}

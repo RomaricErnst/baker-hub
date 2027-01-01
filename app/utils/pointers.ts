@@ -2,7 +2,7 @@
 // pointing at the real control. Replaces round 60's one-time hint card (`bh_controls_hint_v1`).
 //   bar:       after the first recipe (the top bar; the Menu's pointer went in round 108);
 //   button:    the first visit to Preparation (its brown bottom button);
-//   strip:     the first time the top bar's strip shows the Now tick (bake day).
+//   strip:     not shown since round 145 (no clear place beside it); its words stay for a device that saw it.
 // One at a time, in this order (a queue: the button and the strip never show together). Once per device: a pointer is
 // seen once shown. `bh_pointers_v1` holds the seen ids as JSON, or 'all' (every pointer seen: how the phone suite starts).
 
