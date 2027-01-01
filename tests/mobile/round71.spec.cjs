@@ -60,7 +60,7 @@ for(const lang of ['en','fr']){
   // (2) Customize: a quiet row directly under Generate (its place on phone screens: the next test).
   const cust=page.locator('[data-customize-link]');
   await expect(cust).toHaveText(L(/^Customize my bake/,/^Personnaliser ma recette/)); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
-  expect(await cust.evaluate(el=>el.previousElementSibling?.hasAttribute('data-generate-recipe'))).toBe(true);
+  await expect(page.locator('.bh-step-actions:visible [data-generate-recipe]')).toHaveCount(1); // round 145: Generate is in the bottom bar
   expect((await cust.boundingBox()).height).toBeGreaterThanOrEqual(44);
   // A scripted scroll is undone by usePageTop until the reader's first scroll (custom-equipment.spec): mark it, so
   // Playwright's scroll before the tap holds (Chromium 390 × 664 FR scrolled 29 px and tapped the moved page).

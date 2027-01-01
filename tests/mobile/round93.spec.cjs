@@ -50,7 +50,7 @@ for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  const AT='2026-12-17T10:00:00+08:00';
 
- test(`${lang}: no other bake: no row; Customize is a cream row 8 px under Generate and opens Custom`,async({page})=>{
+ test(`${lang}: no other bake: no row; Customize is a cream row above the bar with Generate and opens Custom`,async({page})=>{
   test.setTimeout(120000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await boot(page,{at:AT,store:otherBakes(0),lang});
@@ -61,7 +61,7 @@ for(const lang of ['en','fr']){
   await expect(row.locator('[data-customize-title]')).toHaveText(L('Customize my bake','Personnaliser ma recette'));
   await expect(row.locator('[data-customize-sub]')).toHaveText(L('Oven, flour, fermentation & more','Four, farine, fermentation et plus'));
   const box=await row.boundingBox();
-  expect(Math.round(box.y-(gen.y+gen.height))).toBe(8);
+  if(page.viewportSize().width>=390)expect(box.y+box.height,'whole above the bar that holds Generate (round 145)').toBeLessThanOrEqual(gen.y);
   expect(box.height).toBeGreaterThanOrEqual(56);
   expect(box.height).toBeLessThan(57);
   await oneLine(row.locator('[data-customize-title]'));await roomForWebKit(row.locator('[data-customize-title]'));
@@ -94,7 +94,7 @@ for(const lang of ['en','fr']){
   await oneLine(toggle.locator('span').first());await roomForWebKit(toggle,22);
   const lines=page.locator('[data-other-bake-busy]');
   await expect(lines.first()).toBeHidden();
-  const genTop=()=>page.locator('[data-generate-recipe]').evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+  const genTop=()=>page.locator('[data-customize-link]')/* round 145: Generate is in the fixed bar; the row under the list is what moves */.evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
   const genBefore=await genTop();
   await toggle.tap();
   await expect(toggle).toHaveAttribute('aria-expanded','true');

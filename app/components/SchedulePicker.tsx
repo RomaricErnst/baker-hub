@@ -1,4 +1,5 @@
 'use client';
+import PageCover from './PageCover';
 import OpensHere, { Tick } from './Chevron';
 import { SOFT_RISE_STYLES, softRiseCut, softRiseWords } from '../utils/softRise';
 import { StepSign } from './StepSign';
@@ -302,6 +303,8 @@ interface SchedulePickerProps extends WarmupInputs {
   /** Bake-time question: a clash is answered once, in a sheet opened by Create my recipe (or the edit's return). */
   decisionSheet?: boolean;
   /** On the Recipe's plan: only the editor for this step, "Update recipe" to apply; onClose when it closes. */
+  /** Round 145: the photo the bake-time question sits on (the oven's). */
+  cover?: string;
   planInline?: { focus: 'mix' | 'pref'; applyLabel: string; onClose: () => void };
   /** Whether the baker has answered the starter's place and activity; unanswered shows no choice. */
   starterLocationAnswered?: boolean;
@@ -2531,7 +2534,7 @@ function nextTask(fn: () => void) {
 let leavingRatio: { ratio: 1 | 2 | 4 | 5 | 10; start: number; bake: number } | null = null;
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
 let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
-function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -5495,8 +5498,8 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
       if (hit != null) return hit;
       let n = Infinity;
       try {
-        const acts = buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
-          mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
+        const acts = withUsualShaping(() => buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
+          mixingBatches, true, solverBulkFactor(), undefined, planLadder)).availabilityActions ?? [];
         n = newNightHandsOn(acts.filter(a => +a.at >= Date.now()), effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
       if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
@@ -5510,8 +5513,8 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
       if (hit != null) return hit;
       let weight = Infinity;
       try {
-        const acts = buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
-          mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
+        const acts = withUsualShaping(() => buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
+          mixingBatches, true, solverBulkFactor(), undefined, planLadder)).availabilityActions ?? [];
         weight = newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
       if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
@@ -10814,7 +10817,7 @@ function FermentedSchedulePicker({ askBake = null, onBakeAsked, madeForLine, lon
 
       {/* Bake time inputs — always visible */}
       <div style={{ marginBottom: '16px' }}>
-        <h2 className="bh-page-title" data-bake-question style={{ margin: '0 0 14px' }}>{targetLabel}</h2>
+        {cover && !planInline ? <PageCover src={cover} kind="time"><h2 className="bh-page-title" data-bake-question>{targetLabel}</h2></PageCover> : <h2 className="bh-page-title" data-bake-question style={{ margin: '0 0 14px' }}>{targetLabel}</h2>}
         {madeForLine && !planInline && <p data-made-for style={{ margin: '0 0 14px', fontSize: 16, lineHeight: 1.45, color: 'var(--ash)' }}>{madeForLine}</p>}
         {/* Round 114: half an hour earlier or later beside the field; the field itself opens the date and time as before. */}
         <div className={eatTimeSet ? 'bh-stepper' : undefined} style={{ position: 'relative' }}>

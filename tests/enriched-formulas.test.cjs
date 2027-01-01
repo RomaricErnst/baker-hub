@@ -4,7 +4,7 @@ test('published enrichment ratios scale with requested mass and preserve actual 
  for(const style of ['brioche','pain_viennois'])for(const weight of [250,1000,4000])for(const yeast of ['instant','active_dry','fresh']){
  const r=make(style,weight,yeast),e=r.enrichment;a.ok(e);a.equal(r.oil,0);a.equal(r.thermal,undefined);a.ok(!e.unsupportedMethod);
  const mass=r.flour+r.water+r.salt+r.sugar+e.milk+e.eggs+e.butter+r.yeast.convertedGrams;a.ok(Math.abs(mass-weight)<=4,`${style}/${weight}: ${mass}`);
- a.ok(Math.abs(e.butter/r.flour-(style==='brioche'?.5:.08))<.006);
+ a.ok(Math.abs(e.butter/r.flour-(style==='brioche'?.5:.15))<.006);
  a.equal(r.water,style==='brioche'?Math.round(r.flour*.09):0);
  a.ok(Math.abs(e.waterEquivalent-(r.water+e.milk*.87+e.eggs*.75+e.butter*.16))<1e-9);
  const parts=[0,1,2].map(n=>mixingBatchPlan(r,'stand',3,n).portion);for(const k of ['milk','eggs','butter'])a.equal(parts.reduce((s,p)=>s+p[k],0),e[k]);

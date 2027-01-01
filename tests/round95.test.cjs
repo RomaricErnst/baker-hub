@@ -126,7 +126,7 @@ test('C: the cards page: "My pizzas", the count "0 of 4 baked" / « 0 sur 4 cuit
 
 test('B: French wording: the kitchen question, the names control and its one line, U+202F before the colon/question mark', () => {
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/\{fr\?'À quelle température reposera la pâte\\u202f\?':'How warm is it where the dough rests\?'\}/);
+  a.match(page,/fr\?'À quelle température reposera la pâte\\u202f\?':'How warm is it where the dough rests\?'/);
   const sel=read('app/components/ToppingSelector.tsx');
   a.match(sel,/`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\}` : `Where you shop: \$\{currentLocationLabel\}`\}<Chevron/);
   a.match(sel,/'Adapte les noms, marques et magasins à ce pays\.' : 'Matches product names, brands and shops to this country\.'/);

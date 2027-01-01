@@ -137,7 +137,7 @@ for(const locale of ['fr','en'])test(`${locale}: the recipe names the bake under
   if(recipe){
    await expect(context).toContainText('Navigation audit');
    const navBounds=await page.locator('.bh-header-stack').boundingBox();
-   expect((await context.boundingBox()).y).toBeGreaterThanOrEqual(navBounds.y+navBounds.height);
+   expect((await context.locator('.bh-page-title').first().boundingBox()).y).toBeGreaterThanOrEqual(navBounds.y+navBounds.height); // round 145: the photo runs under the bar, never the title
   }
  }
 });
@@ -515,7 +515,8 @@ test('landing photos stay above text and bread meal examples are readable',async
   expect(await card.evaluate(el=>{
    const media=el.querySelector('.bh-opening-photo').getBoundingClientRect(); // round 114: one picture each
    const copy=el.querySelector('.bh-opening-name').getBoundingClientRect();
-   return copy.top>=media.bottom-1&&[...el.querySelectorAll('img')].every(img=>{const r=img.getBoundingClientRect();return r.top>=media.top-1&&r.bottom<=media.bottom+1&&r.right<=media.right+1;});
+   return copy.top>=media.top&&copy.bottom<=media.bottom+1&& // round 145: the name is on the photo, whole
+   [...el.querySelectorAll('img')].every(img=>{const r=img.getBoundingClientRect();return r.top>=media.top-1&&r.bottom<=media.bottom+1&&r.right<=media.right+1;});
   })).toBe(true);
  }
  await page.getByRole('button',{name:'Pain & repas',exact:true}).tap();

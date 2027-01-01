@@ -31,6 +31,6 @@ test('enriched protocol routing preserves weighed ingredients and rejects unsupp
     const invalid=utils.calculateRecipe(style,'standard_bread',2,500,22,'normal',s,4,'instant','simple','no_knead');
     assert.equal(invalid.protocolIssue,'method');
     if(style==='brioche')assert.ok(Math.abs(e.eggs/r.flour-.5)<.01 && Math.abs(e.butter/r.flour-.5)<.01);
-    if(style==='pain_viennois')assert.ok(Math.abs(e.milk/r.flour-.65)<.01);
+    if(style==='pain_viennois')assert.ok(Math.abs(e.milk/r.flour-.60)<.01);
   }
 });

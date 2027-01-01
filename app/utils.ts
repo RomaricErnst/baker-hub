@@ -531,6 +531,8 @@ export interface ScheduleResult {
   /** TRIAL: a brioche shaped the evening before (eveningBrioche). */
   eveningShaped?: boolean;
   divisionMinutes?: number;
+  /** Round 145: the shaped dough back in the fridge, its bake moved later (chillBack.ts). */
+  chill?: { from: number; to: number };
   rollStart?: Date;
   requiredColdHours?: number;
   coldTimingConflict?: { requiredHours: number; actualHours: number };
@@ -772,8 +774,15 @@ export function prefTempAfterWarmup(
  * changing a mixing instruction changes the thermal model with it, instead of
  * the two drifting apart. Returns a TRUE rise, to be ADDED WHOLE — never
  * divided by a factor count.
+ *
+ * Round 145 (owner, 1 Jan 2027): one measured value replaces the rate where the book gives it: Neapolitan in a stand
+ * mixer leaves the bowl 6 °C warmer (Modernist Pizza, water at 21 °C, dough at 27 °C). No other style has one: the
+ * rise does not follow the minutes (al taglio's 20 min heat half as much), so nothing is scaled.
  */
-export function mixerFrictionRiseC(mixerType: MixerType | undefined): number {
+export const MEASURED_MIX_RISE_C: Readonly<Partial<Record<MixerType, Readonly<Record<string, number>>>>> = { stand: { neapolitan: 6 } };
+export function mixerFrictionRiseC(mixerType: MixerType | undefined, styleKey?: string): number {
+  const measured = styleKey ? MEASURED_MIX_RISE_C[mixerType ?? 'hand']?.[styleKey] : undefined;
+  if (measured !== undefined) return measured;
   const m = MIXER_TYPES[mixerType ?? 'hand'];
   if (!m) return 1.6;   // hand-knead equivalent
   return m.frictionRiseCPerMin * m.kneadMin;
@@ -848,7 +857,7 @@ function prefermentConditioningHours(o: PrefermentThermalInputs): number {
   const prefHydPct = PREFERMENT_TYPES.poolish.hydration;      // 100
   const prefPct = (o.prefermentFlourPct ?? 25) / 100;
   const targetFDT = o.targetDoughTemp ?? TARGET_FDT[o.styleKey] ?? 24;
-  const friction = mixerFrictionRiseC(o.mixerType);
+  const friction = mixerFrictionRiseC(o.mixerType, o.styleKey);
 
   const doughTotal = o.doughMassG ?? 1000;
   const flourG = doughTotal / (1 + hydPct / 100 + saltPct / 100);
@@ -989,7 +998,9 @@ function accountScheduleTime(schedule: ScheduleResult): ScheduleResult {
 export type PlanShape = number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean;
   /** Round 131: the plan made for this bake, kept step by step while only the oven's steps follow the new bake: the last
    *  rise takes the difference (`holdForBake`). `rtScale` is 1 and unread. */
-  held?: { bake: number; shape?: PlanShape } };
+  held?: { bake: number; shape?: PlanShape };
+  /** Round 145: with `held`, the shaped dough's spell back in the fridge (`chillBack`). */
+  chill?: { from: number; to: number } };
 /** Round 131 (Dan, Omar, Nadia: a dough already shaped, its bake moved 15 to 90 minutes, refused because the engine would
  *  have shaped it at another time): the same plan with its bake moved; no step before the oven changes. */
 export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: AvailabilityBlock[]): ScheduleResult {
@@ -1002,6 +1013,11 @@ export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: Availa
     finalProofHours: schedule.finalProofHours + by / 3600000, totalRTHours: schedule.totalRTHours + by / 3600000,
     coldExitConflict: null, availabilityActions: actions, availabilityConflicts: findAvailabilityConflicts(actions, blocks) };
 }
+const withChillBack = (chill: { from: number; to: number } | undefined, s: ScheduleResult): ScheduleResult => {
+  if (!chill || !(chill.to > chill.from)) return s;
+  const hours = (chill.to - chill.from) / 3600000;
+  return { ...s, chill, totalColdHours: s.totalColdHours + hours, totalRTHours: Math.max(0, s.totalRTHours - hours), finalProofHours: Math.max(0, s.finalProofHours - hours) };
+};
 /** Bounds of an entered yeast's fit: half to twice the engine's room-temperature phases. */
 export const RT_SCALE_MIN = 0.5, RT_SCALE_MAX = 2;
 /** A proof fit (round 13) lengthens the time out of the fridge alone, up to three times the style's and within the
@@ -1769,7 +1785,9 @@ export function finalProofWindow(schedule: ScheduleResult, numItems = 4): { star
 /** Minutes of a style's divide-and-shape step where 15 cannot hold its own steps (round 113, owner 26 Dec 2026): a
  *  baguette is divided, pre-shaped, rested and shaped, and the rest alone is at least 15 minutes (King Arthur, Classic
  *  Baguettes: "15 minutes (or for up to 1 hour)"; The Perfect Loaf, sourdough baguettes: 35). */
-const STYLE_DIVISION_MIN: Readonly<Record<string, number>> = { baguette: 30 };
+/** Round 145 (owner, 1 Jan 2027): the country and sourdough loaves too: pre-shaped, rested 20 minutes (Modernist Bread, hand-mixed
+ *  sourdough) to 30 (The Perfect Loaf, weekday sourdough), then shaped. */
+const STYLE_DIVISION_MIN: Readonly<Record<string, number>> = { baguette: 30, pain_campagne: 30, pain_levain: 30, pain_complet: 30, pain_au_seigle: 30 };
 let usualShaping = false;
 /** Runs `fn` with every style's divide-and-shape step at the usual minutes: the automatic plan's search picks the knead
  *  it always picked (round 113: searched with the longer step, 27 of 11,232 swept baguette plans moved to a knead with
@@ -1852,8 +1870,8 @@ export function buildSchedule(
     scheduleMemo = null;
     try { const built = buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); memo.plans.set(key, built); return { ...built }; } finally { scheduleMemo = memo; }
   }
-  if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks);
+  if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return withChillBack(exitLeadMin.chill, holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks));
   const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
   const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);
@@ -1883,6 +1901,7 @@ export function buildSchedule(
   const said = (p: ScheduleResult) => nightHandsOn(p.availabilityActions ?? [], availabilityBlocks).length;
   const out = (p: ScheduleResult) => +(p.coldRetard2End ?? p.coldRetardEnd ?? 0);
   return (!longer.preparationInvalid || !!plan.preparationInvalid)
+    && !!longer.coldRetard2Start === !!plan.coldRetard2Start // round 145: shaped on the same side of the night
     && (longer.availabilityConflicts?.length ?? 0) <= (plan.availabilityConflicts?.length ?? 0)
     && [...nightActionIds(longer, availabilityBlocks)].every(id => night.has(id)) && then.night <= now.night && then.deep <= now.deep && said(longer) <= said(plan)
     && fridgeSpellCount(longer) === fridgeSpellCount(plan) && Math.abs(out(longer) - out(plan)) <= (own - usual) * 60000 ? longer : plan;
@@ -2356,7 +2375,7 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
   const real = schedule.recorded, bulkOut = real && schedule.coldRetard1End && +schedule.divideBallTime - +schedule.coldRetard1End <= 300000 ? real.shapedAt : schedule.coldRetard1End;
   const divideAt = bulkOut ? +bulkOut : +(real?.shapedAt ?? schedule.divideBallTime);
   const cold = [[schedule.coldRetard1Start, bulkOut], [real?.chilledAt ?? schedule.coldRetard2Start, schedule.coldRetard2End]]
-    .filter(([from, to]) => from && to && +to > +from).map(([from, to]) => [+from!, +to!] as const);
+    .filter(([from, to]) => from && to && +to > +from).map(([from, to]) => [+from!, +to!] as const).concat(schedule.chill ? [[schedule.chill.from, schedule.chill.to] as const] : []);
   const cuts = new Set<number>([start, end]);
   for (const [from, to] of cold) { cuts.add(from); cuts.add(to); }
   if (Number.isFinite(divideAt)) cuts.add(divideAt);
@@ -3018,7 +3037,7 @@ export function calculateRecipe(
   const flourTemp = typeof measuredFlourTemp === 'number' && Number.isFinite(measuredFlourTemp)
     ? measuredFlourTemp
     : flourInFridge ? fridgeTemp : kitchenTemp;
-  const frictionRiseC = mixerFrictionRiseC(mixerType);
+  const frictionRiseC = mixerFrictionRiseC(mixerType, styleKey);
 
   // Yeast or sourdough
   let yeast: YeastResult | null = null;
