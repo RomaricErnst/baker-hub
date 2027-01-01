@@ -2499,8 +2499,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   useEffect(() => {
     if (!phase) return;
     // Round 43: the times of ticked steps, so the bar's line puts a check on their dots (a tick never moves Now).
-    // Round 150 (Rosa, Tomás: "Now: Into the fridge" over a page that says to shape first): the page's first action left to do.
-    const first = guideMark?.kind === 'now' && !mixSub ? clockSteps().filter(st => st.action && !st.done && st.step !== guideMark.step && st.at <= markAt && markAt - st.at <= 45 * 60000 && !!pageKeyOf(st.step) && pageKeyOf(st.step) === pageKeyOf(guideMark.step)).sort((a, b) => a.at - b.at)[0] : undefined;
+    // Round 150 (Rosa, Tomás: "Now: Into the fridge" over a page that says to shape first): the page's first action left to do,
+    // for a baker who ticks; one who ticks nothing follows the clock.
+    const first = guideMark?.kind === 'now' && !mixSub && (doneFolds.size > 0 || doneSteps.size > 1) ? clockSteps().filter(st => st.action && !st.done && st.step !== guideMark.step && st.at <= markAt && markAt - st.at <= 45 * 60000 && !!pageKeyOf(st.step) && pageKeyOf(st.step) === pageKeyOf(guideMark.step)).sort((a, b) => a.at - b.at)[0] : undefined;
     onClockStep?.(guideMark && mixAdd ? { kind: mixAdd.now ? 'now' : 'next', title: mixAdd.title, at: mixAdd.at, cooking: false, done: doneTimes, action: true, nextAction: null, tickedAt, preview: false,
       read: readRef.current }
     : guideMark ? { kind: guideMark.kind, title: mixSub ? mixSub.title : first ? titleOfStep(first.step) : guideMark.title, at: mixSub ? mixSub.at : first ? first.at : markAt, cooking: guideMark.cooking, done: doneTimes,

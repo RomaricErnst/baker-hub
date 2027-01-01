@@ -34,7 +34,7 @@ for(const lang of ['en','fr'])test(`${lang}: a focaccia shaped 1 h 35 late is of
  await page.locator('[data-all-steps]').filter({visible:true}).first().tap();
  await page.locator('[data-sheet-row]').filter({hasText:L(/Spread the dough/,/Étaler la pâte/)}).first().tap();
  await page.locator('[data-step-done]').filter({visible:true}).first().tap();
- await expect(line).toHaveCount(1,{timeout:8000});await expect(line).toContainText(L('Shaped later than planned','Façonnée plus tard que prévu'));
+ await expect(line).toHaveCount(1,{timeout:8000});await expect(line).toContainText(L('only at','seulement à'));
  await page.screenshot({path:test.info().outputPath('late-shape.png')});
  await line.locator('[data-late-out-move]').tap();
  await expect.poll(eat).toBeGreaterThan(+at('16T16:30'));const moved=await eat();await expect(line).toHaveCount(0);

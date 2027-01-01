@@ -51,10 +51,11 @@ for(const lang of ['en','fr']){
   const bar=await page.locator('.bh-step-actions:visible').first().boundingBox();expect((await page.locator('[data-amount]:visible').first().boundingBox()).y).toBeLessThan(bar.y);
   await done.tap();
   await expect(page.locator('[data-done-place="undo"]:visible')).toContainText(L('Undo','Annuler'));
-  const next=page.locator('[data-step-next]:visible');await expect(next).toContainText(L('Fold 1','Rabat 1'));await expect(next).toContainText(L('6:45pm','18h45'));await cream(next);
+  // Round 150: the flour and water rest first; the yeast and salt are the next thing to do, not the first fold.
+  const next=page.locator('.bh-step-actions:visible .bh-step-cta');await expect(next).toContainText(L('Add yeast and salt','Levure et sel'));await expect(next).toContainText(L('6:00pm','18h00'));await cream(next);
   await page.evaluate(()=>scrollTo(0,99999));await expect(page.locator('[data-done-place="undo"]:visible')).toBeInViewport();
   await page.locator('[data-logo-home]').tap();
-  await expect(page.locator('[data-home-time]')).toHaveText(L('6:45pm','18h45'));await cream(card(page));
+  await expect(page.locator('[data-home-time]')).toHaveText(L('6:00pm','18h00'));await cream(card(page));
   // Undo puts the step back to do.
   await primary(page).tap();await page.locator('[data-step-prev]:visible').tap();await page.locator('[data-done-place="undo"]:visible').tap();await brown(page.locator('[data-step-done]:visible'));
  });

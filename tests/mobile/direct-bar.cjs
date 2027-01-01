@@ -6,8 +6,10 @@ exports.NEXT = NEXT;
 exports.nextStep = async page => {
   const next = page.locator(NEXT).first();
   if (await next.isVisible()) { await next.tap(); await page.waitForTimeout(250); return; }
-  const n = await next.getAttribute('data-step-next');
+  // Round 150: after "Step done" on a flour and water that rest, the bar names the yeast and salt: the row after this one.
+  let n = await next.count() ? await next.getAttribute('data-step-next') : null;
   await page.locator('[data-all-steps]:visible').first().tap();
+  if (n === null) n = await page.locator('[data-all-steps-sheet] [data-sheet-row]').evaluateAll(rows => { const i = rows.findIndex(r => r.hasAttribute('aria-current') || r.querySelector('[data-sheet-reading]')); return rows[i + 1].getAttribute('data-sheet-row'); });
   await page.locator(`[data-all-steps-sheet] [data-sheet-row="${n}"]`).tap();
   await page.waitForTimeout(250); // the page's controls render after it opens
 };
