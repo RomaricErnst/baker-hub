@@ -26,7 +26,7 @@ for(const count of [6,12])test(`simple: ${count} Neapolitan pizzas generate a re
  await forward(page).tap();
  const bakeDate=page.getByLabel('Bake date and time',{exact:true});
  await bakeDate.fill('2026-11-11T19:00');await bakeDate.blur();
- await expect(page.getByText(/mixer|capacity/i)).toHaveCount(0);
+ await expect(page.getByText(/your mixer|mixer’s limit|capacity/i)).toHaveCount(0);
  await page.getByRole('button',{name:'Generate my recipe',exact:true}).tap();
  await expect.poll(async()=>(await stored(page))?.recipeGenerated).toBe(true);
  await expect(page.getByText(/Split into|mixer capacity/i)).toHaveCount(0);

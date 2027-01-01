@@ -37,11 +37,11 @@ test('A1: after a rest, dry instant yeast goes in dissolved, once, in water alre
   const contemporary=guide('contemporary','en');
   a.ok(contemporary.recipe.waterReserve>0);
   a.equal(contemporary.text.match(STIR)?.length,1);
-  a.ok(tight(contemporary.text).includes(`Hold back ${contemporary.recipe.waterReserve} g: a little for the yeast, the rest only if the dough holds.`));
+  a.ok(tight(contemporary.text).includes(`Hold back ${contemporary.recipe.waterReserve} g of the water: a little for the yeast, the rest only if the dough holds.`));
   a.match(contemporary.text,/Water held back · the rest/);a.doesNotMatch(contemporary.text,/Water held back · \d/);
   const fr=guide('contemporary','fr');
   a.equal(fr.text.match(DELAYEZ)?.length,1);
-  a.ok(fr.text.includes(`Gardez ${fr.recipe.waterReserve} g de côté : un peu pour la levure, le reste seulement si la pâte tient.`));
+  a.ok(fr.text.includes(`Gardez ${fr.recipe.waterReserve} g de l’eau de côté : un peu pour la levure, le reste seulement si la pâte tient.`));
   a.match(fr.text,/Eau gardée de côté · le reste/);
   // No water kept back by the recipe: the mixing step keeps some.
   const plain=guide('neapolitan','en',{numItems:8,oven:'pizza_oven'});

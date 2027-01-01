@@ -61,8 +61,8 @@ test('A3: a loaf on its rack keeps its row until it can be cut, then it is to ra
  assert.equal(J.breadCoolingNow({...e,bakeType:'pizza',styleKey:'neapolitan'},BAKE+70*MIN),null);
  // Rye waits for the next day; a brioche has no sourced time: two hours after the bake time, as before.
  assert.equal(J.breadCoolingNow({...e,styleKey:'pain_seigle'},BAKE+10*H).kind,'nextDay');
- assert.equal(J.breadCoolingNow({...e,styleKey:'brioche',itemWeight:400},BAKE+100*MIN).slice,null);
- assert.equal(J.breadCoolingNow({...e,styleKey:'brioche',itemWeight:400},BAKE+2*H),null);
+ assert.equal(J.breadCoolingNow({...e,styleKey:'brioche',itemWeight:900},BAKE+100*MIN).slice,null);
+ assert.equal(J.breadCoolingNow({...e,styleKey:'brioche',itemWeight:900},BAKE+2*H),null);
 });
 
 test('A3: planned bakes, the rating and a cooling loaf each keep their place on Home',()=>{
@@ -111,7 +111,7 @@ test('B6: beside ice the held-back water is named as water',()=>{
  const W=require('../app/components/WaterPreparation.tsx');
  assert.equal(W.holdBackWords('45 g',false,true),'Keep 45 g of the water aside, not the ice; add it only if the dough holds.');
  assert.equal(W.holdBackWords('45 g',true,true),'Gardez 45 g d’eau de côté, pas la glace\u00a0; ajoutez-les seulement si la pâte tient.');
- assert.equal(W.holdBackWords('45 g',false),'Hold back 45 g; add it only if the dough holds.');
+ assert.equal(W.holdBackWords('45 g',false),'Hold back 45 g of the water; add it only if the dough holds.');
  assert.match(guide,/Math\.min\(batchReserve, liquidWater, iceInMix \? Math\.floor\(mixSplit!\.water\) : Infinity\)/);
 });
 

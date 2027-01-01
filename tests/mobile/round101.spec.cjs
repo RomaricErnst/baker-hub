@@ -271,7 +271,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const forward=later.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first();
     await forward.tap();
     if(await later.locator('[data-kitchen-slider]:visible').count())await forward.tap();
-    await expect(later.locator('[data-usual-oven-text]:visible')).toHaveText(fr?'Cuisson dans votre four à pizza':'Baking in your pizza oven');
+    await expect(later.locator('[data-usual-oven-text]:visible')).toHaveText(fr?'Four à pizza':'Pizza oven');
     await shot(later,'6-bake-again-usual-oven',lang);
   });
 

@@ -153,7 +153,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { mergeNotes } from '../utils/bakeNotes';
-import { simpleUsualOvenFor, usualOvenLine, assumedOvenLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
+import { simpleUsualOvenFor, usualOvenLine, assumedOvenLine, mixerLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, customizeRowSub, customizeRowTitle, pizzaMenuName } from '../utils/setupCopy';
 import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName, focacciaTraySize } from '../utils/breadNames';
@@ -2099,11 +2099,37 @@ export default function Home() {
     return () => { for (const type of types) window.removeEventListener(type, onBakerInput, true); };
   }, []);
 
+  /** Last time's equipment for a family: what Simple plans with and Customize preselects (rounds 34, 35, 72). */
+  function lastCarryFor(bt: BakeType) {
+    const last = loadLastEquipment();
+    const lastOven = bt === 'bread' ? last.ovenBread : last.ovenPizza;
+    // No oven of this family yet: the other family's oven maps across (18 Nov 2026 retention round 3: bread → pizza lost it).
+    const crossOven = bt === 'bread'
+      ? ({home_oven_steel:'home_oven_stone_bread',home_oven_standard:'standard_bread',pizza_oven:'wood_fired'} as Record<string,string>)[last.ovenPizza ?? '']
+      : ({home_oven_stone_bread:'home_oven_steel',dutch_oven:'home_oven_standard',standard_bread:'home_oven_standard',steam_oven:'home_oven_standard',wood_fired:'pizza_oven'} as Record<string,string>)[last.ovenBread ?? ''];
+    const ovenChoice = lastOven ?? crossOven;
+    const keptOven = ovenChoice && ovenChoice in (bt === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) ? ovenChoice as AnyOvenType : null;
+    const keptMixer = last.mixer && last.mixer in MIXER_TYPES ? last.mixer as MixerType : null;
+    const keptYeast = last.yeast && last.yeast in YEAST_TYPES && last.yeast !== 'sourdough' ? last.yeast as YeastType : null;
+    // Round 34 (owner): last time's oven, mixer and chosen flour are Custom's only, preselected when the baker
+    // customizes (applyLastCustomCarry); Simple uses its own defaults. Round 35: the yeast type too (Simple plans in instant).
+    // Round 46 (A): the flour is remembered per STYLE, from the journal (recentFlours), read when the baker customizes;
+    // the per-family `flourPizza`/`flourBread` (a New York bake inherited the Neapolitan blend) is no longer read.
+    const keptFlour: FlourBlend | null = null;
+    const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
+    // Round 45 (4): only a preferment the baker tapped (stored since round 45); the round-37 keys also held walked-past presets.
+    const lastPref = bt === 'bread' ? last.prefChosenBread : last.prefChosenPizza;
+    const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
+    const usedPref = bt === 'bread' ? last.prefUsedBread : last.prefUsedPizza;
+    return { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref,
+      prefermentUsed: usedPref === 'none' || usedPref === 'poolish' || usedPref === 'biga' ? usedPref as PrefermentType : null };
+  }
   function applySession(session: SessionData) {
     isRestoringRef.current = true;
     setPlanMoved(null); setChangeBase(null); acceptedSnapRef.current = null; acceptedAmountsRef.current = null;
     // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
-    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
+    // Round 146 (Wei: a plan stopped at Kitchen and reopened kneaded by hand on a tray): a draft not yet planned keeps it.
+    lastCustomCarryRef.current = !session.recipeGenerated && session.tab === 'simple' && !session.ovenType && session.bakeType ? lastCarryFor(session.bakeType as BakeType) : null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
     setPrefTapped(session.prefermentTapped === 'none' || session.prefermentTapped === 'poolish' || session.prefermentTapped === 'biga' ? session.prefermentTapped : null);
     // Round 41 (2): a restored bake has no Adjust open and no Undo; it says whether it was fine-tuned through Adjust.
     setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(session.tab === 'simple' && session.fineTunedSimple === true);
@@ -2953,6 +2979,7 @@ export default function Home() {
   const recipe = useMemo(() => {
     if(mixExecution)return mixExecution.recipe;
     if(execution?.method==='none')return execution.recipe;
+    if(remainingNow&&remaining?.weighed)return remaining.weighed as NonNullable<typeof execution>['recipe'];
     if (!styleKey || !plannedSchedule || !ovenType || !yeastType) return null;
     try {
       const calculated=calculateRecipe(
@@ -2992,7 +3019,7 @@ export default function Home() {
     } catch {
       return null;
     }
-  }, [mixExecution, execution, styleKey, ovenType, numItems, itemWeight, totalFlourTarget, kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, customMixerCapacityG, humidity, plannedSchedule, fridgeTemp, yeastType, mixerType, priorityOverride, manualHydration, manualOil, manualSugar, flourChosen, flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, manualSalt, targetDoughTemp, flourInFridge, measuredFlourTemp, prefTempForBalance, wasteAllowance, addSeeds, prefGoesInFridge, feedToMixH, yeastPctOverride, effectiveYeastOverride, effectivePrefYeastOverride, effectiveStarterOverride]);
+  }, [mixExecution, execution, remaining, remainingNow, styleKey, ovenType, numItems, itemWeight, totalFlourTarget, kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, customMixerCapacityG, humidity, plannedSchedule, fridgeTemp, yeastType, mixerType, priorityOverride, manualHydration, manualOil, manualSugar, flourChosen, flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, manualSalt, targetDoughTemp, flourInFridge, measuredFlourTemp, prefTempForBalance, wasteAllowance, addSeeds, prefGoesInFridge, feedToMixH, yeastPctOverride, effectiveYeastOverride, effectivePrefYeastOverride, effectiveStarterOverride]);
 
   // ── Baker-entered yeast, checked on the plan's own paths (round 8: bugs 3, 6, 7; M2) ──────────────
   // The calculated dough yeast (IDY %) of the plan before the baker typed: what a suggestion moves towards.
@@ -3149,6 +3176,13 @@ export default function Home() {
     return guideStarterEvents.filter(event => !event.isPast && !(event as {jar?:boolean}).jar && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind))
       .reduce((sum, event) => sum + starterBuild(mid, max, (sharedStarter&&+event.time===sharedStarter.at?sharedStarter.ratio:undefined) ?? event.feedingRatio ?? nextFeedRatio).flour, 0);
   }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+  /** Round 146 (Erik: 114 g asked of the jar at feeding time, never before): what the first feed takes from the baker's jar. */
+  const jarSeed = useMemo(() => {
+    const cr = tab === 'custom' ? advancedRecipe : recipe, first = guideStarterEvents.find(event => !event.isPast && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind)) as {time: Date; kind: string; feedingRatio?: number; jar?: boolean} | undefined;
+    if (yeastType !== 'sourdough' || !cr?.sourdough || !first || first.jar || sharedStarter) return 0;
+    return starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, first.feedingRatio ?? nextFeedRatio).seed;
+  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+  const jarSeedHint = jarSeed > 0 ? (locale === 'fr' ? `plus ${displayWeight(Math.round(jarSeed), units, locale)} de levain de votre bocal` : `plus ${displayWeight(Math.round(jarSeed), units, locale)} of starter from your jar`) : null;
   const sharedFeedFlourKey = sharedStarter ? `${sharedStarter.ratio}:${sharedStarter.build.flour}` : '';
   const sharedFeedFlour = useMemo(() => sharedFeedFlourKey ? { ratio: Number(sharedFeedFlourKey.split(':')[0]), flour: Number(sharedFeedFlourKey.split(':')[1]) } : null, [sharedFeedFlourKey]);
   const starterFeedFlourName = locale === 'fr' ? 'Farine pour les rafraîchis du levain' : 'Flour for the starter feeds';
@@ -3178,7 +3212,7 @@ export default function Home() {
       const share = sharedFeedFlour && cr.sourdough ? (() => { const own = starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, sharedFeedFlour.ratio).flour;
         // Round 72 (2): the combined feed named, both bakes' flour and this list's part.
         return locale === 'fr' ? `rafraîchi final commun · ${sharedFeedFlour.flour} g de farine pour les deux fournées, ${own} g sur cette liste` : `shared final feed · ${sharedFeedFlour.flour} g flour for both bakes, ${own} g on this list`; })() : null;
-      const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share].filter(Boolean).join(' · ');
+      const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share, jarSeedHint].filter(Boolean).join(' · ');
       items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(hint ? { hint } : {}) }); }
     const iceG = doughIceG(cr);
     if (iceG > 0) items.push({ tickKey: 'dough_ice', name: locale === 'fr' ? 'Glaçons' : 'Ice cubes', amount: displayWeight(iceG, units, locale) });
@@ -3218,14 +3252,14 @@ export default function Home() {
       (()=>{const tray=trayOilFor(cr),note=trayOilHint(cr.oil ?? 0,tray,locale,g=>displayWeight(g,units,locale));return {id:'olive_oil', name:fr?'Huile d’olive':'Olive oil', grams:(cr.oil ?? 0)+trayOilGrams(tray), ...(note?{note}:{})};})(),
       {id:'sugar', name:fr?'Sucre':'Sugar', grams:cr.sugar},
       {id:'yeast', name:(()=>{const grams=recipeYeastTotal(cr) ?? 0, hint=yeastBuyingHint(grams, yeastType ?? 'instant', locale, units);return (localIngredientName(`dough:${yeastItemFor(yeastType ?? 'instant')}`, shopPlace, locale) ?? yeastShoppingName(yeastType ?? 'instant', locale))+(hint?` · ${hint}`:'');})(), grams:recipeYeastTotal(cr) ?? 0},
-      ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0,...(id==='butter'?{note:fr?'Mou : à sortir du frigo 1 h avant de pétrir':'Soft: out of the fridge 1 h before mixing'}:{})})),
+      ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0,...(id==='butter'?{note:fr?'Mou : hors du frigo 1 h avant, ou en petits dés':'Soft: out of the fridge 1 h before, or in small cubes'}:{})})),
     ];
     if (starterFeedFlour > 0) {
       // The levain's flour comes from the feeds, which have their own line: the dough's first flour line leaves it out,
       // as the pizza list does (round 26, H6: "507 g + 100 g for the feeds" for 531 g of flour in all).
       const levainFlour = cr.sourdough && !cr.preferment ? Math.round((Number(cr.sourdough.starterGramsMid) || 0) / 2) : 0;
       if (levainFlour > 0 && rows[0]) rows[0] = {...rows[0], grams: Math.max(0, rows[0].grams - levainFlour)};
-      rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour)});
+      rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour), ...(jarSeedHint?{note:jarSeedHint}:{})});
     }
     // What the steps ask for besides the dough (finish, dusting, egg wash).
     rows.push(...breadFinishShopping(styleKey ?? '', numItems, locale));
@@ -4128,7 +4162,7 @@ export default function Home() {
     const direct=bakeMoveFor(bake),back=direct&&!direct.move.ok?ballsBackFor(bake,doneStepTimes()):null,found=(chillNow?doughBackFor(bake,doneStepTimes()):null)??back??(direct&&!direct.move.ok?doughBackFor(bake,doneStepTimes()):null)??direct;
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
     const {move,base}=found;if(found.long!==longBulk&&yeastType==='sourdough')setLongBulk(found.long);
-    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:moveMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead,backUsedH:back.usedH}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead,...(remaining.backUsedH!==undefined?{backUsedH:remaining.backUsedH}:{})}:{}),asked:+bake};
+    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:moveMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),...(back?{backLead:back.lead,backUsedH:back.usedH}:remainingNow&&remaining?.backLead!==undefined?{backLead:remaining.backLead,...(remaining.backUsedH!==undefined?{backUsedH:remaining.backUsedH}:{})}:{}),...(!mixExecution&&execution?.method!=='none'&&(mixedByLater||mixAssumed)?{weighed:recipe}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
     try{confirmationAt.current=Date.now();}catch{}
@@ -4302,13 +4336,14 @@ export default function Home() {
   // above Key times is gone). The guide's take-out step keeps the sentence.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // Round 115: one honest line where a cool kitchen's plan kept the shorter rise.
-  const coolNote = yeastType === 'sourdough' && kitchenTemp < COOL_BULK_FROM_C && !longBulk && schedule ? coolKitchenLine(bakeType === 'pizza', locale === 'fr') : undefined;
+  const coolNote = yeastType === 'sourdough' && kitchenTemp < COOL_BULK_FROM_C - 2 && !longBulk && schedule ? coolKitchenLine(bakeType === 'pizza', locale === 'fr') : undefined;
   // Round 120: a levain % below the kitchen's own is the planner's, for the rise through the night.
   const levainLowered = yeastType === 'sourdough' && starterPctOverride === undefined && autoStarterPct !== undefined && autoStarterPct < referenceStarterPct(kitchenTemp);
   const overnightNote = levainLowered && schedule ? overnightRiseLine(locale === 'fr') : undefined;
   /** Round 131 (Élise, Camille, Paul, Nadia: a brioche out at 7:00am for 9:00am, the hour lost never said): a soft dough
    *  whose rise after the fridge a busy time cuts by more than a quarter says so on the bake time, with the bake that gives it
    *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
+  const eveningOutH = schedule?.eveningShaped && schedule.coldRetard2End && eatTime && !mixExecution ? Math.round((+eatTime - +schedule.coldRetard2End) / 900000) / 4 : null;
   const shortRise = useMemo(() => {
     try {
       if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough') return null;
@@ -4565,8 +4600,8 @@ export default function Home() {
       return { name: [day && day[0].toUpperCase() + day.slice(1), name].filter(Boolean).join(' · '), tail: [count, twin].filter(Boolean).join(' · '), twin };
     };
     // The time first: today's clock alone, another day with its weekday ("Wed 8:00am" / « mer. 8h00 »), a week on its date.
-    const whenOf = (ms: number) => {
-      const at = new Date(roundToQuarter(new Date(ms)));
+    const whenOf = (ms: number, exact = false) => {
+      const at = new Date(exact ? ms : roundToQuarter(new Date(ms)));
       return +at - now > 6 * 86400000 ? formatTime(at, locale) : at.toDateString() === new Date(now).toDateString() ? formatClock(at, locale) : dayClock(at, locale);
     };
     // A bake saved without its steps is named by the plan's own moment: the preferment, the mix or the bake.
@@ -4581,7 +4616,7 @@ export default function Home() {
     };
     // Round 113: a bread on its rack: when it can be cut, in the bake-time screen's words.
     const coolingLead = (c: NonNullable<LiveJournalBake['cooling']>, label: string | null) =>
-      `${label ?? ''} · ${sliceWords(c.kind, c.slice === null ? null : whenOf(c.slice), fr)}`;
+      `${label ?? ''} · ${sliceWords(c.kind, c.slice === null ? null : whenOf(c.slice, true), fr)}`;
     const lead = (row: LiveJournalBake, short = false) => row.ask ? missedStepQuestion(row.ask, fr, short) : row.cooling ? coolingLead(row.cooling, row.label)
       : `${row.current && row.at <= now ? (fr ? 'Maintenant' : 'Now') : whenOf(row.at)} · ${stepOf(row)}`;
     const dueLine = (row: LiveJournalBake) => {
@@ -4604,7 +4639,7 @@ export default function Home() {
       const step = saved?.steps.find(one => one.at === row.at);
       return step?.photo ?? (step?.mix ? stepPhoto('mix', facts(row.entry)) : null) ?? dishOf(row.entry);
     };
-    const due = (row: LiveJournalBake) => !!row.ask || row.current && row.at <= now || startedAt(row) !== null;
+    const due = (row: LiveJournalBake) => !!row.ask || row.current && Math.round(row.at / 900000) * 900000 <= now + 60000 || startedAt(row) !== null;
     /** A mix or preferment the baker said they started: its own time ("Started 6:15pm"). */
     const startedAt = (row: LiveJournalBake) => {
       if (row.ask || !guidePlanSnapshot(row.entry.id)?.steps.some(step => step.at === row.at && step.started)) return null;
@@ -4626,9 +4661,13 @@ export default function Home() {
       const party = p.entry.session.pizzaParty, some = (q?: Record<string, number>) => Object.values(q ?? {}).some(n => n > 0);
       if (some(party?.qtys) && !some(party?.bakedQtys) && !(party?.prepTicks?.length)) links.push({ key: 'toppings', words: fr ? 'Préparer les garnitures' : 'Prepare the toppings', onClick: () => { toppingsAfterOpen.current = 'prep'; openHomeBake(p); } });
     }
+    // Round 146 (four of eight bakers: an unfinished plan was only "My bakes · 1 draft", under an empty page): with no bake
+    // under way, it is opened from Home itself.
+    const unfinished = !p && plan.draft ? pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? pendingSession : homeKeptDraft?.session ?? null : null;
+    if (unfinished) links.push({ key: 'draft', words: `${fr ? 'Continuer' : 'Continue'} · ${draftNameOf(unfinished)}`, onClick: continueDraft });
     if (plan.again) links.push({ key: 'again', words: `${fr ? 'Refaire' : 'Bake again'} · ${nameOf(plan.again)}`, onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
     // Later plans and an unfinished one wait in My bakes; the row says how many.
-    const waiting = [plan.more > 0 ? (fr ? `${plan.more} ${plan.more > 1 ? 'prévues' : 'prévue'}` : `${plan.more} planned`) : '', plan.draft ? (fr ? '1 brouillon' : '1 draft') : ''].filter(Boolean).join(', ');
+    const waiting = [plan.more > 0 ? (fr ? `${plan.more} ${plan.more > 1 ? 'prévues' : 'prévue'}` : `${plan.more} planned`) : '', plan.draft && !unfinished ? (fr ? '1 brouillon' : '1 draft') : ''].filter(Boolean).join(', ');
     links.push({ key: 'more', words: [myBakes, waiting].filter(Boolean).join(' · '), onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '', 'data-live-setup': plan.draft ? '' : undefined } });
     return <nav data-home-bakes data-live-bakes={p ? '' : undefined} aria-label={fr ? 'Vos fournées' : 'Your bakes'} className="bh-home-bakes">
       {removal && removedRowIndex === 0 && removal}
@@ -4638,7 +4677,7 @@ export default function Home() {
           {photo && <span className="bh-photo bh-home-photo" data-home-photo><img src={photo} alt="" decoding="async" fetchPriority="high"/></span>}
           <span className="bh-home-panel">
             {p.ask || p.cooling ? <><span data-home-step className="bh-home-question">{p.ask ? lead(p) : p.label}</span>
-              <span data-home-time className="bh-home-line">{p.ask ? (line => line[0].toUpperCase() + line.slice(1))(dueLine(p)) : sliceWords(p.cooling!.kind, p.cooling!.slice === null ? null : whenOf(p.cooling!.slice), fr)}</span></>
+              <span data-home-time className="bh-home-line">{p.ask ? (line => line[0].toUpperCase() + line.slice(1))(dueLine(p)) : sliceWords(p.cooling!.kind, p.cooling!.slice === null ? null : whenOf(p.cooling!.slice, true), fr)}</span></>
             : <><span data-home-time className={began ? 'bh-home-question' : 'bh-home-time'}>{began ? `${fr ? 'Début ' : 'Started '}${whenOf(began)}` : whenOf(p.at)}</span>
               <span data-home-step className="bh-home-line">{`${began ? '' : word(p)}${stepOf(p)}`}</span></>}
             {(p.aside || p.open) && <span data-home-aside style={{ display: 'block', fontSize: 15, lineHeight: 1.4 }}>{p.aside ? missedStepQuestion(p.aside, fr) : p.open}</span>}
@@ -4861,27 +4900,7 @@ export default function Home() {
 
     // ── Last bake's equipment (oven by family, kneading, commercial yeast), under the profile ──
     const last = loadLastEquipment();
-    const lastOven = bt === 'bread' ? last.ovenBread : last.ovenPizza;
-    // No oven of this family yet: the other family's oven maps across (18 Nov 2026 retention round 3: bread → pizza lost it).
-    const crossOven = bt === 'bread'
-      ? ({home_oven_steel:'home_oven_stone_bread',home_oven_standard:'standard_bread',pizza_oven:'wood_fired'} as Record<string,string>)[last.ovenPizza ?? '']
-      : ({home_oven_stone_bread:'home_oven_steel',dutch_oven:'home_oven_standard',standard_bread:'home_oven_standard',steam_oven:'home_oven_standard',wood_fired:'pizza_oven'} as Record<string,string>)[last.ovenBread ?? ''];
-    const ovenChoice = lastOven ?? crossOven;
-    const keptOven = ovenChoice && ovenChoice in (bt === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) ? ovenChoice as AnyOvenType : null;
-    const keptMixer = last.mixer && last.mixer in MIXER_TYPES ? last.mixer as MixerType : null;
-    const keptYeast = last.yeast && last.yeast in YEAST_TYPES && last.yeast !== 'sourdough' ? last.yeast as YeastType : null;
-    // Round 34 (owner): last time's oven, mixer and chosen flour are Custom's only, preselected when the baker
-    // customizes (applyLastCustomCarry); Simple uses its own defaults. Round 35: the yeast type too (Simple plans in instant).
-    // Round 46 (A): the flour is remembered per STYLE, from the journal (recentFlours), read when the baker customizes;
-    // the per-family `flourPizza`/`flourBread` (a New York bake inherited the Neapolitan blend) is no longer read.
-    const keptFlour: FlourBlend | null = null;
-    const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
-    // Round 45 (4): only a preferment the baker tapped (stored since round 45); the round-37 keys also held walked-past presets.
-    const lastPref = bt === 'bread' ? last.prefChosenBread : last.prefChosenPizza;
-    const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
-    const usedPref = bt === 'bread' ? last.prefUsedBread : last.prefUsedPizza;
-    lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref,
-      prefermentUsed: usedPref === 'none' || usedPref === 'poolish' || usedPref === 'biga' ? usedPref as PrefermentType : null };
+    lastCustomCarryRef.current = lastCarryFor(bt);
     setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null);setPrefTapped(null);setLastStarterAnswer(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
@@ -6761,6 +6780,7 @@ export default function Home() {
   // quietly, on the bake-time screen; Change sets it, and it is remembered (round 133).
   const simpleOvenOptions = (Object.keys(bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as AnyOvenType[])
     .filter(key => breadProtocol ? breadProtocol.equipment.includes(key) : key !== 'griddle');
+  const simpleMixerOptions = (breadProtocol ? breadProtocol.supportedMixers : ['hand', 'stand', 'spiral', 'no_knead']) as readonly MixerType[];
   // Round 105 (owner): the oven is said once, here, for every Simple bake: the assumed home oven too ("Baking in a home
   // oven, on a tray · Change"), so no baker has to find Customize to say "I have a stone". One tap sets it; the plan follows.
   const simpleOvenStated = !!simpleUsualOven && (ovenType === simpleUsualOven || simpleOvenChanged);
@@ -6768,11 +6788,22 @@ export default function Home() {
     ? <div data-usual-oven style={{margin:'12px 0 0'}}>
         <p style={{margin:0,fontSize:14,color:'var(--smoke)',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:4}}>
           <span data-usual-oven-text>{simpleOvenStated || simpleOvenChanged ? usualOvenLine(ovenType, fr) : assumedOvenLine(ovenType, fr)}</span>
+          {/* Round 146 (Paolo, Wei, Julien, Erik: the mixer hidden six pages away): the kneading beside the oven, one Change for both. */}
+          {mixerType && <><span aria-hidden="true">·</span><span data-usual-mixer-text>{mixerLine(mixerType, fr)}</span></>}
           <span aria-hidden="true">·</span>
           <button type="button" data-usual-oven-change aria-expanded={simpleOvenChoiceOpen} onClick={()=>setSimpleOvenChoiceOpen(open=>!open)}
             className="bh-act">{fr?'Modifier':'Change'}</button>
         </p>
-        {simpleOvenChoiceOpen && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
+        {simpleOvenChoiceOpen && simpleMixerOptions.length > 1 && <fieldset data-usual-mixer-choice style={{border:0,padding:0,margin:'4px 0 12px'}}>
+          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Pétrissage':'Kneading'}</legend>
+          <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+            {simpleMixerOptions.map(key => <button key={key} type="button" aria-pressed={mixerType === key} data-usual-mixer-option={key}
+              onClick={()=>{ setMixerType(key); setWaterMethod(key === 'spiral' ? 'direct' : 'premelt'); setSpiralIceConfirmed(false); setCustomMixerCapacityG(undefined); confirmSetting('mixer', key); setSimpleOvenChoiceOpen(false); }}
+              style={{minHeight:44,padding:'9px 14px',border:`1.5px solid ${mixerType === key?'var(--terra)':'var(--border)'}`,borderRadius:9,background:mixerType === key?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:14,cursor:'pointer'}}>
+              {(line=>line[0].toUpperCase()+line.slice(1))(mixerLine(key, fr))}</button>)}
+          </div>
+        </fieldset>}
+        {simpleOvenChoiceOpen && simpleOvenOptions.length > 1 && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
           <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Votre four':'Your oven'}</legend>
           <div style={{display:'grid',gap:6}}>
             {simpleOvenOptions.map(key => {
@@ -7944,7 +7975,7 @@ export default function Home() {
   };
   // Round 95 (C): Baking & serving's pizza cards ("My pizzas"): BakeTab heads the page and holds its two quiet links.
   const pizzaCardsView=destination==='service'&&bakeType==='pizza'&&serviceView==='fillings';
-  const prepareFillingsLabel=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':'Review filling preparation'):(fr?'Préparer les garnitures':'Prepare toppings and fillings');
+  const prepareFillingsLabel=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':bakeType==='bread'?'Review the fillings':'Review the toppings'):(fr?'Préparer les garnitures':bakeType==='bread'?'Prepare the fillings':'Prepare the toppings');
   // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
   // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
   // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
@@ -8369,8 +8400,8 @@ export default function Home() {
   const ballsBackNote=remainingNow&&remaining?.backLead!==undefined&&schedule?.coldRetard2End&&Date.now()<+schedule.coldRetard2End&&!doneStepTimes().includes(+schedule.coldRetard2End)
     ?<div className="bh-start-status" role="status" data-balls-back><p style={{margin:0}}>{locale==='fr'?`Pâtons au frigo jusqu’à ${formatClock(schedule.coldRetard2End,locale)}.`:`Balls back in the fridge until ${formatClock(schedule.coldRetard2End,locale)}.`}</p></div>
     // Round 145: a shaped loaf or tray, until it is out and its bake has come.
-    :chillNow&&eatTime&&Date.now()<+eatTime+15*60000?(()=>{const straight=chillNow.to>=+eatTime,out=Date.now()>=chillNow.to-300000,at=formatClock(new Date(chillNow.to),locale),fr=locale==='fr';
-      return <div className="bh-start-status" role="status" data-dough-back><p style={{margin:0}}>{out?(straight?(fr?'Enfournez la pâte dès sa sortie du frigo.':'Bake the dough straight from the fridge.'):(fr?'Sortez la pâte du frigo maintenant.':'Take the dough out of the fridge now.')):(fr?`Pâte au frigo jusqu’à ${at}.`:`Dough in the fridge until ${at}.`)}</p></div>;})():null;
+    :chillNow&&eatTime&&Date.now()<+eatTime+15*60000&&!doneStepTimes().includes(chillNow.to)?(()=>{const straight=chillNow.to>=+eatTime,out=Date.now()>=chillNow.to-300000,at=formatClock(new Date(chillNow.to),locale),fr=locale==='fr';
+      return <div className="bh-start-status" role="status" data-dough-back><p style={{margin:0}}>{out?(straight?(fr?'Enfournez la pâte dès sa sortie du frigo.':'Bake the dough straight from the fridge.'):(fr?'Sortez la pâte du frigo maintenant.':'Take the dough out of the fridge now.')):Date.now()<chillNow.from+3600000?(fr?`Mettez la pâte au frigo maintenant, couverte, jusqu’à ${at}.`:`Put the dough in the fridge now, covered, until ${at}.`):(fr?`Pâte au frigo jusqu’à ${at}.`:`Dough in the fridge until ${at}.`)}</p></div>;})():null;
   const planMovedNote=recipeGenerated && planMoved && destination!=='batch' && destination!=='organisation' && (destination!=='protocol'||planChangeList.length>0) && eatTime ? (()=>{
   // Only what moved, and an amount only when it changes what the baker weighs.
   const at=(t:number)=>formatBakeDateTime(new Date(t),locale);
@@ -8607,7 +8638,8 @@ export default function Home() {
           </p>}
           <StylePhotoPreload />
 
-          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={homeHasBake}/>
+          {/* Round 146 (Ana, and two bakers before her: "more than half a screen of nothing"): small only under a bake's own card. */}
+          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={!!homePlan?.primary || !!homePlan?.rateLast} under={homeHasBake}/>
           </div>
 
           </div>
@@ -8897,7 +8929,7 @@ export default function Home() {
                 const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening,deepNight:handsOnPreview!.deepNight}).variants:handsOn?.variants;
                 // Round 71 (2): tighter (gap 6, Generate at its natural height) so Customize, the quiet row under Generate, is
                 // in view without scrolling on a 375 × 667 phone with two busy chips (globals.css scopes the rest).
-                return <div data-recipe-choice style={{display:'grid',gap:6,marginTop:6}}>
+                return <div data-recipe-choice style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:6,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
                   {/* Round 70 (10): a bake too soon for the dough: the earliest bake the sheet will offer, in the same place. */}
@@ -8914,6 +8946,8 @@ export default function Home() {
                   </div>}
                   {/* Round 145: the plan as the bar the baker will follow, before the recipe is made. */}
                   {handsOn&&previewLine&&stripShown(previewLine)&&<div data-plan-preview><BakeLineStrip model={previewLine} now={0} locale={locale}/></div>}
+                  {/* Round 146 (Helen, Ana: 1 h out at 9:00 without a word, "3 h; 4 h 30 is ideal" at 11:00): an evening-shaped brioche says why. */}
+                  {eveningOutH!==null&&!simpleDecisionPending&&<p data-evening-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`Elle lève aussi le soir et la nuit, au frigo ; ${bakerHours(eveningOutH)} dehors terminent la pousse.`:`It also rises in the evening and overnight in the fridge; ${bakerHours(eveningOutH)} out finishes it.`}</p>}
                   {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{`${softRiseWords(shortRise.outH,shortRise.freeH,fr,bakerHours)}.`}{' '}
                     <button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button></p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing

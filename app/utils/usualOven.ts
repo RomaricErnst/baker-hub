@@ -47,19 +47,22 @@ export function ovenLineName(oven: string, fr: boolean): string {
   return data ? (fr ? data.nameFr : data.name).toLowerCase() : oven;
 }
 
-/** "Baking in your pizza oven" / « Cuisson dans votre four à pizza »; a pan is cooked on. */
+/** "Pizza oven" / « Four à pizza ». Round 146: the name alone, as the kneading stands beside it on the same line. */
 export function usualOvenLine(oven: string, fr: boolean): string {
   const name = ovenLineName(oven, fr);
-  if (oven === 'griddle') return fr ? `Cuisson sur votre ${name}` : `Cooking on your ${name}`;
-  return fr ? `Cuisson dans votre ${name}` : `Baking in your ${name}`;
+  return name[0].toUpperCase() + name.slice(1);
 }
 
-/** Round 105: the oven Simple assumed, said once on the bake-time screen ("Baking in a home oven, on a tray"). A pizza in
- *  the standard oven bakes on a tray (the guide's own method); any other oven reads as the chosen one does. */
+/** Round 105: the oven Simple assumed, said once on the bake-time screen ("Home oven, on a tray"). A pizza in the
+ *  standard oven bakes on a tray (the guide's own method); any other oven reads as the chosen one does. */
 export function assumedOvenLine(oven: string, fr: boolean): string {
-  if (oven === 'home_oven_standard') return fr ? 'Cuisson au four, sur une plaque' : 'Baking in a home oven, on a tray';
-  if (oven === 'standard_bread') return fr ? 'Cuisson au four de cuisine' : 'Baking in a home oven';
+  if (oven === 'home_oven_standard') return fr ? 'Four et plaque' : 'Home oven, on a tray';
   return usualOvenLine(oven, fr);
+}
+
+/** Round 146: how the dough is kneaded, beside the oven. */
+export function mixerLine(mixer: string, fr: boolean): string {
+  return mixer === 'stand' ? (fr ? 'robot' : 'stand mixer') : mixer === 'spiral' ? (fr ? 'pétrin' : 'spiral mixer') : mixer === 'no_knead' ? (fr ? 'sans pétrir' : 'no-knead') : (fr ? 'à la main' : 'by hand');
 }
 
 /** Round 101 (6): the oven Bake again starts in, when it is not the previous bake's. A Simple bake whose oven was

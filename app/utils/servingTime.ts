@@ -24,7 +24,7 @@ export const SERVED_WARM_BREADS: readonly string[] = ['pita'];
 
 /** Round 112 (A2, owner 24 Dec 2026): when a bread can be cut, from the low end of its cooling, never only the long end.
  *  'warm': good slightly warm from `from`; 'slice': cut from `from`; 'nextDay': rye; 'whenCool': no sourced time, so none
- *  is given (brioche is hard to slice while warm, America's Test Kitchen; pan loaves whose own step says to cool
+ *  is given (a brioche over 700 g, hard to slice while warm, America's Test Kitchen; pan loaves whose own step says to cool
  *  completely); 'serveWarm': eaten warm, no wait.
  *  `clean` is when a loaf's slices are cleanest; `to` stays the cautious upper end (`breadCoolingUpperMinutes`).
  *  Loaves up to 1 kg: 1 to 2 hours (The Perfect Loaf). Wholemeal: 3 to 4 hours (Busby's Bakery). Rye: 24 hours (King
@@ -37,6 +37,9 @@ export function breadCooling(style: string, weight: number): BreadCooling | null
   const to = PROFILE_COOLING[style] ?? breadCoolingUpperMinutes(style, weight);
   if (to === null) return null;
   const cooling = (kind: SliceKind, from: number | null, clean: number | null = null): BreadCooling => ({ kind, from, clean, to });
+  // Round 146 (Helen, Ana: brunch at 11, "slice once cool"): America's Test Kitchen, No-Knead Brioche (two loaves from 503 g of
+  // flour): completely cool, "about 2 hours". Bigger loaves have no sourced time.
+  if (style === 'brioche' && weight <= 700) return { ...cooling('slice', 120), to: 120 };
   if (WHEN_COOL.includes(style)) return { ...cooling('whenCool', null), to: null };
   if (style === 'panuozzo') return { ...cooling('serveWarm', null), to: null };
   if (style === 'pain_seigle') return cooling('nextDay', 1440);

@@ -21,10 +21,10 @@ test('a new biga and a lost fridge come first in "Plan updated"',()=>{
   assert.deepEqual(planChanges(before,{...after,steps:after.steps.slice(1),fridgeH:18},'en').map(c=>c.key),['mix','fridge','x']);
 });
 const bread=(styleKey,itemWeight,numItems,ovenType)=>({id:'b',bakeType:'bread',styleKey,itemWeight,numItems,eatTime:+D(16,18),session:{recipeGenerated:true,ovenType}});
-test('a focaccia out of the oven reads its own fifteen minutes; a brioche is still sliced once cool',()=>{
+test('a focaccia out of the oven reads its own fifteen minutes; a large brioche is still sliced once cool',()=>{
   const f=J.breadCoolingNow(bread('focaccia',700,1,'standard_bread'),+D(16,18,32));
   assert.equal(f.kind,'warm');assert.ok(f.slice);
-  assert.equal(J.breadCoolingNow(bread('brioche',500,1,'standard_bread'),+D(16,19)).kind,'whenCool');
+  assert.equal(J.breadCoolingNow(bread('brioche',900,1,'standard_bread'),+D(16,19)).kind,'whenCool');
 });
 test('two loaves in one Dutch oven: Home asks for the second before any cooling',()=>{
   const e=bread('pain_campagne',800,2,'dutch_oven'),next=J.nextLoafNow(e,+D(16,19));

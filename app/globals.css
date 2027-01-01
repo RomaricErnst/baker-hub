@@ -768,7 +768,7 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
    style on (cream tint, brown border); 44 px targets drawn as 36 px pills. Under 360 px "Baker's %" reads "%". */
 .bh-view-chip { min-height:44px; min-width:44px; padding:0; border:0; background:transparent; color:var(--terra); font:inherit; font-size:15px; font-weight:500; text-align:left; white-space:nowrap; cursor:pointer; }
 .bh-view-chip > span { display:inline-flex; align-items:center; min-height:32px; }
-.bh-view-chip[aria-pressed="true"] > span { background:var(--cream); border-radius:12px; padding:0 10px; margin:0 -10px; font-weight:600; }
+.bh-view-chip[aria-pressed="true"] > span { background:var(--cream); border-radius:12px; padding:0 10px; font-weight:600; }
 .bh-view-chip-short { display:none; }
 @media (max-width:359px) { .bh-view-chip-long { display:none; } .bh-view-chip-short { display:inline; } }
 .bh-errand-row:first-child { border-top:0; }
@@ -951,7 +951,7 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 .bh-ing.is-compact .bh-ing-amount { font-size:20px; }
 .bh-ing.is-compact .bh-ing-name { font-size:16px; }
 .bh-ingredients-header { border-bottom:1px solid var(--border); }
-.bh-view-chips { display:flex; flex-wrap:wrap; gap:0 26px; }
+.bh-view-chips { display:flex; flex-wrap:wrap; gap:0 20px; }
 @media (max-width:360px) {
   .bh-recipe-photo { height:clamp(110px,17vh,150px); }
   .bh-amount-detail, .bh-amount-detail > div { font-size:13px !important; }
@@ -1123,6 +1123,8 @@ button[style*="text-decoration: underline"]:not(p button) { text-decoration:none
    The title sits on the photo, the header floats over it, and everything after it keeps 18 px of air. */
 .bh-cover { position:relative; display:flex; align-items:flex-end; margin:0 calc(50% - 50vw) 18px; width:100vw; overflow:hidden; background:#33261a; isolation:isolate; }
 .bh-cover > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+/* Round 146: a step's subject sits above its title, not behind it. */
+.bh-cover[data-cover-kind="step"] > img { inset:auto 0 0; height:118%; }
 .bh-cover::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(33,24,17,.5) 0,rgba(33,24,17,0) 96px,rgba(33,24,17,0) 34%,rgba(33,24,17,.5) 66%,rgba(33,24,17,.84) 100%); }
 .bh-cover[data-cover-kind="step"] { min-height:clamp(200px,33svh,290px); }
 .bh-cover[data-cover-kind="recipe"] { min-height:clamp(210px,37svh,320px); }
@@ -1163,6 +1165,7 @@ html[data-cover="top"] .bh-bar-button { background:rgba(253,251,247,.93); }
 .bake-kind-grid:not([data-compact]) { grid-template-columns:minmax(0,1fr); gap:12px; }
 .bake-kind-grid:not([data-compact]) .bh-opening-choice { position:relative; }
 .bake-kind-grid:not([data-compact]) .bh-opening-photo { aspect-ratio:auto; height:clamp(150px,calc((100svh - 272px) / 2),300px); border-radius:20px; }
+.bake-kind-grid[data-under]:not([data-compact]) .bh-opening-photo { height:clamp(130px,calc((100svh - 310px) / 2),300px); }
 .bake-kind-grid:not([data-compact]) .bh-opening-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(33,24,17,0) 45%,rgba(33,24,17,.78) 100%); }
 .bake-kind-grid:not([data-compact]) .bh-opening-name { position:absolute; inset:auto 18px 10px; color:#fdfbf7; font:700 28px/1.15 var(--font-display); letter-spacing:-.01em; }
 @media (min-width:600px) { .bake-kind-grid:not([data-compact]) { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -8,12 +8,12 @@ function load(file){const src=ts.transpileModule(read(file),{compilerOptions:{mo
 const page=read('app/[locale]/page.tsx');
 test('the assumed oven has its own line; a chosen or usual oven keeps "your"',()=>{
   const {assumedOvenLine,usualOvenLine}=load('app/utils/usualOven.ts');
-  a.equal(assumedOvenLine('home_oven_standard',false),'Baking in a home oven, on a tray');
-  a.equal(assumedOvenLine('home_oven_standard',true),'Cuisson au four, sur une plaque');
-  a.equal(assumedOvenLine('standard_bread',false),'Baking in a home oven');
-  a.equal(assumedOvenLine('standard_bread',true),'Cuisson au four de cuisine');
+  a.equal(assumedOvenLine('home_oven_standard',false),'Home oven, on a tray');
+  a.equal(assumedOvenLine('home_oven_standard',true),'Four et plaque');
+  a.equal(assumedOvenLine('standard_bread',false),'Home oven');
+  a.equal(assumedOvenLine('standard_bread',true),'Four');
   a.equal(assumedOvenLine('dutch_oven',false),usualOvenLine('dutch_oven',false));
-  a.equal(usualOvenLine('home_oven_steel',true),'Cuisson dans votre four + pierre');
+  a.equal(usualOvenLine('home_oven_steel',true),'Four + pierre');
 });
 test('the line shows for every Simple bake with an oven to change to; one tap sets the oven',()=>{
   a.match(page,/const simpleUsualOvenNode = tab === 'simple' && !!styleKey && !!ovenType && \(simpleOvenStated \|\| simpleOvenChanged \|\| simpleOvenOptions\.length > 1\) && !planEdit/);

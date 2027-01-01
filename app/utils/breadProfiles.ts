@@ -359,20 +359,20 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "en": [
         "Optional egg wash: just before baking, brush the top gently with one beaten egg, without letting it run into the tin.",
         "Bake on the lower-middle rack. Guide: 30–45 min for a 500 g loaf; 20–30 min for 60–100 g buns.",
-        "Check the centre reaches about 88°C and the crumb is set; shield with foil if browning early."
+        "Check the centre reaches about 88°C. No thermometer: tilt the loaf out of its tin; the sides and base are golden and firm. Shield with foil if browning early."
       ],
       "fr": [
         "Dorure facultative : juste avant d’enfourner, badigeonnez délicatement le dessus d’un œuf battu, sans laisser couler dans le moule.",
         "Cuisez à mi-hauteur basse. Repère : 30–45 min pour 500 g ; 20–30 min pour des petites brioches de 60–100 g.",
-        "Vérifiez environ 88 °C au cœur et une mie prise ; protégez avec une feuille d’aluminium si la couleur vient trop vite."
+        "Vérifiez environ 88 °C au cœur. Sans thermomètre : sortez à moitié la brioche du moule ; les côtés et le dessous sont dorés et fermes. Protégez avec une feuille d’aluminium si la couleur vient trop vite."
       ]
     },
     "cooling": {
       "en": [
-        "Rest 10 min, unmould carefully, then cool on a rack before slicing."
+        "Rest 10 min, unmould carefully, then cool on a rack before slicing: about 2 hours for a 500 g loaf."
       ],
       "fr": [
-        "Attendez 10 min, démoulez délicatement puis laissez refroidir sur grille avant de trancher."
+        "Attendez 10 min, démoulez délicatement puis laissez refroidir sur grille avant de trancher : environ 2 heures pour 500 g."
       ]
     },
     "sourceUrls": [

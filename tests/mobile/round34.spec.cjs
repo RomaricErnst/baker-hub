@@ -58,6 +58,22 @@ for(const lang of ['en','fr']){
    expect(s.flourChosen).toBe(true);expect(s.flourBlend?.flour1).toBe('manitoba');
    expect(errors).toEqual([]);
   });
+  // Round 146 (Wei): the same bake, left at the Kitchen page and reopened from Home, kept neither.
+  test('Simple, left at the kitchen and reopened: last time’s oven and mixer still hold (round 146)',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true});
+   await toQuantity(page,fr);
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+   await expect(page.locator('[data-kitchen-slider]:visible')).toHaveCount(1);
+   await page.waitForTimeout(1800);
+   await page.reload();
+   const draft=page.locator('[data-home-row=draft],[data-home-more][data-live-setup]').first();
+   await expect(draft.or(page.locator('[data-kitchen-slider]:visible')).first()).toBeVisible({timeout:20000});
+   if(await draft.isVisible())await draft.tap();
+   await expect(page.locator('[data-kitchen-slider]:visible')).toHaveCount(1);
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+   await expect.poll(async()=>{const s=await stored(page);return [s?.ovenType,s?.mixerType].join();},{timeout:20000}).toBe('pizza_oven,stand');
+  });
   test('Custom: Equipment and Flour are shown, preselected from last time, never skipped',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));

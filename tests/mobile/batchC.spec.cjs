@@ -55,7 +55,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     await open(page,lang);
     await toBakeTime(page,fr,'Pizza',L('Classic Neapolitan','Napolitaine classique'));
     const text=page.locator('[data-usual-oven-text]:visible'),change=page.locator('[data-usual-oven-change]:visible');
-    await expect(text).toHaveText(L('Baking in a home oven, on a tray','Cuisson au four, sur une plaque'));
+    await expect(text).toHaveText(L('Home oven, on a tray','Four et plaque'));
     await expect(change).toHaveText(L('Change','Modifier'));
     // One line, inside the screen, a 44 px target.
     const t=await text.boundingBox(),c=await change.boundingBox(),vw=page.viewportSize().width;
@@ -70,7 +70,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     await shot(page,'105-oven-choices',lang);
     await page.locator('[data-usual-oven-option="home_oven_steel"]').tap();
     await expect(page.locator('[data-usual-oven-choice]')).toHaveCount(0);
-    await expect(text).toHaveText(L('Baking in your oven + stone','Cuisson dans votre four + pierre'));
+    await expect(text).toHaveText(L('Oven + stone','Four + pierre'));
     await generate(page,fr);
     expect((await stored(page)).ovenType).toBe('home_oven_steel');
     // The Recipe: no pointer to Customize, no second update box.

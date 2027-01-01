@@ -67,7 +67,7 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);
    await expect(page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true})).toBeVisible();
    const line=page.locator('[data-usual-oven] p');
-   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Baking in your pizza oven','Cuisson dans votre four à pizza'));
+   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Pizza oven','Four à pizza'));
    await expect(page.locator('[data-usual-oven-change]')).toHaveText(L('Change','Modifier'));
    // One line at every width: the text and Change share a row and nothing overflows the screen.
    const vw=page.viewportSize().width;
@@ -83,7 +83,7 @@ for(const lang of ['en','fr']){
    await page.locator('[data-usual-oven-change]').tap();
    await expect(page.locator('[data-usual-oven-option="pizza_oven"]')).toHaveAttribute('aria-pressed','true');
    await page.locator('[data-usual-oven-option="home_oven_standard"]').tap();
-   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Baking in your home oven','Cuisson dans votre four'));
+   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Home oven','Four'));
    await generate(page,fr);
    expect((await stored(page)).ovenType).toBe('home_oven_standard');
    // The profile keeps its usual oven.
@@ -96,7 +96,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true,ovenTypePizza:'electric_pizza'});
    await toBakeTime(page,fr);
    await expect(page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true})).toBeVisible();
-   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Baking in your electric pizza oven','Cuisson dans votre four électrique'));
+   await expect(page.locator('[data-usual-oven-text]')).toHaveText(L('Electric pizza oven','Four électrique'));
    const text=await page.locator('[data-usual-oven-text]').boundingBox(), change=await page.locator('[data-usual-oven-change]').boundingBox();
    expect(Math.abs((text.y+text.height/2)-(change.y+change.height/2))).toBeLessThan(4);
    expect(change.x+change.width).toBeLessThanOrEqual(page.viewportSize().width-8);
@@ -108,7 +108,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true,ovenTypePizza:'home_oven_standard'});
    await toBakeTime(page,fr);
    await expect(page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true})).toBeVisible();
-   await expect(page.locator('[data-usual-oven-text]:visible')).toHaveText(fr?'Cuisson au four, sur une plaque':'Baking in a home oven, on a tray');
+   await expect(page.locator('[data-usual-oven-text]:visible')).toHaveText(fr?'Four et plaque':'Home oven, on a tray');
   });
 
   // Round 71 (owner): last time's picked yeast is the Simple recipe's own yeast (no longer a Custom-only preselection), so

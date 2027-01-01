@@ -233,9 +233,9 @@ export function holdBackWords(kept: string, fr: boolean, withIce: boolean | 'mel
     return fr ? `${lead}\u00a0; ajoutez-les seulement si la pâte tient.` : `${lead}; add it only if the dough holds.`;
   }
   if (forYeast) {
-    const lead = fr ? `Gardez ${kept} ${withIce ? 'd’eau de côté, pas la glace' : 'de côté'}` : withIce ? `Keep ${kept} of the water aside, not the ice` : `Hold back ${kept}`;
+    const lead = fr ? `Gardez ${kept} ${withIce ? 'd’eau de côté, pas la glace' : 'de l’eau de côté'}` : withIce ? `Keep ${kept} of the water aside, not the ice` : `Hold back ${kept} of the water`;
     return fr ? `${lead}\u00a0: un peu pour la levure, le reste seulement si la pâte tient.` : `${lead}: a little for the yeast, the rest only if the dough holds.`;
   }
   if (withIce) return fr ? `Gardez ${kept} d’eau de côté, pas la glace\u00a0; ajoutez-les seulement si la pâte tient.` : `Keep ${kept} of the water aside, not the ice; add it only if the dough holds.`;
-  return fr ? `Gardez ${kept} de côté\u00a0; ajoutez-les seulement si la pâte tient.` : `Hold back ${kept}; add it only if the dough holds.`;
+  return fr ? `Gardez ${kept} de l’eau de côté\u00a0; ajoutez-les seulement si la pâte tient.` : `Hold back ${kept} of the water; add it only if the dough holds.`;
 }

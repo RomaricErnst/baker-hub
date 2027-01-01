@@ -155,9 +155,9 @@ for(const lang of ['en','fr']){
    for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill('2026-12-18T19:30');await t.blur();await page.waitForTimeout(300);if((await t.inputValue())==='2026-12-18T19:30')break;}
    await expect(page.locator('[data-hands-on]')).toBeVisible({timeout:30000});
    const cust=page.locator('[data-customize-link]');
-   // Round 93 (owner's design): the bake time's Customize is a row, its title on one line over "Oven, flour, fermentation & more".
+   // Round 93 (owner's design): the bake time's Customize is a row, its title on one line over "Oven, mixer, flour, fermentation".
    await expect(cust.locator('[data-customize-title]')).toHaveText(L('Customize my bake','Personnaliser ma recette'));
-   await expect(cust.locator('[data-customize-sub]')).toHaveText(L('Oven, flour, fermentation & more','Four, farine, fermentation et plus'));
+   await expect(cust.locator('[data-customize-sub]')).toHaveText(L('Oven, mixer, flour, fermentation','Four, robot, farine, fermentation'));
    const box=await oneLine(cust.locator('[data-customize-title]'));expect(box.over).toBe(false);expect((await cust.boundingBox()).height).toBeGreaterThanOrEqual(44);
    if(w===375){
     await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(300);
