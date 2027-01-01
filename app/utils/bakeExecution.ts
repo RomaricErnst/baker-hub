@@ -101,6 +101,8 @@ export interface StarterFeedRecord {
   flour?:number;
   /** Round 53: a feed done at another time that moved nothing else: the mix it kept, said once on the step. */
   mixKept?:number;
+  /** Round 149: the levain fed a second time: the peak its step shows, which the planner uses for this feed. */
+  peakAt?:number;
   /** Round 120 (A1): the starter plan as it was before a feed done at another time re-timed it, so Undo gives it back. */
   before?:Record<string,unknown>;
 }

@@ -62,7 +62,8 @@ test('one short line says what changed, in English and French',()=>{
  // The sheet: the lever bake first, then the default one; the Custom list the same.
  // Round 143: also two when a soft dough's full rise comes before the nearest bake.
  // Round 26: the same list, with options giving the same plan made one.
- assert.match(source,/const sheetSuggestions=\(simpleSuggestion\?\(simpleSuggestion\.levers\|\|simpleSuggestion\.fullRise\?suggestedTargets\.slice\(0,2\):\[simpleSuggestion\]\):\[\]\)/);
+ // Round 149: then the nearest earlier bake of the day.
+ assert.match(source,/const sheetSuggestions=\[\.\.\.\(simpleSuggestion\?\(simpleSuggestion\.levers\|\|simpleSuggestion\.fullRise\?suggestedTargets\.slice\(0,2\):\[simpleSuggestion\]\):\[\]\),\.\.\.\(earlierTarget/);
  assert.match(source,/data-suggest-levers>\{leverLine\(candidate\)\}/);
  // Choosing it plans at the raised % it was found with.
  // Round 115: or at the bulk a cool kitchen's plan prefers (candidate.cool).

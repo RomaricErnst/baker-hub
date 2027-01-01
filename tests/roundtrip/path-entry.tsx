@@ -9,12 +9,15 @@ import {buildSchedule,starterBulkFactor,coolBulkStretch,raisedLevainFits} from '
 import {profileBlocksForBake} from '../../app/utils/scheduleAvailability';
 import {loadProfile,DEFAULT_BLOCKERS} from '../../app/lib/profile';
 import {starterFeedToMixHours} from '../../app/lib/starterTiming';
+import {getPrefPeakH_RT} from '../../app/components/FermentChart';
 import {buildItems} from '../../app/components/Timeline';
 import {otherBakeBusyBlocks,otherBakeHandsOnBlocks,newNightHandsOn,findAvailabilityConflicts} from '../../app/utils/scheduleAvailability';
 import {sharedStarterFeedFor,jarFeedsAhead} from '../../app/utils/sharedStarter';
 
 type Ratio = 1 | 2 | 4 | 5 | 10;
 const w = window as any;
+// Round 149: a 1:1:1 feed's own rise (a mature starter without rye), for the second-feed sweep.
+w.__rise=(temp:number,style:string)=>getPrefPeakH_RT('sourdough',temp,style);
 // Round 66 (one jar): the page's pieces a two-bake sweep needs (the other bake's busy times, the shared pair).
 w.__jar={buildItems,otherBakeBusyBlocks,otherBakeHandsOnBlocks,newNightHandsOn,findAvailabilityConflicts,sharedStarterFeedFor,jarFeedsAhead};
 
@@ -96,6 +99,7 @@ function Harness({ sc }: { sc: any }) {
       {...(sc.full?{schedule,mixerType:mixer,numItems:sc.numItems??4,mixingBatches:sc.batches??1}:{})}
       onChange={onChange}
       {...(sc.jarFeeds?{jarFeeds:sc.jarFeeds}:{})}
+      {...(sc.secondFeedPeakAt?{secondFeedPeakAt:sc.secondFeedPeakAt}:{})}
       starterLocation={starterLocation} onStarterLocationChange={(l) => { setStarterLocation(l); rec.loc = l; }}
       planningMode="last_fed"
       lastFedTime={lastFedTime} onLastFedTimeChange={setLastFedTime}

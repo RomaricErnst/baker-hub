@@ -998,14 +998,18 @@ function accountScheduleTime(schedule: ScheduleResult): ScheduleResult {
 export type PlanShape = number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean;
   /** Round 131: the plan made for this bake, kept step by step while only the oven's steps follow the new bake: the last
    *  rise takes the difference (`holdForBake`). `rtScale` is 1 and unread. */
-  held?: { bake: number; shape?: PlanShape };
+  held?: { bake: number; shape?: PlanShape; /** Round 149: ms the take-out still ahead, and what follows it, moves with the bake. */ out?: number };
   /** Round 145: with `held`, the shaped dough's spell back in the fridge (`chillBack`). */
   chill?: { from: number; to: number } };
 /** Round 131 (Dan, Omar, Nadia: a dough already shaped, its bake moved 15 to 90 minutes, refused because the engine would
  *  have shaped it at another time): the same plan with its bake moved; no step before the oven changes. */
-export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: AvailabilityBlock[]): ScheduleResult {
+export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: AvailabilityBlock[], out = 0): ScheduleResult {
   const by = +bake - +schedule.bakeStart;
-  if (!by) return schedule;
+  if (!by && !out) return schedule;
+  // Round 149 (owner, 1 Jan 2027; Claire: a focaccia moved 20:00 → 21:15 at noon kept its 18:00 take-out, 3 h 15 out of the
+  // fridge for the 2 h its yeast was weighed for): a take-out still to come moves too, with the shaping done as it comes out.
+  const exit = schedule.coldRetardEnd ? +schedule.coldRetardEnd : Infinity;
+  if (out && exit < Infinity) schedule = withLaterExit(schedule, exit, out);
   const move = <T extends Date | null | undefined>(d: T): T => (d ? new Date(+d + by) : d) as T;
   const OVEN = new Set(['preheat', 'poach', 'roll', 'bake']);
   const actions = (schedule.availabilityActions ?? []).map(a => OVEN.has(a.id) ? { ...a, at: move(a.at), ...(a.end ? { end: move(a.end) } : {}) } : { ...a, ...(a.fridgeRemovalBake !== undefined ? { fridgeRemovalBake: +bake } : {}) });
@@ -1013,6 +1017,13 @@ export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: Availa
     finalProofHours: schedule.finalProofHours + by / 3600000, totalRTHours: schedule.totalRTHours + by / 3600000,
     coldExitConflict: null, availabilityActions: actions, availabilityConflicts: findAvailabilityConflicts(actions, blocks) };
 }
+const withLaterExit = (s: ScheduleResult, exit: number, out: number): ScheduleResult => {
+  const late = <T extends Date | null | undefined>(d: T): T => (d && +d >= exit ? new Date(+d + out) : d) as T, h = out / 3600000, oven = new Set(['preheat', 'poach', 'roll', 'bake']);
+  return { ...s, coldRetardEnd: late(s.coldRetardEnd), coldRetard1End: late(s.coldRetard1End), coldRetard2End: late(s.coldRetard2End), divideBallTime: late(s.divideBallTime),
+    rtWarmupStart: late(s.rtWarmupStart), rtWarmupEnd: late(s.rtWarmupEnd), finalProofStart: late(s.finalProofStart),
+    coldRetardHours: s.coldRetardHours + h, totalColdHours: s.totalColdHours + h, totalRTHours: s.totalRTHours - h, finalProofHours: s.finalProofHours - h,
+    availabilityActions: s.availabilityActions?.map(a => oven.has(a.id) || +a.at < exit ? a : { ...a, at: new Date(+a.at + out), ...(a.end ? { end: new Date(+a.end + out) } : {}) }) };
+};
 const withChillBack = (chill: { from: number; to: number } | undefined, s: ScheduleResult): ScheduleResult => {
   if (!chill || !(chill.to > chill.from)) return s;
   const hours = (chill.to - chill.from) / 3600000;
@@ -1871,7 +1882,7 @@ export function buildSchedule(
     try { const built = buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); memo.plans.set(key, built); return { ...built }; } finally { scheduleMemo = memo; }
   }
   if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return withChillBack(exitLeadMin.chill, holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks));
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks, exitLeadMin.held.out));
   const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
   const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);

@@ -388,6 +388,9 @@ interface SchedulePickerProps extends WarmupInputs {
   planningMode?: 'last_fed' | 'know_peak';
   lastFedTime?: Date | null;
   knownPeakTime?: Date | null;
+  /** Round 149 (owner, 1 Jan 2027; Erik: shown ready 4–7pm, used at 3pm): the peak the page shows for the last feed when it
+   *  was given a second time (`secondFeedPeak`): every reading of that feed's rise uses it. Absent: the model's own, as before. */
+  secondFeedPeakAt?: number;
   onStarterLocationChange?: (loc: 'rt' | 'fridge') => void;
   onPlanningModeChange?: (mode: 'last_fed' | 'know_peak') => void;
   onLastFedTimeChange?: (t: Date | null) => void;
@@ -2518,6 +2521,8 @@ export default function SchedulePicker(props: SchedulePickerProps) {
 
 /** Most work the later-bake search may do before it shows what it found (round 28, B1). */
 const TARGET_SEARCH_BUDGET_MS = 8000;
+/** Round 149: the work spent, after the later bakes are found, on the nearest earlier one. */
+const EARLIER_SEARCH_MS = 2500;
 const REPLAN_SEARCH_BUDGET_MS = 4000;
 /** Round 56 (owner: the search never freezes the page): a search that yields between its probes (one starter plan or
  * one dough draft each), so it can run in slices (`startReplanJob`, the later-bake search) or at once (`runSync`). */
@@ -2536,7 +2541,7 @@ function nextTask(fn: () => void) {
 let leavingRatio: { ratio: 1 | 2 | 4 | 5 | 10; start: number; bake: number } | null = null;
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
 let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
-function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -3774,6 +3779,18 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     // function. Running it here too would just solve the same schedule twice.
   }
 
+  /** Round 149: the last feed's shown rise over the model's (1 without a second feed). */
+  function lastRiseFactor(): number {
+    if (secondFeedPeakAt === undefined || !lastFedTime || planningMode !== 'last_fed' || starterLocation !== 'rt') return 1;
+    const plain = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan') * (starterHasRye ? 0.8 : 1) * (starterMature ? 1 : 1.2) * (1 + 0.5 * Math.log(lastFeedRatio));
+    const shown = (secondFeedPeakAt - +lastFedTime) / 3600000;
+    return shown > 0 && plain > 0 ? shown / plain : 1;
+  }
+
+  /** A mix on the second feed falls in the ready hours the page shows (its own rise's band, not the next ratio's wider one). */
+  const secondFeedReady = (mixMs: number): boolean => secondFeedPeakAt === undefined || !lastFedTime || lastRiseFactor() === 1
+    || mixNearPeak(mixMs, secondFeedPeakAt, (secondFeedPeakAt - +lastFedTime) / 3600000);
+
   // Compute RT hours after fridge removal until starter peak, accounting for cold dwell.
   // rtToPeakH = max(warmupH, (fpH − dwellH) / coldFactor)
   // When dwell is long enough, the starter is nearly at peak on removal → bounded by warmupH.
@@ -3842,7 +3859,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     const dough = STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK;
     const mixCentreH = ((dough.preferredColdH ?? dough.coldH ?? 0) + climateRtH(dough.rtH, kitchenTemp, isSourdough)
       + Math.max(1, dough.minTotalFermH ?? 12)) / 2;
-    const ryeF = starterHasRye ? 0.8 : 1.0, ratioMult = 1 + 0.5 * Math.log(lastFeedRatio);
+    const ryeF = starterHasRye ? 0.8 : 1.0, ratioMult = (1 + 0.5 * Math.log(lastFeedRatio)) * lastRiseFactor();
     const riseH = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan') * ryeF * (starterMature ? 1.0 : 1.2) * ratioMult;
     const troughH = getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult;
     const buildMs = bakeTime.getTime() - (mixCentreH + riseH) * 3600000;
@@ -3863,7 +3880,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     const peakH = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan');
     const ryeF  = starterHasRye ? 0.8 : 1.0;
     const matF  = starterMature ? 1.0 : 1.2;
-    const ratioMultiplier = 1 + 0.5 * Math.log(lastFeedRatio);
+    const ratioMultiplier = (1 + 0.5 * Math.log(lastFeedRatio)) * lastRiseFactor();
     const adjPeakH = peakH * ryeF * matF * ratioMultiplier;
     const troughH  = getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMultiplier;
     const warmupH  = getStarterFridgeWarmupH(kitchenTemp);
@@ -4626,7 +4643,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
         const peakH_base_evt = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan');
         const ryeF_evt = starterHasRye ? 0.8 : 1.0;
         const matF_evt = starterMature ? 1.0 : 1.2;
-        const ratioMult_last_evt = 1 + 0.5 * Math.log(lastFeedRatio);
+        const ratioMult_last_evt = (1 + 0.5 * Math.log(lastFeedRatio)) * lastRiseFactor();
         const ratioMult_next_evt = 1 + 0.5 * Math.log(nextFeedRatio);
         const adjPeakH_last_eff = peakH_base_evt * ryeF_evt * matF_evt * ratioMult_last_evt;
         const adjPeakH_next_eff = peakH_base_evt * ryeF_evt * matF_evt * ratioMult_next_evt;
@@ -5285,7 +5302,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     // (adjPeakH_last_eff in the event builder); the fridge-scan scoring and the
     // card fridge peak anchor to it too so card ≡ graph ≡ pill and the ratio
     // search can't shift a feed-less plan's peak.
-    const adjPeakH_last = peakH * ryeF * matF * (1 + 0.5 * Math.log(lastFeedRatio));
+    const adjPeakH_last = peakH * ryeF * matF * (1 + 0.5 * Math.log(lastFeedRatio)) * lastRiseFactor();
     _adjPeakH_last = adjPeakH_last;
 
     // For severely depleted starters (week+ or fridge revival territory),
@@ -6066,7 +6083,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
         if (ss === 0) continue;
         // Peak1's rise anchor: the refeed when in revival/declining (the peak
         // is refeed-based there), else the last feed.
-        if (!riseCompleteEnough(mixHBF, peak1HBF, _starterRefeedTime?.getTime() ?? feed1Ms)) continue;
+        if (!riseCompleteEnough(mixHBF, peak1HBF, _starterRefeedTime?.getTime() ?? feed1Ms) || !secondFeedReady(bakeMs - mixHBF * 3600000)) continue;
         pushCand({
           mixHBF, peakHBF: peak1HBF, feedMs: feed1Ms,
           usingPeak2: false, feed2Ms: null,
@@ -7328,7 +7345,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
             if (inBlocker(mixHBF)) continue;
             const ss = starterScore_r(mixHBF, peak1HBF);
             if (ss === 0) continue;
-            if (!riseCompleteEnough(mixHBF, peak1HBF, _starterRefeedTime?.getTime() ?? feed1Ms_r)) continue;
+            if (!riseCompleteEnough(mixHBF, peak1HBF, _starterRefeedTime?.getTime() ?? feed1Ms_r) || !secondFeedReady(bakeMs - mixHBF * 3600000)) continue;
             pushCand_r({
               mixHBF, peakHBF: peak1HBF, feedMs: feed1Ms_r,
               usingPeak2: false, feed2Ms: null,
@@ -7963,7 +7980,9 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     const noNewPastActions=actions.every(e=>+e.time>=since||history.some(old=>old.kind===e.kind&&+old.time===+e.time));
     const peakOK=planningMode==='know_peak'
       ?!!result?.peakTime&&knownPeakMixUsable(probe.start,result.peakTime,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey))
-      :result?.starterPillState==='green'&&!result.planConstrained;
+      :result?.starterPillState==='green'&&!result.planConstrained
+        // Round 149: a dough on the second feed itself, in the ready hours shown (half a quarter hour for the grid).
+        &&(events.some(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>+(lastFedTime??0)&&+e.time<+probe.start)||[0,450000,-450000].some(ms=>secondFeedReady(+probe.start+ms)));
     const bounds={from:result?.sourdoughSweetFrom!=null?new Date(+candidateBake-result.sourdoughSweetFrom*hour):null,to:result?.sourdoughSweetTo!=null?new Date(+candidateBake-result.sourdoughSweetTo*hour):null};
     const validation=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough,start:probe.start,bake:candidateBake,...bounds,blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now:since,
       extraActions:starterHandsOnActions(events,since,starterTakeOut),
@@ -9357,7 +9376,8 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     if(!declared)return null;
     return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
   };
-  const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];nextDay?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}):Generator<void,SuggestedTargets>{
+  type TargetSink={found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];nextDay?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean;/** Round 149: one earlier bake, judged as a later one. */earlierAt?:(bake:Date)=>Generator<void,SuggestedTargets[number]|null>};
+  const targetSearch=useMemo(()=>function* (sink?:TargetSink):Generator<void,SuggestedTargets>{
     // Round 11 (item 4): a bake-time edit after the recipe gets the nearest bakes that fit too; a bake under way none.
     if(readinessUnsupported||!!execution||completedMixAt!==undefined||(eatTimeSet&&currentCandidateValid))return [];
     if(isSourdough && (planningMode==='last_fed'&&!lastFedTime || planningMode==='know_peak'&&!knownPeakTime))return [];
@@ -9473,6 +9493,26 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
       const sched=result.found?result.candidate.schedule:undefined;
       if(result.found&&!hasPrefActive&&sched&&fermentationBudget(1.5,(sched.bulkFermHours??0)+(sched.finalProofHours??0),kitchenTemp,sched.coldRetardHours??0,fridgeTemp)<0.9)return null;
       return result.found?{...result.candidate.times,...(coolTarget?{inFridge:false}:{}),blocks:chronologicalBlocks(candidateBlocks),clearedAction:firstReadinessConflict && result.candidate.schedule?.availabilityActions?.find(a=>a.id===firstReadinessConflict.action.id)}:null;
+    };
+    // Round 149 (owner, 1 Jan 2027; Julien: a 2pm brioche was offered 3:45pm alone, 12:30pm fits): the nearest earlier bake of
+    // the day too (the effect below walks back with this). Judged as a later bake is, and never with a hands-on step in a night
+    // the baker did not declare free, nor a soft dough's rise cut short.
+    if(sink&&eatTimeSet)sink.earlierAt=function*(bake:Date){
+      const at=blocksFor(bake);
+      if(!at)return null;
+      if(!isSourdough){const c=commercialAt(bake,at);if(!c)return null;
+        const plan=buildSchedule(c.start,bake,at,kitchenTemp,preheatMin,mixerType??'hand',styleKey,numItems,mixingBatches,false,1,exitLeadMin,planLadder);
+        const steps=[...(plan.availabilityActions??[]),...(hasPrefActive?[{id:'preferment',at:new Date(+c.start-c.prefHours*3600000)}]:[])];
+        return newNightHandsOn(steps,at).length||!hasPrefActive&&softRiseAt(c.start,bake,at)?null:c;}
+      probeBulkFactorRef.current=baseBulkFactor();
+      let found:SuggestedTargets[number]|null=null;
+      try{
+        const found0=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},at,false,bake);
+        const checked=found0?.valid?yield* lighterRunUpG(found0,{mix:null,feed:null,refresh:null},at,false,bake,false):found0;
+        if(checked?.valid&&!starterPlanNightSteps(checked,at).length)
+          found=yield* withCoolBulk({start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(at),starter:checked},at);
+      }finally{probeBulkFactorRef.current=null;}
+      return found??(canRaiseStarterPct?yield* leverAt(bake):null);
     };
     let sameDayLever:SuggestedTargets[number]|null=null;
     // Round 113: in a cool kitchen more of the warm bulk comes before the bedtime fridge (bulkRetardMinShare), and the
@@ -9606,18 +9646,40 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
 
   // Each cover action updates validation immediately. The expensive later-bake
   // scan runs in small cancellable batches so it never holds up those controls.
-  const [completedSearch,setCompletedSearch]=useState<{source:typeof targetSearch;targets:SuggestedTargets}|null>(null);
+  const [completedSearch,setCompletedSearch]=useState<{source:typeof targetSearch;targets:SuggestedTargets;earlier?:SuggestedTargets[number]}|null>(null);
   useEffect(()=>{
     // Round 28 (B1): the search always ends. Past TARGET_SEARCH_BUDGET_MS of work it stops with what it has found
     // (possibly nothing: the sheet then offers Keep and the busy times), so "Finding the first available baking
     // time…" never stays on screen (a second sourdough bake beside another bake searched for minutes).
-    const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];nextDay?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}={};
+    const sink:TargetSink={};
     // Round 56: it waits for the plan's own search (planSearching), whose result it depends on, and runs in slices that
     // keep its probe settings to itself (searchSlicer: its searches yield between probes).
     if(planSearching)return;
     const search=targetSearch(sink);
     const slice=searchSlicer(search,false);
     let timer:ReturnType<typeof setTimeout>;
+    // Round 149: what the search found is unchanged; then, up to EARLIER_SEARCH_MS more, the nearest earlier bake of the same
+    // day: every half hour back, then the quarter after the one that plans. Only where busy times are in the way.
+    const finish=(targets:SuggestedTargets)=>{
+      const at0=sink.earlierAt,step=900000,grid=Math.floor(+pendingEatTime/step)*step;
+      if(!at0||!localBlocks.length||+pendingEatTime<=Date.now()){setCompletedSearch({source:targetSearch,targets});return;}
+      const back=function*():Generator<void,SuggestedTargets[number]|null>{
+        // Only nearer than the later bake beside it, and a pizza at a meal: 11am at the earliest (round 33: never the morning instead).
+        const meal=new Date(pendingEatTime);meal.setHours(bakeType==='pizza'?11:0,0,0,0);
+        const first=targets[0]?Math.max(+meal,+pendingEatTime-Math.abs(+targets[0].bake-+pendingEatTime)):+meal;
+        for(let t=grid-2*step;t>Date.now()&&t>=first;t-=2*step){
+          yield;const c=yield* at0(new Date(t));
+          if(c){yield;return (yield* at0(new Date(t+step)))??c;}
+        }
+        return null;
+      };
+      const walk=searchSlicer(back(),false);let spent=0;
+      const on=()=>{const from=performance.now(),next=walk();spent+=performance.now()-from;
+        const limit=(typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs)||EARLIER_SEARCH_MS;
+        if(next.done||spent>limit){setCompletedSearch({source:targetSearch,targets,...(next.done&&next.value?{earlier:{...next.value,clearedAction:undefined}}:{})});return;}
+        timer=setTimeout(on,0);};
+      on();
+    };
     let worked=0,leverWork=0;
     const advance=()=>{
       const started=performance.now();
@@ -9625,7 +9687,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
       // Round 56: slices of SEARCH_SLICE_MS (was 12 ms): the searches yield between probes now, and shorter slices only
       // added gaps (a quarter of the time in jsdom's heaviest case).
       const next=slice();
-      if(next.done){setCompletedSearch({source:targetSearch,targets:next.value});return;}
+      if(next.done){finish(next.value);return;}
       worked+=performance.now()-started;
       if(inLevers)leverWork+=performance.now()-started;
       // Harnesses (jsdom, several times slower) may lift the budget: window.__bhSearchBudgetMs.
@@ -9643,7 +9705,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
         const plain=found.length?found.slice(0,3):sink.nextDay?[sink.nextDay]:sink.assisted?[sink.assisted]:[];
         // Round 50 (2): a same-day lever found before the budget ran out is still offered first.
         const lever=sink.lever;
-        setCompletedSearch({source:targetSearch,targets:lever?[lever,...plain.filter(c=>+c.bake!==+lever.bake).slice(0,1)]:plain});
+        finish(lever?[lever,...plain.filter(c=>+c.bake!==+lever.bake).slice(0,1)]:plain);
         return;
       }
       timer=setTimeout(advance,0);
@@ -9654,6 +9716,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
   },[targetSearch,planSearching]);
   const searchingTargets=completedSearch?.source!==targetSearch;
   const suggestedTargets:SuggestedTargets=searchingTargets?[]:completedSearch!.targets;
+  const earlierTarget=searchingTargets?undefined:completedSearch!.earlier;
   // An empty bake time opens the picker where the dough is at its best, at a meal time:
   // the style's preferred fermentation (cold + room temperature, e.g. about 48 h for a
   // Neapolitan), on the nearest 7:00pm for pizza or 10:00am for bread, never before the
@@ -9884,7 +9947,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
     const s=buildSchedule(start,bake,at,kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,false,1,undefined,planLadder);
     return softRiseCut({exit:s.coldRetard2End??(s.coldRetardHours>0?s.coldRetardEnd:null),start,bake,styleKey,kitchenTemp,preheatMin,mixerType,numItems,mixingBatches,planLadder:planLadder??'hot'});
   };
-  const sheetSuggestions=(simpleSuggestion?(simpleSuggestion.levers||simpleSuggestion.fullRise?suggestedTargets.slice(0,2):[simpleSuggestion]):[])
+  const sheetSuggestions=[...(simpleSuggestion?(simpleSuggestion.levers||simpleSuggestion.fullRise?suggestedTargets.slice(0,2):[simpleSuggestion]):[]),...(earlierTarget?[earlierTarget]:[])]
     .filter((c,i,all)=>all.findIndex(o=>+o.bake===+c.bake&&+o.start===+c.start&&o.prefHours===c.prefHours)===i)
     .filter(c=>removesCause(c,simpleConflicts.length));
   /** What a suggestion found with the requested bake's levers changes, in one short line; null for none to say. */
@@ -10080,7 +10143,8 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
               const d=formatDuration(Math.abs(minutes)/60,isFr?'fr':'en');
               // Round 69 (03): what the option changes and what it clears, on one line ("Move 5 h 30 later · clear of work and sleep").
               const clear=optionWords(`bake:${+simpleSuggestion.bake}`);
-              return <small style={{display:'block',fontWeight:400}}><span data-suggest-diff>{isFr?(minutes>0?`Décaler de ${d}`:`Avancer de ${d}`):`Move ${d} ${minutes>0?'later':'earlier'}`}</span>{clear&&<span data-option-busy>{` · ${clear}`}</span>}</small>;
+              return <small style={{display:'block',fontWeight:400}}><span data-suggest-diff>{isFr?(minutes>0?`Décaler de ${d}`:`Avancer de ${d}`):`Move ${d} ${minutes>0?'later':'earlier'}`}</span>{simpleSuggestion===earlierTarget&&!isSourdough&&simpleSuggestion.prefHours<=0
+                ?<> · {isFr?'Pétrir':'Knead'} {dayClock(new Date(Math.round(+simpleSuggestion.start/900000)*900000),isFr?'fr':'en')}</>:clear&&<span data-option-busy>{` · ${clear}`}</span>}</small>;
             }
             const movedMin=Math.round((+simpleSuggestion.bake-+pendingEatTime)/900000)*15;
             const movedD=formatDuration(Math.abs(movedMin)/60,isFr?'fr':'en');
@@ -10154,7 +10218,7 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
         <button type="button" className="bh-back-action" data-simple-moved-undo style={{minHeight:44,minWidth:44}} onClick={()=>{const previous=simpleMoved.from;setSimpleMoved(null);
           applyTimePick(`${previous.getFullYear()}-${String(previous.getMonth()+1).padStart(2,'0')}-${String(previous.getDate()).padStart(2,'0')}`,previous.getHours(),previous.getMinutes());}}>{isFr?'Annuler':'Undo'}</button></p>
     : null;
-  const shownTargets=suggestedTargets.filter(c=>!eatTimeSet||removesCause(c,readinessConflicts.length));
+  const shownTargets=[...(earlierTarget?suggestedTargets.slice(0,2):suggestedTargets),...(earlierTarget?[earlierTarget]:[])].filter(c=>!eatTimeSet||removesCause(c,readinessConflicts.length));
   // Round 31 (design C): a "Today" chip before a bake time is chosen (commercial doughs; a sourdough's today depends on
   // its starter, so it has none): the first meal slot today (12:30pm, then 7:00pm) at or after the earliest plan, else
   // that earliest time, never after 9:30pm and never with a hands-on step 22:00–07:00 the baker did not declare free.

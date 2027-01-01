@@ -91,8 +91,8 @@ test('owner, 15 Dec: sourdough Key times carry "Starter ready ~4–7pm" / « Lev
   const hours=readyHours(readyBand(Date.parse('2026-12-10T17:45:00Z'),10));
   a.equal('Starter '+readyLabel(hours,false),'Starter ready ~4–7pm');
   a.equal('Levain '+readyLabel(hours,true),'Levain prêt ~16h–19h');
-  a.match(page,/const hours = starterStripModel\(guideStarterEvents, startTime\)\?\.hours;/);
+  a.match(page,/const hours = starterStripModel\(\[\.\.\.guideStarterEvents, \.\.\.again\], startTime\)\?\.hours;/); // round 149: a levain fed twice and planned afresh too
   a.match(page,/if \(yeastType !== 'sourdough' \|\| !startTime \|\| \+startTime <= Date\.now\(\)\) return null;/);
-  a.match(page,/:starterReady&&r\.keys\.includes\('mix'\)\?\{node:starterReady,attr:\{'data-starter-ready':''\}\}/) /* round 65: the row's one grey line */;
+  a.match(page,/:starterReady&&\(r\.keys\.includes\('mix'\)\|\|[^?]*\)\)\?\{node:starterReady,attr:\{'data-starter-ready':''\}\}/) /* round 65: the row's one grey line */;
   a.equal((page.match(/starterReady=\{starterReadyLine\}/g)??[]).length,2);
 });
