@@ -15,6 +15,11 @@ for(const lang of ['en','fr']){
   await page.locator(HOME_RESUME).first().tap();
   const late=page.locator('[data-late-oven]').filter({visible:true}).first();await expect(late).toBeVisible({timeout:20000});await page.screenshot({path:test.info().outputPath('oven.png')});
   await expect(late.getByRole('button',{name:L(/^Bake at/,/^(Cuire|Enfourner) à/)})).toBeVisible();
+  // Round 148 (Helen, Maya): "Step done" took the warning away and sent the bread into a cold oven.
+  await page.locator('label:visible').filter({hasText:L('Step done','Étape faite')}).last().tap();
+  await expect(late).toContainText(L(/hot enough at about 8:\d\dpm/,/assez chaud vers 20h\d\d/));
+  await page.locator('[data-step-next]:visible').tap();await expect(page.locator('[data-direct-title]:visible').first()).toContainText(L(/bake/i,/cuire/i),{timeout:20000});
+  await expect(late).toContainText(L(/hot enough at about 8:\d\dpm/,/assez chaud vers 20h\d\d/));await page.screenshot({path:test.info().outputPath('bake.png')});
  });
  test(`${lang}: toppings are prepared in the amount the pizza's card says`,async({page})=>{
   const store=fixture(`r114-pizza-${lang}.json`),bake=+new Date(JSON.parse(store.bh_session_v1).eatTime);

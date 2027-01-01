@@ -35,7 +35,7 @@ export function prefermentFlourByPart(result: { flourParts?: { grams: number }[]
 }
 
 /** The stages of a dough made with a preferment or a levain; none for a direct dough (whole dough only). */
-export function recipeStages(result: StageInput, feedRatio = 1): RecipeStage[] {
+export function recipeStages(result: StageInput, feedRatio = 1, made?: { seed: number; flour: number }): RecipeStage[] {
   const pf = result.preferment;
   const parts = result.flourParts && result.flourParts.length > 1 ? result.flourParts : null;
   // The first flour carries the preferment's or the starter's flour; the stage after takes the rest of each flour.
@@ -70,7 +70,7 @@ export function recipeStages(result: StageInput, feedRatio = 1): RecipeStage[] {
   if (result.sourdough) {
     const starter = result.sourdough.starterGramsMid;
     const split = levainSplit(starter);
-    const build = starterBuild(starter, result.sourdough.starterGramsMax, feedRatio);
+    const build = made ? { ...made, water: made.flour } : starterBuild(starter, result.sourdough.starterGramsMax, feedRatio);
     return [
       // What is weighed into the jar for the build: the seed from the jar, then flour and water (1:R:R).
       { key: 'levain', rows: [

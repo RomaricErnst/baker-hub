@@ -558,10 +558,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Let the dough become bubbly and jiggly."
+        "Cover the tray; let the dough become bubbly and jiggly."
       ],
       "fr": [
-        "Attendez une pâte bulleuse et souple."
+        "Couvrez la plaque ; attendez une pâte bulleuse et souple."
       ]
     },
     "preheat": {

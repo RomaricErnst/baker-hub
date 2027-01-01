@@ -8,7 +8,7 @@ import { flourProductName } from '../lib/flourGuidance';
 import { prefermentFlourByPart } from '../utils/recipeStages';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
 import StarterDestinations, { type StarterDestination } from './StarterDestinations';
-import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
+import { REFEED_SHARE, starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
 import BottomActions from './BottomActions';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import { SECONDARY_CTA } from '../lib/navButtons';
@@ -1969,7 +1969,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const build = starterBuild(bgSdMid, feedMaximum, feedR);
   // Round 127 (Nadia: "Feed it again", no amounts; the plan after it asked for more levain than her jar held): the plan after
   // a second feed may raise the levain by about a third, so the feed is a third larger.
-  const refeed = starterBuild(bgSdMid * 4 / 3, feedMaximum * 4 / 3, feedR), refeedWords = (([s, f, w]) => l === 'fr' ? `${s} de levain, ${f} de farine, ${w} d’eau` : `${s} starter, ${f} flour, ${w} water`)([refeed.seed, refeed.flour, refeed.water].map(g => displayWeight(g, u, l)));
+  const refeed = starterBuild(bgSdMid * REFEED_SHARE, feedMaximum * REFEED_SHARE, feedR), refeedWords = (([s, f, w]) => l === 'fr' ? `${s} de levain, ${f} de farine, ${w} d’eau` : `${s} starter, ${f} flour, ${w} water`)([refeed.seed, refeed.flour, refeed.water].map(g => displayWeight(g, u, l)));
   const {seed:feedSeed, flour:feedPart, total:feedTotal} = build;
   const bgWater90   = bgMainWater ? Math.round(bgMainWater * 0.9) : null;
   const bgWater10   = bgMainWater ? bgMainWater - (bgWater90 ?? 0) : null;
@@ -2242,6 +2242,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   };
   const coolingFrom = (now: number): number | null => {
     if (!isBread || servedWarm || !coolStep || stepIsDone(coolStep) || now < +schedule.bakeStart) return null;
+    // Round 148 (Erik: Home "Bake loaf 2", the page it opens "Now: Cool the bread"): a loaf still to bake comes first, as on Home.
+    if (nextLoadMin && !stepIsDone(coolStep - 1) && now < +schedule.bakeStart + (numItems * nextLoadMin - LOAF_RECOVERY_MIN) * 60000) return null;
     const out = breadOutAt(styleKey, pieceWeight, schedule.bakeStart);
     return out && (now >= +out || stepIsDone(coolStep - 1)) ? +out : null;
   };
@@ -2779,6 +2781,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 123 (p1, p5): "Yes, started" or a ticked fold is a baker who ticks too: balls left out all night got no question.
     if (!steps.some(st => st.done || st.started) && !doneFolds.size) return null;
     const spells = [{ spell: 1 as const, from: schedule.coldRetard1Start }, { spell: 2 as const, from: schedule.coldRetard2Start }];
+    // Round 148 (Julien, home an hour late, the trays still in the fridge: asked "In the fridge at 10:30pm?" about the night before):
+    // a take-out of its own gone by unticked is the thing to ask about (`openHandStep`, `lateBalls`).
+    if (steps.some(st => !st.done && st.phase === 'preparation' && !!schedule.coldRetard2End && Math.abs(st.at - +schedule.coldRetard2End) <= 60000 && /^(?:Take|Sortir)/.test(titleOfStep(st.step)) && now - st.at > 15 * 60000)) return null;
     for (const { spell, from } of spells) { const at = from ? +from : 0, step = at ? steps.find(st => st.phase === 'preparation' && Math.abs(st.at - at) <= 60000 && isFridgeIn(titleOfStep(st.step))) : undefined;
       if (step && !step.done && !(ballsGoBack && spell === 2) && now - at >= 2 * 3600000 && !steps.some(st => st.done && st.at > step.at)) return { spell, step }; }
     return null;
@@ -2910,7 +2915,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       part: isAction ? 'action' : 'wait', ...(rowTime(s) !== null ? { partTime: new Date(rowTime(s)!), partExact: movedFridgeIn(s) === null } : {}), saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
       // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
       // is the recorded one: a tap within 15 minutes is the plan's time (owner's rule), a tap further off its own clock.
-      doneLabel: isAction && acts.length > 1 ? actionDoneLabel(titleOfStep(s), l === 'fr', recordedClock(s)) : undefined };
+      doneLabel: isAction && acts.length > 1 ? actionDoneLabel(panGuide ? titleOfStep(s).replace('Shaped dough into', 'Dough into').replace('les pâtons au', 'la pâte au') : titleOfStep(s), l === 'fr', recordedClock(s)) : undefined };
   };
   /** The sheet's rows: one per page, the whole day in order (the oven's last, round 81), a page's actions and times on
    *  its row when it has several, the waits after it. */
@@ -3004,7 +3009,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   /** Round 134: an enriched loaf shaped before the fridge comes out of it: its own step (the brioche shaped before bed had its
    *  morning take-out inside the evening's page). */
   const tinTakesOut = ['brioche', 'pain_mie', 'pain_viennois'].includes(styleKey) && hasCold && isTwoPhase;
-  const proofTakesOut = tinTakesOut || (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase && !panGuide);
+  const proofTakesOut = tinTakesOut || (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase); // round 148 (Paolo: trays in the fridge all day and, at 6pm, "Let the shaped dough rise"): a tray pizza's take-out is a step too
   /** Round 82 (coordinator, 20 Dec): the rise's set-up (the container, the level mark) is done right after mixing: in the
    *  direct guide it is on the page of the action that starts the rise (the mix), not on its first fold. */
   const riseSetupItems: StepItem[] = breadProtocol
@@ -3037,6 +3042,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 141 (Ruth: four hours of last rise with no word but the take-out): cover it, and what it is waiting for. The bake's page
   // keeps the check itself and what to do when it is not there yet.
   const riseCover: StepItem[] = !breadProtocol ? [] : profileSteps(breadProtocol.proof[l].map(p => p.split(/ (?:Not there yet\?|Pas encore ?\?)/)[0]));
+  // Round 148 (Helen): the rise a shaped dough takes on the counter before its fridge was in the plan and said nowhere.
+  const shapedAt = schedule.divideBallTime ? +schedule.divideBallTime + divideMin * 60000 : NaN, chilledAt = schedule.coldRetard2Start ? +schedule.coldRetard2Start : NaN;
+  const counterWait: StepItem[] = isTwoPhase && chilledAt - shapedAt >= 14 * 60000 ? [{ bold: l === 'fr' ? `Couvrez et laissez hors du frigo jusqu’à ${formatClock(new Date(chilledAt), _fmtLocale)}.` : `Cover and leave it out of the fridge until ${formatClock(new Date(chilledAt), _fmtLocale)}.`, note: '' }] : [];
   const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke, ...readyEarly];
   /** Round 114: what ready balls look like, small beside the sign they are judged by (several balls in the photo). */
   const ballsReadyPhoto = !isBread && !panGuide && stepPhoto('fridgeBalls', photoFacts) ? <img data-balls-ready className="bh-ready-photo" src="/step-photos/balls-ready-v1.webp" loading="lazy" decoding="async" width={132} height={132}
@@ -3047,11 +3055,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const ovenNow = !!ballsRest && !!schedule.preheatStart && Math.abs(+schedule.preheatStart - ballsRest.at) < 8 * 60000 && !(String(+schedule.preheatStart) in tickedAt);
   // Rounds 125 and 128 (Mei, Dan): the oven on late. Before its tick, on the preheat's page, what turning it on now gives; after
   // a late tick, on the bake's. Its own time is offered in one tap once the mix is recorded; nothing moves by itself.
-  const lateOven = (atBake: boolean): ReactNode => {
+  const lateOven = (atBake: boolean, onPreheat = false): ReactNode => {
     const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = ovenHeatMin ? Math.min(bake - from, ovenHeatMin * 60000) : bake - from, now = Date.now(); // round 129 (Mei): the oven's own heating, never the longer wait of a moved bake
-    if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || stepIsDone(lastStep) : ticked !== undefined || now >= bake)) return null;
+    if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || !onPreheat && stepIsDone(lastStep) : ticked !== undefined || now >= bake + 3600000)) return null;
     const on = atBake ? ticked : now;
-    if (on - from < 10 * 60000 || on + full <= bake || atBake && (on - from > full / 2 || now > on + full)) return null;
+    // Round 148 (Helen): an oven ticked 35 min late lost its warning at the tick, and the loaf was sent into a cold oven.
+    if (on - from < 10 * 60000 || on + full <= bake || atBake && now > on + full) return null;
     const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), exit = +(schedule?.coldRetard2End ?? NaN),
       // Round 142 (Manon: "Bake at 8:30am", then 8:45, then 9:15 for one loaf): a loaf still to come out waits its own time too.
       rest = !atBake && isBread && exit <= now && !(String(exit) in tickedAt) ? tickedAt[`outfor:${exit}`] ?? bake - exit : 0, next = Math.ceil((on + full) / 900000) * 900000 > on + rest - 450000 ? Math.ceil((on + full) / 900000) * 900000 : Math.round((on + rest) / 900000) * 900000, fr = l === 'fr';
@@ -3885,7 +3894,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               ...(t.raw('coldRetard.steps') as { bold: string; note: string }[]).slice(0, 2),
               { bold: `${_isFr ? 'Alarme : ' : 'Alarm: '}${formatPlanTime(schedule.divideBallTime ?? schedule.coldRetard1End, _fmtLocale)} — ${isBread
                   ? (_isFr ? 'division et façonnage' : 'divide and shape')
-                  : (_isFr ? 'division et boulage' : 'divide into balls')}`,
+                  : panGuide ? (_isFr ? 'division et façonnage' : 'divide and shape') : (_isFr ? 'division et boulage' : 'divide into balls')}`,
                 note: '' },
               (t.raw('coldRetard.steps') as { bold: string; note: string }[])[2],
             ]} />}
@@ -3924,7 +3933,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
           <StepsLeadCtx.Provider value={shapeAfterFridgeLead}>
           <Section icon="" title={t('sectionTitles.whatToDo')}>
-            {breadProtocol ? <Steps items={profileSteps(numItems===1 && breadProtocol.singleShape ? [breadProtocol.singleShape[l]] : breadProtocol.shaping[l])} /> : isBread ? (
+            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && numItems > 1 && recipe?.totalDough ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems}, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} par plaque.` : `Divide the dough in ${numItems}, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} for each tray.`, note: '' }] : []), ...profileSteps(numItems===1 && breadProtocol.singleShape ? [breadProtocol.singleShape[l]] : breadProtocol.shaping[l]), ...counterWait]} /> : isBread ? (
               <Steps items={isFougasse ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.fougasse.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.fougasse.steps') as { bold: string; note: string }[]).slice(1),
@@ -4055,7 +4064,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             <Steps items={[
               // Round 55 (Sydney): a focaccia is a tray, never a loaf "on its support".
               ...(styleKey === 'focaccia' ? [{bold:l === 'fr' ? 'Couvrez la plaque et placez-la au réfrigérateur.' : 'Cover the tray and put it in the fridge.',note:''}]
-                : isBread ? [{bold:l === 'fr' ? 'Couvrez la pâte façonnée sans l’écraser et placez-la au réfrigérateur sur son support.' : 'Cover the shaped dough without pressing it down and refrigerate on its support.',note:''}] : t.raw('coldBalls.steps') as { bold: string; note: string }[]),
+                : isBread ? [{bold:l === 'fr' ? 'Couvrez la pâte façonnée sans l’écraser et placez-la au réfrigérateur sur son support.' : 'Cover the shaped dough without pressing it down and refrigerate on its support.',note:''}] : panGuide ? [{ bold: l === 'fr' ? `Couvrez ${styleKey === 'pan' ? (numItems === 1 ? 'le moule et mettez-le' : 'les moules et mettez-les') : (numItems === 1 ? 'la plaque et mettez-la' : 'les plaques et mettez-les')} au frigo.` : `Cover the ${styleKey === 'pan' ? 'pan' : 'tray'}${numItems === 1 ? ' and put it' : 's and put them'} in the fridge.`, note: '' }] : t.raw('coldBalls.steps') as { bold: string; note: string }[]),
               // The alarm with its time and what it is for, in one line (20 Nov 2026 round 6, Priya: "Set your alarm
               // for warmup time — see schedule"). A take-out at the preheat says both.
               ...(() => {
@@ -4089,14 +4098,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         <StepCard photo={hasCold && isTwoPhase ? stepPhoto('takeOut', photoFacts) : null} number={n()} {...sc()} icon={<IconProof />} title={ROLL_LATE_BREADS.has(styleKey) ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : styleKey === 'focaccia' && hasCold && isTwoPhase ? (l === 'fr' ? 'Sortir la plaque du réfrigérateur' : 'Take the tray out of the fridge') : shapedOutAtPreheat || (isBread && isTwoPhase && (!breadProtocol || tinTakesOut)) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
-            : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
+            : !isBread && isTwoPhase ? (panGuide ? (l === 'fr' ? `Sortir ${styleKey === 'pan' ? (numItems === 1 ? 'le moule' : 'les moules') : (numItems === 1 ? 'la plaque' : 'les plaques')} du réfrigérateur` : `Take the ${styleKey === 'pan' ? 'pan' : 'tray'}${numItems === 1 ? '' : 's'} out of the fridge`) : l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
           passive action={hasCold && (proofTakesOut || isTwoPhase)} wait={!proofTakesOut} time={proofFrom ? new Date(proofFrom) : finalProofWindow(schedule, numItems).start}
           duration={proofFrom ? (+schedule.bakeStart - proofFrom) / 3600000 : finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
           {takeOutNote && hasCold && Date.now() <= +(schedule.coldRetard2End ?? schedule.coldRetardEnd ?? Infinity) + 15 * 60000 /* round 144: "it has 1 h 45" for a loaf taken out late */ && !(schedule.divideBallTime && schedule.coldRetardEnd && !schedule.coldRetard2End && +schedule.divideBallTime >= +schedule.coldRetardEnd) /* round 141: out and shaped already, on this very page */ && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
-          {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
+          {ballsWait && !shapedAfterOut?.now && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
           {/* Round 127 (Grace: 8 balls shaped, 6 pizzas chosen, all 8 on the counter). */}
           {!isBread && bakeCount !== undefined && bakeCount < numItems && <p data-spare-balls style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{l === 'fr' ? `${bakeCount} pizzas choisies\u00a0: laissez ${numItems - bakeCount === 1 ? 'le pâton de trop' : `les ${numItems - bakeCount} pâtons de trop`} au réfrigérateur.` : `${bakeCount} pizzas chosen: leave the ${numItems - bakeCount === 1 ? 'spare ball' : `${numItems - bakeCount} spare balls`} in the fridge.`}</p>}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
@@ -4128,7 +4137,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                 note: l === 'fr' ? 'la pâte reste couverte pendant la chauffe · étape suivante : Cuisson & service' : 'keep the dough covered while the oven heats · next: Baking & serving' },
             ]} /> : <Steps items={[
               /* Round 124 (p5, p7): after "No" to "Balls in the fridge?" there is nothing to take out. */
-              ...(isTwoPhase && !(missedFridge?.spell === 2 && notChilled) ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:laterRoundMin?(l==='fr'?`Tout ne tient pas au four ? Sortez la deuxième fournée ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} plus tard.`:`Won’t all fit in the oven? Take the second round out ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} later.`):''} : ballsWait?.staggerMin != null ? { ...(t.raw('finalProof.removeFridge') as { bold: string; note: string }), bold: l === 'fr' ? 'Sortez la moitié des pâtons du frigo' : 'Take half the balls out of the fridge' } /* round 117: as the line above */ : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
+              ...(isTwoPhase && !(missedFridge?.spell === 2 && notChilled) ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:laterRoundMin?(l==='fr'?`Tout ne tient pas au four ? Sortez la deuxième fournée ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} plus tard.`:`Won’t all fit in the oven? Take the second round out ${formatPlanDuration(laterRoundMin/60,_fmtLocale)} later.`):''} : panGuide ? { bold: l === 'fr' ? `Sortez ${styleKey === 'pan' ? (numItems === 1 ? 'le moule' : 'les moules') : (numItems === 1 ? 'la plaque' : 'les plaques')} du réfrigérateur.` : `Take the ${styleKey === 'pan' ? 'pan' : 'tray'}${numItems === 1 ? '' : 's'} out of the fridge.`, note: '' } : ballsWait?.staggerMin != null ? { ...(t.raw('finalProof.removeFridge') as { bold: string; note: string }), bold: l === 'fr' ? 'Sortez la moitié des pâtons du frigo' : 'Take half the balls out of the fridge' } /* round 117: as the line above */ : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
               { bold: l === 'fr' ? (isBread && numItems===1 ? 'Laissez le pâton se détendre, couvert' : 'Laissez les pâtons se détendre, couverts') : 'Let the shaped dough relax, covered',
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
@@ -4238,7 +4247,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       <StepCard photo={stepPhoto('preheat', photoFacts)} number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         overviewNote={preheatReason ?? undefined}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
-        {lateOut() ?? (!ovenBack && lateOven(false))}
+        {lateOut() ?? (!ovenBack && lateOven(String(+(schedule?.preheatStart ?? NaN)) in tickedAt, true))}
         {lastTimeLine}
         {/* Round 48 (9): a cold-proofed loaf comes out of the fridge with the preheat: the step says it first. */}
         {(() => { const exit = schedule.coldRetard2End ?? schedule.coldRetardEnd; const pre = ovenBack ? new Date(ovenBack.at) : schedule.preheatStart;
@@ -4299,7 +4308,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         </Section>
 
         {/* Round 146 (Wei, 30 °C: the finger test due with the oven, and only the page before said it): here too, while the dough waits. */}
-        {!proofSplit && !breadProtocol && styleKey !== 'pain_seigle' && isTwoPhase && pokeFrom && schedule.coldRetard2End && +schedule.bakeStart - +schedule.coldRetard2End > 90 * 60000 && <p data-preheat-poke style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}>{[finalRisePoke, ...readyEarly].map(item => item.bold).join(' ')}</p>}
+        {!proofSplit && !breadProtocol && styleKey !== 'pain_seigle' && isTwoPhase && pokeFrom && schedule.coldRetard2End && +schedule.bakeStart - +schedule.coldRetard2End > 90 * 60000 && <p data-preheat-poke style={{ margin: '18px 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}>{[finalRisePoke, ...readyEarly].map(item => item.bold).join(' ')}</p>}
         {/* The steps above already say how long to preheat ("Allow 45 min"): no second "Ready when: 30 min at
             full heat" (18 Nov 2026 retention round 3). Without a planned preheat, the plain cue stays. */}
         {!breadProtocol && !(schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart) && <p style={{fontSize:17,lineHeight:1.4}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le four et la surface de cuisson sont chauds.':'The oven and baking surface are hot.'}</p>}

@@ -103,6 +103,12 @@ export function missedKeyStep(steps: readonly ClockStep[], now: number, lateMs =
 export function startedUntil(at: number, askAfterMs?: number): number {
   return at + (askAfterMs !== undefined ? Math.max(15 * 60000, askAfterMs - 15 * 60000) : 30 * 60000);
 }
+/** Round 148 (Ana: shaped 25 minutes early, the fridge moved up with it, and Home went straight to tomorrow's take-out): whether an
+ *  unticked step still lies ahead of the last one ticked. A hands-on step that follows it does, even at an earlier time. */
+export function afterLastTick(s: ClockStep, all: readonly ClockStep[]): boolean {
+  const last = all.filter(o => o.done).reduce<ClockStep | null>((a, o) => !a || o.at > a.at || o.at === a.at && o.step > a.step ? o : a, null);
+  return !last || s.at >= last.at || !!s.action && s.step > last.step;
+}
 export function clockMark(all: readonly ClockStep[], now: number): ClockMark | null {
   const steps = all.filter(s => !(s.started && !s.done && s.holdUntil !== undefined && now >= s.holdUntil && all.some(o => o.at > s.at && !o.done)));
   const missed = missedKeyStep(steps, now);
@@ -110,14 +116,13 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   // Round 112 (C4): an answer to the late question is a fact, not "at least one tick in the bake".
   const ticked = sorted.some(s => s.done && !s.answer);
-  const lastDoneAt = Math.max(-Infinity, ...sorted.filter(s => s.done).map(s => s.at));
-  const pending = sorted.filter(s => !s.done && s.at >= lastDoneAt);
+  const pending = sorted.filter(s => !s.done && afterLastTick(s, sorted));
   if (!pending.length) return null;
   const due = pending.filter(s => s.at <= now);
   if (ticked || due.some(s => s.started)) {
     for (const s of due) {
       if (!s.action || s.phase === 'cooking' || !ticked && !s.started) continue;
-      const nextAt = Math.min(sorted.find(o => o.at > s.at && o.action)?.at ?? Infinity, s.started ? s.holdUntil ?? Infinity : Infinity);
+      const nextAt = Math.min(sorted.find(o => o.at > s.at && o.action && !(o.done && o.step < s.step))?.at ?? Infinity, s.started ? s.holdUntil ?? Infinity : Infinity);
       // Round 124 (p7): shape and into the fridge a quarter hour later are one job: the unticked shaping stays the one to do
       // (its page opened while the header and Home already named the fridge), for the two hours the fridge step would.
       const pair = sorted.find(o => o.action && !o.done && o.phase !== 'cooking' && o.at > s.at && o.at - s.at <= PAIR_MS);
@@ -129,6 +134,12 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
   // them is the one to do, so an unticked mix is never skipped to the rise (18 Nov 2026 retention round 4).
   const latest = due.length ? due[due.length - 1].at : undefined;
   const s = due.length ? due.find(d => d.at === latest)! : pending[0];
+  // Round 148 (Wei, 12 min into a 15-minute mix: Home and the guide went on to the fridge, the recipe gone): the rise after a
+  // short mix does not take its place before the mix's own question does (15 minutes, `missedMixStep`).
+  if (s.at <= now && !s.action && s.phase !== 'cooking') {
+    const mix = due.find(d => d.mix);
+    if (mix && now - mix.at <= 15 * 60000 && !due.some(d => d.action && d.at > mix.at)) return { step: mix.step, kind: 'now', held: false };
+  }
   // Round 130 (Grace's 7 pitas: the oven due at 7:30pm, a rest begun at 7:31 took its place, "Next: Roll out"): a wait never
   // hides the oven just come due.
   if (s.at <= now && !s.action && s.phase !== 'cooking') {
@@ -171,11 +182,10 @@ function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): Clo
 export function rowStep(steps: readonly ClockStep[], now: number): { step: number; current: boolean; asks?: ClockStep['asks'] } | null {
   const missed = missedKeyStep(steps, now);
   if (missed) return { step: missed.step, current: true, asks: missed.asks };
-  const lastDoneAt = Math.max(-Infinity, ...steps.filter(s => s.done).map(s => s.at));
   // A past action counts only while the clock is still on it (no later step has begun): a shaping behind a
   // final rise that has started is behind the baker.
-  const actions = [...steps].filter(s => !s.done && s.action && s.at >= lastDoneAt
-    && (s.at > now || !steps.some(o => o.at > s.at && o.at <= now))).sort((a, b) => a.at - b.at || a.step - b.step);
+  const actions = [...steps].filter(s => !s.done && s.action && afterLastTick(s, steps)
+    && (s.at > now || !steps.some(o => o.at > s.at && o.at <= now && !(o.done && o.step < s.step)))).sort((a, b) => a.at - b.at || a.step - b.step);
   let best: ClockStep | undefined;
   for (const s of actions) if (!best || Math.abs(s.at - now) < Math.abs(best.at - now)) best = s;
   if (best) return { step: best.step, current: best.at <= now };
@@ -196,7 +206,9 @@ export function openHandStep(steps: readonly ClockStep[], now: number, lateMs = 
     const before = shaping && steps.filter(s => s.action && s.phase !== 'cooking' && s.at < oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();
     return before && !before.done && !before.mix && !before.asks && now - before.at >= HAND_STEP_KEEP_MS && shaping(before) ? before : null;
   }
-  if (!steps.some(s => s.done)) return null;
+  // Round 148 (Wei, home an hour late, nothing ticked: "Preheat the oven", the dough still cold in its box): with the oven late
+  // too, the baker who ticks nothing is asked as well.
+  if (!steps.some(s => s.done) && (oven[0].done || now - oven[0].at <= 10 * 60000 || now >= last.at)) return null;
   // Round 131: the bake's time come and the oven never ticked: a cold oven matters before anything else left open.
   if (oven.length > 1 && !oven[0].done && now >= last.at) return oven[0];
   const hand = steps.filter(s => s.action && s.phase !== 'cooking' && s.at <= oven[0].at).sort((a, b) => a.at - b.at || a.step - b.step).pop();

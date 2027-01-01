@@ -327,19 +327,21 @@ function StarterPrepCard({
   const peakGapMinutes = mixingTime && predictedPeak ? Math.round(+mixingTime / 60000) - Math.round(+predictedPeak / 60000) : null;
   const build = starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, finalFeedRatio(starterEvents, mixingTime) ?? feedRatio ?? 1);
   // One jar, two bakes (round 8, S6): what stays in the jar once both doughs have taken theirs.
-  const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, build.total - sourdough.starterGramsMid);
+  const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, (finalCycle?.made ? finalCycle.made.seed + 2 * finalCycle.made.flour : build.total) - sourdough.starterGramsMid);
   // Round 32 (6): without a scale the feed reads in cups and spoons, as the recipe's rows do.
   const m = useContext(MeasureCtx);
   const noScale = m.measure === 'noScale';
   const cupsOf = (kind: 'starter' | 'flour', g: number) => kind === 'flour' ? flourCups(g, m.units, locale) : starterCups(g, m.units, locale);
   // Round 42 (9): weight first with Cups on; the cups follow it.
   const jarAmount = (g: number) => noScale ? `${g} g (≈ ${starterCups(g, m.units, locale)})` : `${g} g`;
+  /** Round 148: a feed given again reads the grams its step asked for. */
+  const madeAt = (at?: Date) => { const made = at && starterEvents.find(e => e.made && +e.time === +at)?.made; return made ? { seed: made.seed, flour: made.flour, water: made.flour, total: made.seed + 2 * made.flour } : null; };
   function describeFeed(ratio = feedRatio ?? 1, at?: Date) {
     // One jar, two bakes (round 66): a feed of the jar before the shared one is the leading bake's, with its amounts on
     // both bakes (one number per feed).
     const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
       : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
-    const {seed, flour, water, total} = jar ? starterBuild(jar.mid, jar.max, ratio) : starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+    const {seed, flour, water, total} = jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
     const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
       : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
     if (noScale) {
@@ -363,7 +365,7 @@ function StarterPrepCard({
     if (sharedStarterFeed && at && +at === sharedStarterFeed.at) return sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water;
     const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
       : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
-    return (jar ? starterBuild(jar.mid, jar.max, ratio) : starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio)).total;
+    return (jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio)).total;
   }
   /** The shared feed's own parts (the sum of both doughs' builds). */
   const sharedParts = (note: SharedFeedNote) => noScale
@@ -781,7 +783,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
   // Round 142 (Dev: "Levain build" to make at 1:00pm for a 1:30pm dough): with no feed ahead of the mix the starter is the one the
   // baker already fed, so there is nothing to build.
   const starterFed = sdActive && !!starterEvents && !sharedStarterFeed && !starterEvents.some(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mixingTime || +e.time <= +mixingTime));
-  const stages = staged ? recipeStages(result, buildRatio).filter(s => !(starterFed && s.key === 'levain')) : [];
+  const stages = staged ? recipeStages(result, buildRatio, starterEvents?.find(e => e.made)?.made).filter(s => !(starterFed && s.key === 'levain')) : [];
   const yeastDoses = pf ? stageYeastDoses([pf.prefYeastGrams, pf.finalYeastGrams ?? 0], locale) : null;
   const custom = mode === 'custom';
   const pctOf = (g: number) => pctView ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
@@ -799,7 +801,8 @@ export default function RecipeOutput({ coolNote, overnightNote,
   const yieldLine = numItems > 0 ? doughYieldLine(bakeType, styleKey, numItems, wStr(Math.round(pieceWeightG(totalDough, numItems, bowlG > 0 ? wastePct : undefined))), locale === 'fr') : null;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, buildRatio) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
-  const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
+  const fedAgain = starterEvents?.find(e => e.made)?.made;
+  const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, (fedAgain ? fedAgain.seed + 2 * fedAgain.flour : levainBuild.total) - sourdough.starterGramsMid) : 0;
 
   const wholeDoughRows = <>
     {/* Several flours with a preferment: one Flour line at 100 %, each flour under it in grams (round 52: the grams are

@@ -13,7 +13,7 @@ import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
-import { rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { afterLastTick, rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { onTimeMs } from '../utils/remainingPlan';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
@@ -469,6 +469,13 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const beside = open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
   if (open && openStep) return { ...(open.ask === 'mix' && !waiting && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
+  // Round 148 (Maya): after "In the fridge at 10:45pm? No", Home still sent her to tomorrow's take-out. The dough left out comes
+  // first: its shaping when that was not done either, else the fridge.
+  const refused = Object.keys(guideTickTimes(entry.id) ?? {}).filter(k => k.startsWith('nofridge:')).map(k => +k.slice(9)).map(at => steps.find(s => s.at === at && !s.done && !steps.some(o => o.done && o.at > at))).find(s => s && now < (entry.eatTime ?? 0));
+  if (refused) {
+    const shape = steps.find(s => !s.done && s.at <= refused.at && refused.at - s.at <= 60 * 60000 && isShapingTitle(s.title)) ?? refused;
+    return { at: shape.at, label: name(shape), current: true };
+  }
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
   const folds = pendingFolds;
   const mark = clockMark(steps, now);
@@ -482,8 +489,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const onGrid = (at: number) => at <= now || Math.round(at / 900000) * 900000 <= now;
   const dueFold = folds.find(f => (/batch/.test(String(f.id)) ? f.at <= now : onGrid(f.at)) && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true, ...beside };
-  const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
-  const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
+  const next = steps.filter(s => isAction(s) && !s.done && s.at > now && afterLastTick(s, steps)).sort((a, b) => a.at - b.at || a.step - b.step)[0];
   const fold = folds.find(f => f.at > now);
   if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false, ...beside };
   return next ? { at: next.at, label: name(next), current: onGrid(next.at), ...beside } : null;
@@ -791,7 +797,9 @@ export function sessionJournalEntry(session: SessionData, id: string): JournalEn
 /** Past the time a bread can be cut (round 113, 3): over, whether its steps were ticked or not. */
 function breadSliceable(entry: JournalEntry, now: number): boolean {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null) return false;
-  const slice = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime + laterLoads(entry).at(-1)!))?.slice;
+  // Round 148 (Wei: "Cool the focaccia", then "Now: Bake the focaccia" again): a bread with no line under its bake time, by its own cooling.
+  const baked = new Date(entry.eatTime + laterLoads(entry).at(-1)!), out = breadOutAt(entry.styleKey, entry.itemWeight, baked);
+  const slice = (breadTimes(entry.styleKey, entry.itemWeight, baked) ?? (out ? warmFrom(entry, out) : null))?.slice;
   return !!slice && +slice <= now;
 }
 

@@ -8,6 +8,9 @@ export function starterBuild(requiredGrams: number, maximumGrams: number, ratio:
   return {seed, flour, water:flour, total:seed + 2 * flour, keep};
 }
 
+/** A levain feed given a second time is a third larger: the plan after it may raise the levain (round 127). */
+export const REFEED_SHARE = 4 / 3;
+
 export function starterActionLabel(kind: string, isFr: boolean): string | undefined {
   if (kind==='fridge_in') return isFr ? 'Mettre le levain au réfrigérateur' : 'Refrigerate starter';
   if (kind==='fridge_out') return isFr ? 'Sortir le levain du réfrigérateur' : 'Take starter out of the fridge';

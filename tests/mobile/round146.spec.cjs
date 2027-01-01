@@ -32,6 +32,8 @@ for(const lang of ['en','fr']){const fr=lang==='fr',L=(en,f)=>fr?f:en;test.descr
   await expect(ask).toContainText(L('shape','façonnez'));await shot(page,'no');await fits(page);
   await page.waitForTimeout(1500);await page.reload();await expect(ask).toHaveAttribute('data-missed-fridge','no',{timeout:20000});
   await ask.locator('[data-shape-first]').tap();await expect(page.locator('[data-direct-title]:visible').first()).toContainText(L('Shape','Façonner'));await shot(page,'shape');
+  // Round 148 (Maya): Home leads to the shaping too, not to tomorrow's take-out.
+  await page.waitForTimeout(1200);await home(page,t['cold-in-2']+2.7*H,fr);await expect(card(page)).toContainText(L(/Shape/,/Façonner/));await shot(page,'home-no');await card(page).tap();
   const shaped=page.locator('[data-action-done]:visible').filter({hasText:L('Shaping done','Façonnage')}).first();await shaped.locator('input').tap();await expect(ask).not.toContainText(L('shape','façonnez'));await shot(page,'shaped');
   await expect(page.locator('[data-action-done]:visible').filter({hasText:L('in the fridge','au frigo')}).first()).toBeVisible();
  });
