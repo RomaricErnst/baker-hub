@@ -1,6 +1,6 @@
 // Round 114: the photo of a guide step and of Home's card. One rule: a picture that does not show this step of this
 // recipe exactly is not shown (the owner's placement guide). The dish photo of a style is `styleImage` (data.ts).
-import { OVEN_TYPES } from '../data';
+import { BREAD_OVEN_TYPES, OVEN_TYPES } from '../data';
 
 export type StepPhotoKind = 'feed' | 'poolish' | 'biga' | 'autolyse' | 'mix' | 'fold' | 'shape' | 'fridgeBalls' | 'takeOut' | 'preheat' | 'bake' | 'cool';
 export interface StepPhotoFacts { styleKey: string; mixer?: string | null; oven?: string | null; items: number; /** Grams a piece. */ weight?: number | null; }
@@ -35,16 +35,19 @@ export function stepPhoto(kind: StepPhotoKind, f: StepPhotoFacts): string | null
     case 'biga': return '/preferment-photos/biga-v1.webp';
     case 'autolyse': return mixer === 'hand' || mixer === 'no_knead' ? `${S}mix-shaggy-v1.webp` : MIXERS[mixer] ? `${EQ}${MIXERS[mixer]}.webp` : null;
     case 'mix': return mixer === 'hand' ? (NOT_KNEADED.includes(f.styleKey) ? null : `${S}start-dough-v1.webp`) : MIXERS[mixer] ? `${EQ}${MIXERS[mixer]}.webp` : null;
-    case 'fold': return '/step-visuals/bowl-fold-v1.webp';
+    case 'fold': return '/step-photos/bowl-fold-lift-v1.webp';
     // The photos show several balls: one or two pizzas have none.
     case 'shape': return COUNTRY_LOAVES.includes(f.styleKey) ? `${S}loaf-shaped-v1.webp` : BALLED.includes(f.styleKey) && f.items >= 3 ? `${S}balls-shaped-v1.webp` : null;
     case 'fridgeBalls': return BALLED.includes(f.styleKey) && f.items >= 3 ? `${S}fridge-in-v1.webp` : null;
     case 'takeOut': return BALLED.includes(f.styleKey) && f.items >= 3 ? `${S}balls-out-v1.webp` : null;
-    case 'preheat': return f.oven ? (OVEN_TYPES as Record<string, { image?: string }>)[f.oven]?.image ?? null : null;
+    case 'preheat': return f.oven ? ({ ...OVEN_TYPES, ...BREAD_OVEN_TYPES } as Record<string, { image?: string }>)[f.oven]?.image ?? null : null;
     case 'bake': return HAND_OPENED.includes(f.styleKey) ? `${S}pizza-open-v1.webp` : COUNTRY_LOAVES.includes(f.styleKey) ? `${S}loaf-score-v1.webp` : null;
     case 'cool': return COUNTRY_LOAVES.includes(f.styleKey) ? `${S}bread-cooling-v1.webp` : null;
   }
 }
+
+/** Round 145: the dough at rest, on the question about the kitchen: as this bread or pizza is shaped, else none. */
+export const restPhoto = (styleKey: string): string | null => BALLED.includes(styleKey) ? `${S}balls-ready-v1.webp` : COUNTRY_LOAVES.includes(styleKey) ? `${S}loaf-shaped-v1.webp` : null;
 
 /** Red-sauce, mozzarella pizzas close to a Margherita (the topping and serving photos show one). */
 const MARGHERITA_LIKE: readonly string[] = ['margherita', 'margherita_bufala', 'margherita_sbagliata', 'bufala'];

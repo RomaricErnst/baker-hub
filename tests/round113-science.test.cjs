@@ -29,9 +29,10 @@ test('A: the rise check names a shaping time the plan holds, or says nothing',()
   a.equal(R.bulkRiseCheckLine(true,'15h00'),'La pâte n’a pas gonflé de moitié\u00a0? Laissez-la dehors et façonnez à 15h00.');
 });
 
-test('B: baguettes alone have a 30-minute divide-and-shape step',()=>{
+test('B: baguettes have a 30-minute divide-and-shape step (round 145: the country and sourdough loaves too)',()=>{
   a.equal(utils.divisionMinutesFor(2,'baguette'),30);a.equal(utils.divisionMinutesFor(6,'baguette'),34);
-  for(const s of ['neapolitan','pain_campagne','pain_levain','focaccia','ciabatta','fougasse','brioche',undefined])a.equal(utils.divisionMinutesFor(4,s),15,String(s));
+  for(const s of ['pain_campagne','pain_levain','pain_complet','pain_au_seigle'])a.equal(utils.divisionMinutesFor(4,s),30,s);
+  for(const s of ['neapolitan','pain_seigle','focaccia','ciabatta','fougasse','brioche',undefined])a.equal(utils.divisionMinutesFor(4,s),15,String(s));
   a.equal(utils.divisionMinutesFor(6),19);
   const free=utils.buildSchedule(d(15,12),d(16,12),[],20,45,'hand','baguette',4,1);
   a.equal(free.divisionMinutes,30);a.equal(+free.coldRetard2Start-+free.divideBallTime,30*60000);

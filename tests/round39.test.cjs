@@ -41,9 +41,9 @@ test('Lyon, no busy times: out at 9:30, 2.5 h before the bake (main: out 7:00, 5
   a.equal((+bake - +lastOut(s)) / H, 2.5);         // main: 5 (45 min warm-up + 3.5 h + 45 min preheat)
   a.equal(hm(s.finalProofStart), '10:15');         // main: 7:45
   a.equal(s.finalProofHours, 1.75);                // main: 4.25
-  a.equal(s.totalColdHours, 14);                   // main: 11.5
+  a.equal(s.totalColdHours, 13.75);                // main: 11.5; round 145: 30 min to divide and shape (was 14)
   const pct = dose(s, 19);
-  a.ok(Math.abs(pct - 0.213) < 0.0015, `IDY ${pct}`);   // main 0.178 %
+  a.ok(Math.abs(pct - 0.207) < 0.0015, `IDY ${pct}`);   // main 0.178 %; round 145: 0.213 before the 30 min
 });
 
 test('Lyon, Nights: shaped as it comes out at 10:00, 2 h before the bake (main: 9:15, 2 h 45)', () => {
@@ -77,7 +77,7 @@ test('owner limits against main\'s final plan: a room plan stays at room tempera
   a.equal(room.totalColdHours, 0);
   a.equal(room.finalProofBound, 'style');
   a.equal(hm(room.divideBallTime), '10:15');
-  a.equal(room.finalProofHours, 1.5);
+  a.equal(room.finalProofHours, 1.25);             // round 145: 30 min to divide and shape (was 1.5)
   // Tuesday noon, work 9–18 + nights 23–07, 16 h: main's final plan (generic bound, one-trip ladder) has 2 clashes,
   // the style's 3 (the ladder clears for main what it cannot clear for the style): main's plan, unmarked.
   const tue = new Date(2026, 11, 8, 12, 0), blocks = [];

@@ -923,8 +923,7 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 /* A photo keeps its room before it loads and is cropped, never stretched. */
 .bh-photo { overflow:hidden; background:var(--cream); }
 .bh-photo img { display:block; width:100%; height:100%; object-fit:cover; }
-.bh-step-photo, .bh-recipe-photo { margin:0 calc(50% - 50vw) 10px; width:100vw; }
-.bh-step-photo { height:clamp(76px,12.5vh,120px); }
+.bh-recipe-photo { margin:0 calc(50% - 50vw) 10px; width:100vw; }
 .bh-recipe-photo { height:clamp(120px,22vh,190px); }
 .bh-guide-text { font-size:18px; line-height:1.38; }
 .bh-guide-steps { margin:0; padding:0;  list-style:none; display:flex; flex-direction:column; gap:12px; }
@@ -966,7 +965,7 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
   .bh-ing[data-with-pct] > .bh-ing-pct { grid-column:1; grid-row:2; font-size:15px; }
   [data-pct-header] { display:flex !important; gap:12px !important; }
 }
-@media (min-width:768px) { .bh-step-photo, .bh-recipe-photo { width:100%; margin-inline:0; border-radius:14px; } }
+@media (min-width:768px) { .bh-recipe-photo { width:100%; margin-inline:0; border-radius:14px; } }
 
 /* The one bar: Home · the bake · Menu. */
 .bh-header { position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; height:56px; padding:0 4px; background:var(--warm); color:var(--char); }
@@ -987,7 +986,6 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 /* The strip and "All steps": one control under the photo. */
 .bh-strip-button { display:block; width:100%; min-height:44px; margin:0 0 10px; padding:0; border:0; background:transparent; color:var(--char); font:inherit; text-align:left; cursor:pointer; }
 .bh-strip-button:focus-visible { outline:2px solid var(--terra); outline-offset:3px; border-radius:8px; }
-.bh-step-photo + .bh-strip-button { margin-top:-4px; }
 .bh-strip { position:relative; display:block; padding-top:6px; }
 .bh-strip-bar { display:flex; overflow:hidden; border-radius:6px; }
 .bh-strip-bar > span { display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
@@ -1120,3 +1118,55 @@ button[style*="text-decoration: underline"]:not(p button) { text-decoration:none
 }
 @keyframes bh-tick-draw { from { stroke-dashoffset:16; } to { stroke-dashoffset:0; } }
 .bh-recipe-foot { margin-top:18px; padding-top:10px; border-top:1px solid var(--border); }
+
+/* ── Round 145: the photo is the top of the page ──────────────────────
+   The title sits on the photo, the header floats over it, and everything after it keeps 18 px of air. */
+.bh-cover { position:relative; display:flex; align-items:flex-end; margin:0 calc(50% - 50vw) 18px; width:100vw; overflow:hidden; background:#33261a; isolation:isolate; }
+.bh-cover > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+.bh-cover::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(33,24,17,.5) 0,rgba(33,24,17,0) 96px,rgba(33,24,17,0) 34%,rgba(33,24,17,.5) 66%,rgba(33,24,17,.84) 100%); }
+.bh-cover[data-cover-kind="step"] { min-height:clamp(200px,33svh,290px); }
+.bh-cover[data-cover-kind="recipe"] { min-height:clamp(210px,37svh,320px); }
+.bh-cover[data-cover-kind="ask"] { min-height:clamp(210px,36svh,320px); }
+.bh-cover[data-cover-kind="time"] { min-height:clamp(180px,28svh,250px); }
+.bh-cover-words { width:100%; max-width:712px; margin:0 auto; padding:92px 16px 18px; color:#fdfbf7; }
+.bh-cover-words .bh-page-title, .bh-cover-words .bh-page-title button { color:#fdfbf7; text-shadow:0 1px 12px rgba(33,24,17,.45); }
+.bh-cover-words .bh-page-title { margin:0 !important; }
+.bh-cover-words input.bh-page-title { color:var(--char); text-shadow:none; }
+.bh-cover-words [data-bake-title-field] { align-items:flex-end !important; }
+/* No exact photo: the same page top as a plain sand band. */
+.bh-cover.bh-cover[data-cover-plain] { min-height:0; background:var(--cream); }
+.bh-cover[data-cover-plain]::after { display:none; }
+.bh-cover[data-cover-plain] .bh-cover-words { padding:78px 16px 16px; color:var(--char); }
+.bh-cover[data-cover-plain] .bh-page-title { color:var(--char); text-shadow:none; }
+.bh-cover[data-cover-plain] .bh-step-when.bh-step-when { color:var(--ash); }
+html[data-cover="plain"] .bh-header-stack, html[data-cover="plain"] .bh-header { background:var(--cream); transition:none; }
+html[data-cover="plain"] .bh-bar-button { background:var(--warm); }
+.bh-step-when { margin:0 0 14px; font-size:15px; line-height:1.4; color:var(--ash); }
+.bh-cover-words .bh-step-when { margin:4px 0 0; color:#f3ebdf; }
+.bh-cover-words .bh-step-when span { color:inherit !important; }
+.bh-cover-words :focus-visible { outline-color:#fdfbf7; }
+/* See-through over the photo; plain again once the title reaches it. */
+.bh-header-stack, .bh-header { transition:background-color .2s ease; }
+html[data-cover="top"] .bh-header-stack, html[data-cover="top"] .bh-header { background:transparent; }
+html[data-cover="top"] .bh-home-link, html[data-cover="top"] .bh-header-menu { color:#fdfbf7; text-shadow:0 1px 8px rgba(33,24,17,.6); }
+html[data-cover="top"] .bh-bar-button { background:rgba(253,251,247,.93); }
+@media (prefers-reduced-motion:reduce) { .bh-header-stack, .bh-header { transition:none; } }
+@media (min-width:768px) { .bh-cover { width:100%; margin-inline:0; border-radius:16px; } }
+/* The plan as a bar on the bake-time question: its times are in the lines above it. */
+[data-plan-preview] { margin:4px 0 2px; }
+[data-plan-preview] .bh-strip { padding-top:0; }
+[data-plan-preview] .bh-strip-ends { display:none; }
+.bh-generate-slot { min-width:0; display:grid; }
+.bh-generate-slot > * { min-width:0; }
+.bh-generate-slot button { width:100%; }
+/* Home: on a first visit two photos fill the page, each with its name on it; the next step sits on its photo. */
+.bake-kind-grid:not([data-compact]) { grid-template-columns:minmax(0,1fr); gap:12px; }
+.bake-kind-grid:not([data-compact]) .bh-opening-choice { position:relative; }
+.bake-kind-grid:not([data-compact]) .bh-opening-photo { aspect-ratio:auto; height:clamp(150px,calc((100svh - 272px) / 2),300px); border-radius:20px; }
+.bake-kind-grid:not([data-compact]) .bh-opening-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(33,24,17,0) 45%,rgba(33,24,17,.78) 100%); }
+.bake-kind-grid:not([data-compact]) .bh-opening-name { position:absolute; inset:auto 18px 10px; color:#fdfbf7; font:700 28px/1.15 var(--font-display); letter-spacing:-.01em; }
+@media (min-width:600px) { .bake-kind-grid:not([data-compact]) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.bh-home-photo + .bh-home-panel { position:relative; margin-top:-84px; padding-top:72px; background:linear-gradient(180deg,rgba(240,235,224,0),var(--cream) 78px); }
+.bh-home-card[data-due] .bh-home-photo + .bh-home-panel { background:linear-gradient(180deg,rgba(107,68,35,0),var(--terra) 86px); }
+.bh-home-photo { aspect-ratio:4/3; max-height:34vh; }
+@media (max-width:360px) { html:not(.bh-large-text) .bh-generate-slot button { padding-inline:6px !important; font-size:14px !important; } }

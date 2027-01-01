@@ -16,13 +16,13 @@ export default function OpeningChoices({fr,onSelect,compact=false}:Props){
   if(early==='pizza'||early==='bread'){document.documentElement.dataset.earlyTap=early;onSelect(early as BakeType);}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- // Round 114: one photo each, side by side; larger on a first visit, when nothing else is on the page.
+ // Round 114: one photo each. Round 145: on a first visit one above the other, the name on the photo; side by side under a bake.
  const choices=[
   {type:'pizza' as BakeType,title:'Pizza',image:'/images/approved/opening-v2/pizza.webp'},
   {type:'bread' as BakeType,title:fr?'Pain & repas':'Bread & meals',image:'/images/approved/opening-v2/bread.webp'},
  ];
  return <div className="bake-kind-grid" data-compact={compact||undefined}>{choices.map(choice=><button key={choice.type} className="bh-opening-choice" type="button" data-early-family={choice.type} onClick={()=>onSelect(choice.type)}>
-  <span className="bh-photo bh-opening-photo" aria-hidden="true"><Image src={choice.image} alt="" fill sizes="(max-width:600px) 50vw, 320px" priority={!compact}/></span>
+  <span className="bh-photo bh-opening-photo" aria-hidden="true"><Image src={choice.image} alt="" fill sizes={compact?'(max-width:600px) 50vw, 320px':'(max-width:600px) 100vw, 360px'} priority={!compact}/></span>
   <span className="bh-opening-name"><span id={`opening-title-${choice.type}`}>{choice.title}</span><Arrow/></span>
  </button>)}</div>;
 }

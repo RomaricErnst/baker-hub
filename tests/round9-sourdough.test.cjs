@@ -14,7 +14,8 @@ const H=3600000;
 const at=(y,m,d,h,mi=0)=>+new Date(y,m-1,d,h,mi);
 const nt=d=>({from:new Date(2026,10,d,23),to:new Date(2026,10,d+1,7),label:'Sleep night'});
 const wk=(d,a,b)=>({from:new Date(2026,10,d,a),to:new Date(2026,10,d,b),label:'Work · Weekdays'});
-const levainPlan=(start,bake,blocks,temp,style,ladder)=>utils.buildSchedule(start,bake,blocks,temp,45,'hand',style,4,1,true,1,undefined,ladder);
+// Round 145: read at the usual 15 minutes of shaping; the loaves' 30 ended a 6:45am step at 7:00 on one side only (round145.test.cjs checks the 30).
+const levainPlan=(start,bake,blocks,temp,style,ladder)=>utils.withUsualShaping(()=>utils.buildSchedule(start,bake,blocks,temp,45,'hand',style,4,1,true,1,undefined,ladder));
 const ids=s=>s.availabilityActions.map(a=>a.id);
 const clock=d=>`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
 

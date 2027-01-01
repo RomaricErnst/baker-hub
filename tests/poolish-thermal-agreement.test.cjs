@@ -19,7 +19,7 @@ test('timeline poolish removal predicts the same mixing water as the recipe', ()
           const {prefFlour, prefWater} = recipe.preferment;
           const poolishTemp = utils.prefTempAfterWarmup(prefFlour + prefWater,100,6,kitchenTemp,hours);
           const predicted = utils.solveWaterTempEnthalpy({targetFDT:targetDoughTemp,kitchenTemp,flourTemp:kitchenTemp,
-            friction:utils.mixerFrictionRiseC(mixerType), flourG:recipe.flour, waterG:recipe.water, saltG:recipe.salt,
+            friction:utils.mixerFrictionRiseC(mixerType,'neapolitan'), flourG:recipe.flour, waterG:recipe.water, saltG:recipe.salt,
             prefFlourG:prefFlour, prefWaterG:prefWater, prefTempC:poolishTemp});
           assert.equal(predicted.idealWaterTemp,recipe.thermal.idealWaterTemp);
           assert.ok(Math.abs(recipe.thermal.doughTempResidualC)<=1 || recipe.thermal.waterWasClamped);
@@ -49,7 +49,7 @@ test('room-temperature poolish can be chilled to reach the mixing target in a ho
       const {prefFlour,prefWater}=recipe.preferment;
       const temp=utils.prefTempAfterWarmup(prefFlour+prefWater,100,kitchenTemp,6,hours);
       const predict=prefTempC=>utils.solveWaterTempEnthalpy({targetFDT:targetDoughTemp,kitchenTemp,flourTemp:kitchenTemp,
-        friction:utils.mixerFrictionRiseC(mixerType),flourG:recipe.flour,waterG:recipe.water,saltG:recipe.salt,
+        friction:utils.mixerFrictionRiseC(mixerType,'neapolitan'),flourG:recipe.flour,waterG:recipe.water,saltG:recipe.salt,
         prefFlourG:prefFlour,prefWaterG:prefWater,prefTempC});
       const predicted=predict(temp);
       assert.equal(predicted.idealWaterTemp,recipe.thermal.idealWaterTemp);

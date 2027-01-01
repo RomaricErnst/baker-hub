@@ -66,8 +66,10 @@ import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
 import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, isShaping, isMix, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
+import PageCover from './PageCover';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
+import { withChillActions } from '../utils/chillBack';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Round 61 (item 4): every Baking & serving step done, the button opens this bake's rating sheet. */
@@ -180,7 +182,7 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onNavigateToCooking?: (step?: number) => void;
   /** Round 114: the strip under each step's photo, the bake's name under its title, a note above its content (the plan
    *  that starts now), another bake's due step, and the toppings' row of "All steps". */
-  strip?: ReactNode; bakeName?: string; headNote?: ReactNode;
+  strip?: ReactNode; bakeName?: string; headNote?: ReactNode; /** Baking & serving's way to the toppings, under the title (round 145: it stood above the photo). */ sectionLink?: ReactNode;
   /** Round 124: hours the balls were out before they went back in the fridge for a later bake. */
   ballsUsedH?: number;
   otherBakeDue?: { name: string; line: string; onOpen: () => void } | null;
@@ -820,18 +822,15 @@ function StepCard({
       {/* Round 78: the direct guide's page head: the status word and "All steps ›" on one line, then the title (display
           serif, the page's heading for this step) and its day and time. No step number. */}
       {direct ? (open ? <>{headInfo !== false && <div data-direct-head>
-        {direct.photo && <StepPhoto src={direct.photo}/>}
-        {/* Round 114: the strip and "All steps" are one control. The status word stays for screen readers (the bar shows it). */}
-        <button type="button" data-all-steps className="bh-strip-button" aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)}>
-          {direct.strip ?? <span className="bh-act">{fr ? 'Toutes les étapes' : 'All steps'}<Chevron/></span>}
-          {direct.strip && <span className="bh-visually-hidden">{fr ? 'Toutes les étapes' : 'All steps'}</span>}</button>
+        {(() => {
+        const words = <>
         <span className="bh-visually-hidden" data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} data-prep-started={started && !done ? '' : undefined}>{started && !done && direct.status !== 'preview' ? (fr ? 'Commencé' : 'Started') : directStatusWord(direct.status, fr)}</span>
         <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title bh-page-title" style={{ margin: '2px 0 4px' }}>{headInfo ? headInfo.title : title}</h2>
         {/* Round 82: a page of several steps says its first action's time and the actions' length ("Thu 10:30pm · 15 min"). */}
-        {headInfo ? headInfo.time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, color: D.ash }}>
+        {headInfo ? headInfo.time && <p data-direct-when className="bh-step-when">
           {direct.bakeName && <span data-direct-bake>{direct.bakeName} · </span>}{headInfo.exact ? formatTime(headInfo.time, locale) : formatPlanTime(headInfo.time, locale)}{headInfo.duration ? ` · ${headInfo.exact ? formatDuration(headInfo.duration, fr ? 'fr' : 'en') : formatPlanDuration(headInfo.duration, fr ? 'fr' : 'en')}` : ''}{earlyHead && headAt !== undefined && <span data-not-yet>{` · ${notYetIn(headAt, clockNow(), locale)}`}</span>}
         </p>
-        : time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, color: D.ash }}>
+        : time && <p data-direct-when className="bh-step-when">
           {direct.bakeName && <span data-direct-bake>{direct.bakeName} · </span>}
           {/* Round 110 (2.1): a mix the baker timed shows ONE time, the one they gave: when it was finished ("Sat · Done at
               8:35am"). It read "Sat 8:00am · 30 min" over "Done · 7:55–8:35am" beside a plan line's 8:30. */}
@@ -840,6 +839,16 @@ function StepCard({
           {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
           {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {formatClock(new Date(doneAt), locale)}</span>}</>}
         </p>}
+        </>;
+        // Round 145: the title and its time sit on the step's photo; the strip follows. Without a photo, on a plain band.
+        const line = <>
+        {/* Round 114: the strip and "All steps" are one control. The status word stays for screen readers (the bar shows it). */}
+        <button type="button" data-all-steps className="bh-strip-button" aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)}>
+          {direct.strip ?? <span className="bh-act">{fr ? 'Toutes les étapes' : 'All steps'}<Chevron/></span>}
+          {direct.strip && <span className="bh-visually-hidden">{fr ? 'Toutes les étapes' : 'All steps'}</span>}</button>
+        </>;
+        return <><PageCover src={direct.photo ?? null} kind="step">{words}</PageCover>{line}</>;
+        })()}
         {direct.back}
       </div>}
       {/* Round 82: one part of a page of several: its own time and title, then its note and recorded time. */}
@@ -981,31 +990,6 @@ function briocheSize(line: string, styleKey: string, grams: number): string {
     : grams <= 120 ? line.replace(/30–45 min for a 500 g loaf; /, '').replace(/30–45 min pour 500 g ; /, '') : line;
 }
 /** Round 114: a page's photo across the screen. The room is kept before it loads (no shift); decorative (the title names it). */
-function StepPhoto({ src }: { src: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  // Round 134 (five of eight bakers: "half-empty pages"): on a short page the photo takes the room left above the bottom
-  // bar, up to a third of the screen. Set once per page, so opening Tips never resizes it.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    el.style.height = '';
-    const fit = () => {
-      const base = el.offsetHeight;
-      if (!base) return;
-      watch.disconnect();
-      if (window.innerWidth >= 768) return;
-      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 88;
-      const end = Math.max(...[...document.querySelectorAll('section[data-guide-step]')].map(s => s.getBoundingClientRect().bottom)) + window.scrollY;
-      const free = window.innerHeight - bar - end - 12;
-      if (free > 16) el.style.height = `${Math.round(Math.min(base + free, window.innerHeight * .34))}px`;
-    };
-    const watch = new ResizeObserver(fit);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [src]);
-  return <div ref={box} className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
-}
-
 /** Round 46 (B, D5): the bar's forward button: its full label when it fits ("Next step: Start Dough ↓"), else the short
  *  one, never cut. The full label is always the accessible name. Round 47 (1): with `lines` 2 the label may wrap to two
  *  lines, so "Next step: Take the dough out of the fridge · 3:30pm ↓" keeps the step's name; the short label then
@@ -1485,7 +1469,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   feedRatio = 1, starterLocation = 'rt', levainBulkFactor,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
-  leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, bakeCount, trayCm, onStarterCheck,
+  leftOut, shapingNote = null, ballsUsedH = 0, strip, bakeName, headNote, sectionLink, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, bakeCount, trayCm, onStarterCheck,
   progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, ovenHeatMin, canMoveBake, ballsGoBack = false, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
@@ -2425,7 +2409,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     try {
       const model = buildBakeLine({ locale: l, start: new Date(prep[0].at), startKey: `g${prep[0].step}`, startLabel: title(prep[0].step), steps,
         bakeAt: new Date(bakeStep ? bakeStep.at : +schedule.bakeStart), bakeLabel: bakeStep ? title(bakeStep.step) : (l === 'fr' ? 'Cuisson' : 'Bake'),
-        actions: takenOutLate ? (schedule.availabilityActions ?? []).map(a => a.id.startsWith('cold-out') && Math.abs(+a.at - +schedule.coldRetard2End!) <= 60000 ? { ...a, at: new Date(takenOutLate) } : a) : schedule.availabilityActions ?? [], blocks: lineBlocks, preferment: linePreferment ?? null,
+        actions: takenOutLate ? (schedule.availabilityActions ?? []).map(a => a.id.startsWith('cold-out') && Math.abs(+a.at - +schedule.coldRetard2End!) <= 60000 ? { ...a, at: new Date(takenOutLate) } : a) : schedule.chill ? withChillActions(schedule) : schedule.availabilityActions ?? [], blocks: lineBlocks, preferment: linePreferment ?? null,
         editable: [`g${prep[0].step}`, ...steps.map(x => x.key)] });
       const stepOf = (key: string) => key === 'bake' ? bakeStep?.step ?? 0 : Number(key.slice(1));
       return { model, stepOf };
@@ -2875,7 +2859,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && (lateOut() /* round 136 (Ben, Sofia): as soon as the late step is ticked, not only at the preheat */)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{lateBalls ? ballsQuestion(readStep) /* one question: the later one */ : fridgeQuestion()}{phase === 'preparation' && shapingLine}{missedFolds(readStep)}{mixAsideLine(readStep)}{handAsideLine(readStep)}{backToNow(readStep)}{phase === 'preparation' && (lateOut() /* round 136 (Ben, Sofia): as soon as the late step is ticked, not only at the preheat */)}{phase === 'preparation' && headNote}{phase === 'cooking' && sectionLink}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;
@@ -3925,7 +3909,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               ] : [
                 // Boule / pain campagne / pain levain / sourdough
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
-                ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1),
+                // Round 145: the country loaves' 30-minute step holds a 20-minute rest (Modernist Bread); a plan kept at 15 says when only.
+                ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1).map((step, i) =>
+                  i === 0 && divideMin >= 30 ? { ...step, note: l === 'fr' ? 'soudure en bas, puis laissez reposer 20\u00a0min à couvert' : 'fold the edges to the centre, flip it seam down, then rest 20 min, covered' } : step),
                 ...shapeCover(isTwoPhase),
               ]} />
             ) : panGuide ? <Steps items={panGuide.shaping[l]} /> : (
