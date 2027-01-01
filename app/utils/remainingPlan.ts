@@ -12,6 +12,7 @@
 import type { PlanShape } from '../utils';
 import { RECORDED_ON_PLAN_MS } from './bakeExecution';
 import { findLaterBakeStartingNow } from './startNow';
+import { BULK_RETARD_MIN_SHARE } from './planShapes';
 
 const Q = 900000, HOUR = 3600000, MINUTE = 60000;
 
@@ -49,6 +50,15 @@ export function startedAt(now: number, step: 'preferment' | 'mix'): number {
 export function onTimeMs(mixH?: number, autolyseH = 0): number {
   return RECORDED_ON_PLAN_MS + (mixH === undefined ? 0 : Math.round((mixH + autolyseH) * HOUR));
 }
+
+/** Round 149 (owner, 1 Jan 2027; Erik: a rye mixed 75 min late kept its bake with 5 minutes of first rise for the 1 h 30
+ *  planned): a sourdough mixed late keeps its bake only while its first rise keeps three quarters of the planned one (the
+ *  share `coolBulkPreferenceG` keeps too), or half of it where the rise goes on in the fridge before the shaping (the
+ *  engine's own half, `BULK_RETARD_MIN_SHARE`). A yeast dough is judged by the yeast in the bowl (`recordedYeastFits`). */
+export const LATE_BULK_SHARE = 0.75;
+type FirstRise = { bulkFermHours: number; coldRetard1Start?: Date | null };
+export const firstRiseKept = (planned: FirstRise | null | undefined, next: FirstRise): boolean =>
+  !planned || next.bulkFermHours >= planned.bulkFermHours * (next.coldRetard1Start ? BULK_RETARD_MIN_SHARE : LATE_BULK_SHARE) - 1 / 60;
 
 type Action = { id: string; at: Date };
 type Nights = { steps: number; wakeUps: number };
@@ -143,6 +153,15 @@ export function bakeMoveChoices(o: { base: { extra: number; shape?: PlanShape };
   const extras = !preheat || +preheat.at > Math.max(last, o.now) ? [o.base.extra] : +preheat.at <= last ? [kept(preheat.at)] : [o.base.extra, kept(preheat.at)];
   const shapes: (PlanShape | undefined)[] = [o.base.shape, ...(exit && +exit.at <= Math.max(last, o.now) ? [Math.round((o.bake - +exit.at) / MINUTE)] : [])];
   return extras.flatMap(extra => shapes.map(shape => ({ ...(shape !== undefined ? { shape } : {}), extra })));
+}
+
+/** Round 149 (owner, 1 Jan 2027): how far a take-out still to come moves with a bake moved by `by` ms while the steps done stay
+ *  (`holdForBake`): the same, so the dough keeps the rise its yeast was weighed for and the fridge takes the difference; else
+ *  the nearest to it, by the quarter hour, that is still ahead, free, and an hour or more before the bake. */
+export function exitMove(o: { exit: number; by: number; bake: number; now: number; busy: (at: number) => boolean }): number {
+  const step = o.by > 0 ? -Q : Q;
+  for (let move = o.by; o.by > 0 ? move > 0 : move < 0; move += step) { const at = o.exit + move; if (at > o.now && o.bake - at >= HOUR && !o.busy(at)) return move; }
+  return 0;
 }
 
 /** R5: what is said when the yeast in the bowl is outside the band of the plan on screen. Null: nothing (the balls are

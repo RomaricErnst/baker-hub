@@ -26,7 +26,8 @@ test('2: the requested day is searched first (default plans, then its levers); a
   assert.match(picker, /yield\* scan\('day'\);\n(?:[^\n]*\n){3}      sameDayLever=yield\* leverOnDay\(0,found\[0\]\);/); // round 51 (4): the lever phase is timed apart
   assert.match(picker, /if\(!found\.length\)yield\* scan\('rest'\);/);
   // A cut search still offers the same-day lever first.
-  assert.match(picker, /targets:lever\?\[lever,\.\.\.plain\.filter\(c=>\+c\.bake!==\+lever\.bake\)\.slice\(0,1\)\]:plain/);
+  // Round 149: through `finish`, which then looks for the nearest earlier bake.
+  assert.match(picker, /finish\(lever\?\[lever,\.\.\.plain\.filter\(c=>\+c\.bake!==\+lever\.bake\)\.slice\(0,1\)\]:plain/);
   // A suggestion's line is drawn at the levain % it was found with.
   assert.match(picker, /c\.starter\?\(c\.cool\?\.factor\?\?c\.levers\?\.factor\?\?baseBulkFactor\(\)\):solverBulkFactor\(\)/);
 });

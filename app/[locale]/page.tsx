@@ -75,7 +75,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
 import { leftOutShare, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
-import { bakeMoveChoices, doughAdvice, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
+import { bakeMoveChoices, doughAdvice, exitMove, firstRiseKept, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
 import { chillBack, chillOutTitle, withChillActions } from '../utils/chillBack';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
@@ -1072,7 +1072,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
       const busyName=r.busy?busyRowTag(r.keys.map(k=>busyLabelOf?.(k,r.at)).find(x=>x!=null)??'',fr):null;
       const soon=r.own?soonNow(startAt,locale)?.split(' · ').pop()??null:null;
       const grey:{node:React.ReactNode;attr:Record<string,string>}|null=busyName?{node:busyName,attr:{'data-plan-busy':''}}
-        :starterReady&&r.keys.includes('mix')?{node:starterReady,attr:{'data-starter-ready':''}}
+        :starterReady&&(r.keys.includes('mix')||r.own&&!shown.some(x=>x.keys.includes('mix')))?{node:starterReady,attr:{'data-starter-ready':''}}
         :takeOutWarm&&r===lastOut?{node:takeOutWarm,attr:{'data-take-out-warm':''}}
         :notes?.[r.key]?{node:notes[r.key],attr:{'data-plan-row-note':''}}
         :soon?{node:soon,attr:{'data-plan-soon':''}}:null;
@@ -3135,7 +3135,9 @@ export default function Home() {
   // Round 107: this bake's take-out while another live sourdough bake's plan has the jar out says so (jarOutSpans).
   const jarOut = jarOthers.length && !jarHandover ? jarOutSpans(jarOthers, Date.now()) : null;
   // A starter in the fridge always shows its take-out step before its first feed (round 11, withStarterTakeOut).
-  const shownStarterEvents = withStarterTakeOut(starterEvents, yeastType==='sourdough'&&starterLocation==='fridge', getStarterFridgeWarmupH(kitchenTemp), Date.now(), locale==='fr');
+  // Round 149: a levain fed a second time and planned afresh is the plan's last feed: its amounts and ready hours stay (Erik).
+  const fedTwice = starterFeedRecords.find(record => record.peakAt !== undefined && lastFedTime && record.actualAt === +lastFedTime);
+  const shownStarterEvents = withStarterTakeOut(fedTwice?.seed && fedTwice.flour ? starterEvents.map(e => e.kind === 'last_fed' && +e.time === fedTwice.actualAt ? { ...e, made: { seed: fedTwice.seed!, flour: fedTwice.flour! } } : e) : starterEvents, yeastType==='sourdough'&&starterLocation==='fridge', getStarterFridgeWarmupH(kitchenTemp), Date.now(), locale==='fr');
   const guideStarterEvents = jarHandover ? starterEventsWithHandover(shownStarterEvents, jarHandover, jarHandoverOther?.events as StarterEvent[]|undefined)
     : starterEventsWithSharedFeed(shownStarterEvents, sharedStarter, Date.now(), sharedStarterPair?.other?.events as StarterEvent[]|undefined);
   // Round 64 (owner, 15 Dec): Key times carry the starter's ready window under Start Dough, as the strip did: the
@@ -3143,7 +3145,8 @@ export default function Home() {
   // the mix is ahead and the plan has a pre-mix feed with a peak. "Starter ready 4–7pm" / « Levain prêt 16h–19h ».
   const starterReadyLine = (() => {
     if (yeastType !== 'sourdough' || !startTime || +startTime <= Date.now()) return null;
-    const hours = starterStripModel(guideStarterEvents, startTime)?.hours;
+    const again = fedTwice && !guideStarterEvents.some(e => e.kind === 'pre_mix' && +e.time >= fedTwice.actualAt) ? [{ kind: 'pre_mix', time: new Date(fedTwice.actualAt), bellPeakTime: new Date(fedTwice.peakAt!) }] : [];
+    const hours = starterStripModel([...guideStarterEvents, ...again], startTime)?.hours;
     if (!hours) return null;
     const label = readyLabel(hours, locale === 'fr');
     return locale === 'fr' ? `Levain ${label}` : `Starter ${label}`;
@@ -3572,6 +3575,8 @@ export default function Home() {
   const starterFedTimes=useMemo(()=>shownFeedRecords.flatMap(record=>[record.plannedAt,record.actualAt]),[shownFeedRecords]);
   // Feeds recorded on the generated plan: the plan is kept as recorded and every re-plan keeps the levain %
   // it was built for (18 Nov 2026 retention, Priya's late feed).
+  /** Round 149: the peak of the last feed, when it was the levain fed a second time (`secondFeedPeak`); undefined otherwise. */
+  const secondFeedPeakAt=yeastType==='sourdough'&&lastFedTime?starterFeedRecords.find(record=>record.peakAt!==undefined&&record.actualAt===+lastFedTime)?.peakAt:undefined;
   const starterFactsKept=yeastType==='sourdough'&&!!recipeGenerated&&starterFeedRecords.length>0&&!starterRecoveryPending&&!mixExecution;
   const missedStarterFeed=yeastType==='sourdough'&&recipeGenerated&&!mixExecution&&!starterRecoveryPending?overdueStarterFeed(guideStarterEvents,shownFeedRecords,executionClock,+startTime):undefined;
   // A replan after recorded feeds starts from the latest one (the plan itself is kept while feeds are
@@ -3661,6 +3666,8 @@ export default function Home() {
     const usedRatio=feedEvent.feedingRatio??nextFeedRatio;
     // Round 53: the feed's amounts as done (the levain build at its ratio), shown on the done step as they were.
     const share=again?REFEED_SHARE:1,doneBuild=recipe?.sourdough?starterBuild(recipe.sourdough.starterGramsMid*share,(recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid)*share,usedRatio):null; // round 148 (Erik): fed again, the grams its step asked for
+    // Round 149: a levain fed a second time keeps the peak its step shows, so the planner puts it in the dough by that peak.
+    const peakOf=(events:StarterEvent[])=>again&&actualAt!==undefined?events.find(e=>e.kind==='pre_mix'&&+e.time===actualAt)?.bellPeakTime:undefined;
     let records=actualAt===undefined?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt:+feedEvent.time,actualAt,recordedAt:Date.now(),ratio:usedRatio,stated:actualAt!==+feedEvent.time,previousFedAt:lastFedTime?+lastFedTime:undefined,previousPeakAt:knownPeakTime?+knownPeakTime:undefined,before:(payload=>Object.fromEntries(FEED_PLAN_FIELDS.map(key=>[key,payload[key]??null])))(buildSessionPayload() as Record<string,unknown>),...(doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:{})}];
     // A generated plan keeps its times: a feed done records the fact and moves only the steps that
     // depend on it (shiftStarterPlanAfterFeed). The baker stays where she is; nothing is re-solved
@@ -3671,7 +3678,8 @@ export default function Home() {
       // The levain fed a second time rises by its own rest since the first (round 147).
       const shifted=(again?shiftStarterPlanAfterSecondFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),mixFits,doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:undefined):null)
         ??shiftStarterPlanAfterFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),{now:Date.now(),busy:ms=>isTimeBlocked(ms,starterBusyBlocks(blocks)),mixFits});
-      const nextStart=new Date(+startTime+shifted.mixShiftMs);
+      const nextStart=new Date(+startTime+shifted.mixShiftMs),secondPeak=peakOf(shifted.events);
+      if(secondPeak)records=records.map((record,i)=>i===records.length-1?{...record,peakAt:+secondPeak}:record);
       // Round 53: a feed done at another time that moves nothing else keeps the mix: its step says so once.
       if(shifted.fits&&!shifted.mixShiftMs&&actualAt!==+feedEvent.time&&[...shifted.moved.keys()].every(at=>at===+feedEvent.time))
         records=records.map((record,i)=>i===records.length-1?{...record,mixKept:+startTime}:record);
@@ -3772,6 +3780,10 @@ export default function Home() {
     if(recordedYeastFits(u,n,YEAST_DOSE_B))return 'ok';
     return (u??0)>(n??0)?'early':'late';
   };
+  /** Round 149: the sourdough plan whose first rise a late mix is judged against; null for a yeast dough. */
+  const plannedRise=(from:PlanPoint|undefined):{bulkFermHours:number}|null=>{if(yeastType!=='sourdough'||!from)return null;try{const plan=buildPlan(new Date(from.mix),new Date(from.bake),from.shape);
+    // A day's plan may give the rise more than it needs: what it needs is the measure then.
+    return {bulkFermHours:Math.min(plan.bulkFermHours,sourdoughBulkH(styleKey??'pain_levain',kitchenTemp)*levainBulkFactor)};}catch{return null;}};
   const nightCount=(actions:{id:string;at:Date}[])=>{const n=newNightHandsOn(actions,blocks);return {steps:n.length,wakeUps:n.filter(step=>isDeepNight(step)).length};};
   const actionsOf=(mix:number,bake:number,shape:PlanShape|undefined)=>{try{return buildPlan(new Date(mix),new Date(bake),shape).availabilityActions??[];}catch{return [];}};
   /** The shape an entered yeast amount takes for this mix and bake (the one builder, `entryPlan`); undefined without one. */
@@ -3803,13 +3815,15 @@ export default function Home() {
     const mix=new Date(at),done=doneStepTimes().filter(t=>t>+startTime+60000),old=(schedule?.availabilityActions??[]).filter(a=>+a.at>+startTime+60000);
     const early=(actions:{id:string;at:Date}[])=>actions.filter(a=>!/^(mix|autolyse)/.test(a.id));
     const holds=(plan:ScheduleResult)=>!done.length||pastBroken(early(old),early(plan.availabilityActions??[]),done,-Infinity)===null;
+    // Round 149: a sourdough keeps its bake only while its first rise keeps most of the planned one (`firstRiseKept`).
+    const rise=plannedRise(from);
     const best=(bake:number)=>{
       let first:{shape?:PlanShape;plan:ScheduleResult;verdict:ReturnType<typeof doughVerdict>}|null=null;
       const entered=effectiveYeastOverride!==undefined;
       for(const shape of [()=>from.shape,...(done.length?[()=>exitLeadMin]:[]),...(entered?[()=>enteredShapeFor(bake)]:[])]){
         const s=shape();
         try{const plan=buildPlan(mix,new Date(bake),s);if(!holds(plan))continue;
-          const verdict=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact),found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
+          const judged=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact),verdict=judged==='ok'&&!firstRiseKept(rise,plan)?'late':judged,found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
       }
       return first;
     };
@@ -4041,7 +4055,7 @@ export default function Home() {
     const cold=!!schedule.coldRetard1End&&Math.abs(+schedule.divideBallTime-+schedule.coldRetard1End)<=30*60000;
     const back=chillBack({now:cur?.from??Math.round(now/300000)*300000,from:shaped,startC:cold?fridgeTemp:kitchenTemp,plannedBake:base.bake,planned,bake:+bake,...(cur?{earliestOut:now+60000}:{}),busy:at=>blocks.some(b=>busyHit({id:'cold-out-2',at:new Date(at)},+b.from,+b.to)),kitchenTemp,fridgeTemp,massG:recipe.totalDough/Math.max(1,numItems),hydrationPct:recipe.hydration});
     if(!back)return null;
-    const from=typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})};
+    const from={...(typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})}),...(held?.held?.out?{out:held.held.out}:{})};
     const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk),factor=long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor;
     const shape:PlanShape={rtScale:1,held:from,chill:back.chill};
     try{const plan=buildPlan(new Date(moveMixAt),bake,shape,base.extra,factor);
@@ -4072,7 +4086,10 @@ export default function Home() {
    *  rise takes the difference, up to half the dough's room time (an hour at least) later or 45 minutes earlier. */
   const heldMove=(bake:Date,done:number[],bulkFactor:number)=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey||isUnleavened)return null;
-    const now=Date.now(),old=schedule.availabilityActions??[],exit=schedule.coldRetard2End;
+    const now=Date.now(),old=schedule.availabilityActions??[],exit=schedule.coldRetard2End,exit0=schedule.coldRetardEnd;
+    // The take-out, and the shaping done as it comes out, clear of the busy times, and never a new step in an undeclared night.
+    const outSteps=exit0?old.filter(a=>+a.at>=+exit0&&!['preheat','poach','roll','bake'].includes(a.id)):[],stepsAt=(at:number)=>outSteps.map(a=>({...a,at:new Date(+a.at+at-+exit0!),...(a.end?{end:new Date(+a.end+at-+exit0!)}:{})}));
+    const busyAt=(at:number)=>{const next=stepsAt(at);return next.some(a=>blocks.some(b=>busyHit(a,+b.from,+b.to)))||newNightHandsOn(next,blocks).length>newNightHandsOn(outSteps,blocks).length;};
     // Pizza balls out of the fridge keep their own limit (`ballTimeOut`), read at the first pizza; beyond it they go back in.
     // Sourdough balls have none in the engine: an hour more at most, half an hour in a hot kitchen (the sweep: a sourdough
     // pizza with guests 30 min late had no way to move).
@@ -4082,12 +4099,18 @@ export default function Home() {
     }
     const base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
     const from=typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})},by=+bake-from.bake;
-    if(by<-45*60000||by>Math.max(1,schedule.totalRTHours/2)*3600000)return null;
+    // Round 149: a take-out still to come moves with the bake, to the nearest free quarter hour up to it: the dough keeps the
+    // rise it was weighed for, the fridge takes the difference. One done, or gone by, stays where it is.
+    const now0=typeof remainingNow?.shape==='object'?remainingNow.shape.held?.out??0:0,ahead=exit0&&!done.includes(+exit0)&&+exit0>now;
+    const out=ahead?exitMove({exit:+exit0!-now0,by,bake:+bake,now,busy:busyAt}):now0;
+    const limit=Math.max(1,schedule.totalRTHours/2)*3600000;
+    if(by-out<-45*60000||by-out>limit)return null;
     const gone=old.filter(a=>!['preheat','poach','roll','bake'].includes(a.id)&&+a.at<now).map(a=>+a.at),used=mixExecution?.recipe??planExecution?.recipe,mix=new Date(moveMixAt);
-    const found=moveBake({old,done:[...done,...gone],now,choices:bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin}).map(c=>({extra:c.extra,shape:{rtScale:1,held:from}})),
+    const found=moveBake({old,done:[...done,...gone],now,choices:bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin}).map(c=>({extra:c.extra,shape:{rtScale:1,held:{...from,...(out?{out}:{})}}})),
       build:c=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}},
-      fine:plan=>doughVerdict(plan,mix,used)==='ok'&&(yeastType!=='sourdough'||Math.abs(by)<=45*60000)});
-    return found.ok?{move:found,base}:null;
+      fine:plan=>doughVerdict(plan,mix,used)==='ok'&&(yeastType!=='sourdough'||Math.abs(by-out)<=45*60000)});
+    // Further than the last rise alone could take: only while the yeast in the bowl still fits.
+    return found.ok&&(by<=limit||found.fine&&yeastType!=='sourdough')?{move:found,base}:null;
   };
   const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number,lead?:number)=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
@@ -4155,8 +4178,8 @@ export default function Home() {
     // Round 144 (Nok, 31 °C: a shaped loaf left out one more hour, "the dough is fine"): in a hot kitchen a longer wait out of the
     // fridge, or a longer rise, is one to watch. Words only: the plan is the same.
     const watch=kitchenTemp>=28&&+bake>+eatTime&&(a!==null&&b!==null?b-a>=0.5:+bake-+eatTime>=1800000);
-    const fine=found.fine&&!tooLong&&!watch;
-    return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):hold??(watch||typeof found.shape==='object'&&found.shape.held&&+bake>+eatTime?(fr?' ; surveillez-la, elle peut être prête avant.':'; watch it, it may be ready sooner.'):'.')}`};
+    const fine=found.fine&&!tooLong&&!watch&&firstRiseKept(plannedRise(remaining?.before?.mix),found.plan);
+    return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):hold??(watch||typeof found.shape==='object'&&found.shape.held&&+bake-+eatTime>(found.shape.held.out??0)?(fr?' ; surveillez-la, elle peut être prête avant.':'; watch it, it may be ready sooner.'):'.')}`};
   }
   function moveBakeAfterMix(bake:Date):boolean {
     if(moveMixAt===undefined||!recipe||!remainingBakeCheck(bake,moveMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',moveMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
@@ -7644,7 +7667,7 @@ export default function Home() {
       // the balls are still good at the bake.
       if(!schedule||!eatTime)return null;
       let verdict:'ok'|'early'|'late'|'none'='none';
-      try{verdict=doughVerdict(schedule,startTime,mixExecution?.recipe??planExecution?.recipe);}catch{}
+      try{verdict=doughVerdict(schedule,startTime,mixExecution?.recipe??planExecution?.recipe);if(verdict==='ok'&&executionClash&&!firstRiseKept(plannedRise(remaining?.before?.mix),schedule))verdict='late';}catch{}
       const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+eatTime,bakeEnd:null,maxH:ballsMaxH()}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
@@ -8153,7 +8176,7 @@ export default function Home() {
                 starterLocation={starterLocation}
                 planningMode={planningMode}
                 lastFedTime={lastFedTime}
-                knownPeakTime={knownPeakTime}
+                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt}
                 onStarterLocationChange={loc=>{setStarterLocation(loc);confirmSetting('starterLocation',loc);}} starterLocationAnswered={starterLocationAnswered} starterMatureAnswered={starterMatureAnswered}
                 onPlanningModeChange={setPlanningMode}
                 onLastFedTimeChange={setLastFedTime}
@@ -8240,7 +8263,7 @@ export default function Home() {
                 starterLocation={starterLocation}
                 planningMode={planningMode}
                 lastFedTime={lastFedTime}
-                knownPeakTime={knownPeakTime}
+                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt}
                 onStarterLocationChange={loc=>{setStarterLocation(loc);confirmSetting('starterLocation',loc);}} starterLocationAnswered={starterLocationAnswered} starterMatureAnswered={starterMatureAnswered}
                 onPlanningModeChange={setPlanningMode}
                 onLastFedTimeChange={setLastFedTime}
