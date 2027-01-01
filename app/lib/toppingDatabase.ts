@@ -1638,7 +1638,7 @@ export const PIZZAS: Pizza[] = [
   {
     id: 'diavola',
     name: { en: 'Diavola', fr: 'Diavola' },
-    story: { en: 'Spicy salami, mozzarella, chilli oil — the devil\'s pizza with Calabrian heat', fr: 'Salami épicé, mozzarella, huile pimentée — la pizza du diable à la chaleur calabraise' },
+    story: { en: 'Spicy salami, mozzarella, fresh chilli — the devil\'s pizza with Calabrian heat', fr: 'Salami épicé, mozzarella, piment frais — la pizza du diable à la chaleur calabraise' },
     category: 'classic_italian', region: 'calabrian',
     base: 'tomato_raw', season: ['all'],
     occasion: ['classic', 'spicy', 'party'],

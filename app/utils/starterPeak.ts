@@ -75,6 +75,21 @@ export function preMixPeakAfterMove(oldFeedMs: number, oldPeakMs: number, oldRef
   return computeStarterPeakMs(newFeedMs, newRefFeedMs == null ? null : newRefFeedMs + adjPeakH * 3600000, adjPeakH);
 }
 
+/** Round 147 (owner): the peak of the levain feed given a second time at `atMs`, because the first one (`firstMs`, with the
+ * peak `firstPeakMs` its plan gave) did not rise. The first feed's rise held the rest stretch since the feed before it
+ * (`refFeedMs`; `rested`: that one is the last recorded feed, not a planned refresh); the second rises by the same ladder from
+ * the first. Fed again before a healthy rise has had its time, the starter is still waking: it keeps the first rise. */
+export function secondFeedPeak(firstMs: number, firstPeakMs: number, refFeedMs: number | null, rested: boolean, atMs: number): number {
+  const hour = 3600000, riseH = (firstPeakMs - firstMs) / hour;
+  // The trough is 1.8 rises at every temperature, flour and ratio (getStarterTroughH and adjPeakH take the same factors).
+  const rest = (h: number, adj: number) => restStretchFactor(h, adj, adj * 1.8);
+  let adj = riseH;
+  if (refFeedMs != null) for (let i = 0; i < 30; i++)
+    adj = riseH / Math.max(computePreMixStretchFactor(firstMs, refFeedMs + adj * hour), rested ? rest((firstMs - refFeedMs) / hour, adj) : 1);
+  const gapH = (atMs - firstMs) / hour;
+  return atMs + (gapH < adj ? riseH : adj * rest(gapH, adj)) * hour;
+}
+
 /** Whether a mix at mixMs uses a starter near its peak: the solver's green band (starterScore, room
  * temperature: adjPeakH × 0.15 clamped 1–3 h, half an hour more on the rising side). */
 export function mixNearPeak(mixMs: number, peakMs: number, adjPeakH: number): boolean {
