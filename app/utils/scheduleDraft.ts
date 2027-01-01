@@ -34,12 +34,15 @@ interface DraftAssessment {schedule:ScheduleResult|null; valid:boolean; reason:'
 function assessDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):DraftAssessment {
   const {start,bake,from,to,extraActions=[],now=Date.now()}=input;
   if(![+start,+bake].every(Number.isFinite)||(input.completedMixAt===undefined&&+start<=now)||+bake<=+start)return {schedule:null,valid:false,reason:'date'};
-  const build=()=>withLongerPreheat(buildSchedule(start,bake,input.blocks,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems,input.mixingBatches,input.isSourdough,input.starterFactor??1,input.exitLeadMin,input.planLadder),bake,input.preheatExtraMin??0,input.blocks);
+  // Round 145: every levain judgement reads the usual 15 minutes of shaping too (the plan shown takes 30 only where it costs
+  // nothing): building both for each of ten thousand candidates doubled the search.
+  const usual=<T,>(fn:()=>T):T=>input.isSourdough||cache?withUsualShaping(fn):fn();
+  const build=()=>withLongerPreheat(usual(()=>buildSchedule(start,bake,input.blocks,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems,input.mixingBatches,input.isSourdough,input.starterFactor??1,input.exitLeadMin,input.planLadder)),bake,input.preheatExtraMin??0,input.blocks);
   let schedule:ScheduleResult;
   if(cache){
     const key=JSON.stringify([+start,+bake,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems??null,input.mixingBatches??null,!!input.isSourdough,input.starterFactor??1,input.exitLeadMin??null,input.planLadder??null,input.preheatExtraMin??0])+blocksKey(input.blocks);
     const hit=cache.get(key);
-    if(hit)schedule=hit;else{schedule=withUsualShaping(build);if(cache.size>4000)cache.clear();cache.set(key,schedule);}
+    if(hit)schedule=hit;else{schedule=build();if(cache.size>4000)cache.clear();cache.set(key,schedule);}
   }else schedule=build();
   // The builder historically rounds bake anchors. Never approve a candidate
   // whose rendered agenda silently differs from the requested fixed time.
