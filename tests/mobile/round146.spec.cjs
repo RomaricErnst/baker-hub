@@ -51,6 +51,28 @@ for(const lang of ['en','fr']){const fr=lang==='fr',L=(en,f)=>fr?f:en;test.descr
   expect(+new Date(s.eatTime)).toBeGreaterThan(+new Date(JSON.parse(store.bh_session_v1).eatTime));
   await home(page,t['cold-out-2']+40*MIN,fr);await shot(page,'home');
  });
+ test('a dough mixed but never said so: dinner moved, the yeast stays as weighed',async({page})=>{
+  const store=fixture('r113-simple.json'),t=handsOn(store),y=JSON.parse(store.bh_session_v1).computedRecipe;
+  await open(page,store,t.divide+20*MIN,fr);await expect(card(page)).toBeVisible({timeout:20000});await card(page).tap();
+  const tick=page.locator('[data-action-done]:visible').first();await expect(tick).toBeVisible({timeout:20000});await tick.locator('input').tap();await page.waitForTimeout(1200);
+  await home(page,t['cold-out-2']-2*H,fr);await card(page).tap();
+  const grams=async()=>{await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('navigation',{name:L('Your bake','Votre fournée')}).getByRole('button',{name:/^(Recipe|Recette)/}).first().tap();
+   await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:20000});return page.locator('[data-whole-dough]:visible,[data-ingredient-card]:visible').first().innerText();};
+  const before=await grams();await shot(page,'before');
+  await page.locator('[data-summary-time]:visible').first().tap();const input=page.locator('input[type=datetime-local]:visible').first();
+  const eat=new Date(+new Date(JSON.parse(store.bh_session_v1).eatTime)+1.5*H);await input.fill(new Date(+eat+H).toISOString().slice(0,16));await input.blur();
+  await page.getByRole('button',{name:L(/^Update times/,/^Mettre à jour/)}).filter({visible:true}).first().tap();await page.waitForTimeout(1500);
+  expect(+new Date((await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')))).eatTime)).toBe(+eat);
+  expect(await page.locator('[data-whole-dough]:visible,[data-ingredient-card]:visible').first().innerText()).toBe(before);await shot(page,'after');
+ });
+ test('the finger test is on the preheat page too; butter to cook with is on the list',async({page})=>{
+  const store=fixture('r113-simple.json'),t=handsOn(store);
+  await open(page,store,t.mix+40*MIN,fr);await expect(card(page)).toBeVisible({timeout:20000});await card(page).tap();await page.locator('[data-late-question]:visible [data-late-planned]').tap();await page.waitForTimeout(1500);
+  await home(page,t.preheat+2*MIN,fr);await card(page).tap();
+  const title=page.locator('[data-direct-title]:visible').first();await expect(title).toBeVisible({timeout:20000});
+  for(let i=0;i<3&&!/Preheat|Préchauff/.test(await title.innerText());i++){await page.locator('[data-step-next]:visible,[data-direct-oven]:visible').first().tap();await page.waitForTimeout(500);}
+  await expect(page.locator('[data-preheat-poke]:visible')).toContainText(L('fingertip','doigt fariné'));await shot(page,'preheat');await fits(page);
+ });
  test('the dough just mixed is asked as mixed; a fold is Now at the time it shows',async({page})=>{
   const store=fixture('r113-loaf.json'),t=handsOn(store);
   await open(page,store,t.mix+33*MIN,fr);await expect(card(page)).toBeVisible({timeout:20000});await shot(page,'h1');await card(page).tap();

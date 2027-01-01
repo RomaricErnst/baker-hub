@@ -244,7 +244,7 @@ const ORDER_MAP: Record<IngredientCategory, number> = {
 const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: string } }> = [
   {
     q: { en: 'The dough sticks to the peel', fr: 'La pâte colle à la pelle' },
-    a: { en: 'Flour the peel generously (semolina slides best), build the pizza on it, and give it a small shake test before launching — if it slides, it launches. Speed matters more than force: wet toppings soak through in about a minute.', fr: "Farinez généreusement la pelle (la semoule glisse le mieux), montez la pizza dessus et faites un petit test de glisse avant d'enfourner — si elle glisse, elle part. La vitesse compte plus que la force : les garnitures humides traversent en une minute environ." },
+    a: { en: 'Flour the peel generously (semolina slides best), build the pizza on it, and give it a small shake test before launching — if it slides, it launches. Speed matters more than force: wet toppings soak through in about a minute.', fr: "Farinez généreusement la pelle (la semoule glisse le mieux), montez la pizza dessus et faites un petit test de glisse avant d'enfourner — si elle glisse, elle est prête. Faites vite : les garnitures humides traversent en une minute environ." },
   },
   {
     q: { en: 'The dough springs back when I stretch it', fr: "La pâte se rétracte quand je l'étire" },
@@ -252,7 +252,7 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
   {
     q: { en: 'Cheese browns before the base is done', fr: 'Le fromage colore avant que la base soit cuite' },
-    a: { en: 'The heat balance is tilted to the top. Move one rack lower, slice the mozzarella thicker, or add the cheese halfway through the bake. A hotter stone (longer preheat) also lets the base catch up.', fr: "L'équilibre de chaleur penche vers le haut. Descendez d'une grille, tranchez la mozzarella plus épais, ou ajoutez le fromage à mi-cuisson. Une pierre plus chaude (préchauffage plus long) aide aussi la base à suivre." },
+    a: { en: 'The heat balance is tilted to the top. {{rack}}Slice the mozzarella thicker, or add the cheese halfway through the bake. A hotter stone (longer preheat) also lets the base catch up.', fr: "L'équilibre de chaleur penche vers le haut. {{rack}}Tranchez la mozzarella plus épais, ou ajoutez le fromage à mi-cuisson. Une pierre plus chaude (préchauffage plus long) aide aussi la base à suivre." },
   },
   {
     q: { en: 'The centre comes out soggy', fr: 'Le centre ressort détrempé' },
@@ -260,13 +260,23 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
   {
     q: { en: 'The crust stays pale', fr: 'La croûte reste pâle' },
-    a: { en: 'More preheat, higher rack, or a 60-second broiler finish. Pale can also mean the dough used up its sugars — a slightly shorter fermentation next time gives more browning.', fr: "Plus de préchauffage, une grille plus haute, ou 60 s sous le gril en fin de cuisson. Une pâte pâle peut aussi avoir épuisé ses sucres — une fermentation un peu plus courte la prochaine fois redonnera de la couleur." },
+    a: { en: '{{pale}} Pale can also mean the dough used up its sugars — a slightly shorter fermentation next time gives more browning.', fr: "{{pale}} Une pâte pâle peut aussi avoir épuisé ses sucres — une fermentation un peu plus courte la prochaine fois redonnera de la couleur." },
   },
   {
     q: { en: 'Giant bubbles puff up in the oven', fr: 'De grosses bulles gonflent au four' },
     a: { en: "A sign of lively dough. Pop them with a knife tip mid-bake if they bother you, or press the centre a touch flatter before topping. Many pizzaioli leave them — they char beautifully.", fr: "Signe d'une pâte vivante. Percez-les d'une pointe de couteau en cours de cuisson si elles vous gênent, ou aplatissez un peu plus le centre avant de garnir. Beaucoup de pizzaïolos les laissent — elles grillent magnifiquement." },
   },
 ];
+/** Round 146 (Claire: "one rack lower", "60 s under the grill" for a tabletop pizza oven): racks and grills only where there are some. */
+function bakeFaq(ovenType: string | undefined): typeof BAKE_FAQ {
+  const live = ovenType === 'pizza_oven' || ovenType === 'wood_fired', lid = ovenType === 'electric_pizza';
+  const words = live ? { rack: ['Turn the flame down a little. ', 'Baissez un peu la flamme. '], pale: ['Preheat longer, or turn the flame up for the last seconds.', 'Préchauffez plus longtemps, ou montez la flamme les dernières secondes.'] }
+    : lid ? { rack: ['Turn the top heat down a little. ', 'Baissez un peu la chaleur du haut. '], pale: ['Preheat longer, or turn the top heat up at the end.', 'Préchauffez plus longtemps, ou montez la chaleur du haut à la fin.'] }
+    : { rack: ['Move one rack lower. ', 'Descendez d’une grille. '], pale: ['More preheat, higher rack, or a 60-second broiler finish.', 'Plus de préchauffage, une grille plus haute, ou 60 s sous le gril en fin de cuisson.'] };
+  const fill = (text: string, l: 0 | 1) => text.replace('{{rack}}', words.rack[l]).replace('{{pale}}', words.pale[l]);
+  return BAKE_FAQ.map(f => ({ q: f.q, a: { en: fill(f.a.en, 0), fr: fill(f.a.fr, 1) } }));
+}
+
 
 export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFillings, prepareLabel, onChoosePizzas, whenLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake, onRate }: BakeTabProps) {
   const t = useTranslations('bake');
@@ -873,7 +883,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
 
                 <div style={{padding:'20px 0 0'}}>
                   <h3 style={{fontSize:18,fontWeight:600,margin:'0 0 8px'}}>{l === 'fr' ? 'Questions fréquentes' : 'Common questions'}</h3>
-                  {BAKE_FAQ.map((f,i)=><div key={i} style={{marginBottom:16}}>
+                  {bakeFaq(ovenType).map((f,i)=><div key={i} style={{marginBottom:16}}>
                     <h4 style={{fontSize:15,margin:'0 0 2px'}}>{l === 'en' ? ovenTopWord(f.q[l]) : f.q[l]}</h4>
                     <p style={{fontSize:15,lineHeight:1.5,margin:0,color:'var(--ash)'}}>{l === 'en' ? ovenTopWord(f.a[l]) : f.a[l]}</p>
                   </div>)}

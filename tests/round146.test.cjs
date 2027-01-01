@@ -17,3 +17,19 @@ test('two loaves, one Dutch oven: the second one\'s take-out is on Home for twen
   a.equal(J.loafOutNow(e,out-MIN),null);a.deepEqual(J.loafOutNow(e,out+MIN),{n:2,at:out});a.equal(J.loafOutNow(e,out+21*MIN),null);
   a.match(J.liveBakeRows([e],out+MIN,'en')[0].label,/^Take loaf 2 out of the fridge$/);
 });
+test('a shaping moved to another day is said before the fridge and the yeast',()=>{
+  const {planChanges,PLAN_CHANGES_SHOWN}=require('../app/utils/planChanges.ts');
+  const d=(day,h,m=0)=>+new Date(2027,0,day,h,m);
+  const plan=(shape,fridge,yeast)=>({bake:d(13,20),fridgeH:fridge,yeastG:yeast,steps:[{key:'mix',label:'Start Dough',at:d(12,21)},{key:'cold-in',label:'Dough into the fridge',at:d(12,22,30)},{key:'divide',label:'Shape the balls',at:shape}]});
+  const c=planChanges(plan(d(13,6,30),19.25,1.3),plan(d(12,22,15),19.75,1.5),'en');
+  a.match(c[0].text,/^Shape the balls Tue 10:15pm \(was Wed 6:30am\)$/);
+  a.equal(c.filter(x=>x.text.startsWith('Shape')).length,1);
+  const same=planChanges(plan(d(13,6,30),19.25,1.3),plan(d(13,7),19.75,1.5),'en');
+  a.match(same.slice(0,PLAN_CHANGES_SHOWN).map(x=>x.text).join(),/fridge.*yeast/);
+});
+test('butter a topping is cooked in is on the list',()=>{
+  a.match(require('node:fs').readFileSync('app/components/ToppingSelector.tsx','utf8'),/ingredientMap\.prep_butter = /);
+});
+test('a soft dough\'s ideal rise is the style\'s own, not every hour the morning holds',()=>{
+  a.match(require('node:fs').readFileSync('app/utils/softRise.ts','utf8'),/styleMaxFinalProofHours/);
+});

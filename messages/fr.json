@@ -1499,7 +1499,7 @@
         "steps": [
           {
             "bold": "Étalez la pâte à la taille souhaitée",
-            "note": "sur un plan fariné de semoule fine — elle roule comme des billes sous la pâte et facilite l’enfournement"
+            "note": "appuyez du centre pour pousser l’air vers le bord, sans toucher les derniers 1 à 2 cm ; semoule fine sur le plan"
           },
           {
             "bold": "Garnissez vite — sauce, fromage, garnitures légères",
@@ -1511,7 +1511,7 @@
           },
           {
             "bold": "Enfournez d’un geste assuré ; tournez une fois la base prise",
-            "note": "l’hésitation colle — un mouvement fluide ; le côté de la flamme cuit plus vite : tournez régulièrement à la pelle"
+            "note": "un seul geste fluide ; le côté de la flamme cuit plus vite : tournez régulièrement à la pelle"
           },
           {
             "bold": "Cuisson totale : 60–90 sec",
@@ -1519,7 +1519,7 @@
           }
         ],
         "watchFor": [
-          "Léopardage : taches foncées sur le bord — signe de bonne fermentation et haute température",
+          "Taches foncées sur le bord : pâte bien levée et four très chaud",
           "Gonflement : la pâte fait des bulles au centre — normal pour la napolitaine",
           "Couleur de base : dorée avec quelques taches foncées",
           "Fromage : fondu et légèrement doré sur les bords — pas bouillonnant"
@@ -1534,7 +1534,7 @@
         "steps": [
           {
             "bold": "Étalez la pâte",
-            "note": "pas de rouleau — les fours électriques sont indulgents mais les bases fines cuisent mieux"
+            "note": "appuyez du centre pour pousser l’air vers le bord, sans toucher les derniers 1 à 2 cm ; semoule fine sur le plan"
           },
           {
             "bold": "Garnissez et enfournez sur la pierre chaude",

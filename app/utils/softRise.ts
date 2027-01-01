@@ -1,4 +1,4 @@
-import { buildSchedule, type PlanLadder } from '../utils';
+import { buildSchedule, styleMaxFinalProofHours, type PlanLadder } from '../utils';
 import type { MixerType } from '../data';
 
 /** Soft doughs whose rise after the fridge a busy time can cut (round 131). */
@@ -11,7 +11,11 @@ export function softRiseCut(o: { exit: Date | null | undefined; start: Date; bak
   if (!o.exit || !SOFT_RISE_STYLES.includes(o.styleKey)) return null;
   const free = buildSchedule(o.start, o.bake, [], o.kitchenTemp, o.preheatMin, o.mixerType, o.styleKey, o.numItems, o.mixingBatches, false, 1, undefined, o.planLadder);
   const freeExit = free.coldRetard2End ?? free.coldRetardEnd;
-  const outH = (+o.bake - +o.exit) / 3600000, freeH = freeExit ? (+o.bake - +freeExit) / 3600000 : 0;
+  const outH = (+o.bake - +o.exit) / 3600000;
+  // Round 146 (Helen, Ana: "4 h 30 is ideal" for a dough whose own rise is 3 h 30): a plan without busy times can keep the longer
+  // general rise; what the dough needs is its style's own (`shapedProofH24` at this kitchen, and the warm-up).
+  const need = Math.round((styleMaxFinalProofHours(o.styleKey, o.kitchenTemp, true, false) + (o.kitchenTemp >= 30 ? 0.5 : 0.75)) * 4) / 4;
+  const freeH = freeExit ? Math.min(need, (+o.bake - +freeExit) / 3600000) : 0;
   return outH <= freeH * 0.75 ? { outH, freeH } : null;
 }
 /** « 45 min de pousse après le frigo ; 1 h 45 idéalement » / "45 min to rise after the fridge; 1 h 45 is ideal". */

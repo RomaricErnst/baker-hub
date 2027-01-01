@@ -47,7 +47,7 @@ test('the one line, on a plan that kept the shorter rise',()=>{
   a.equal(R.coolKitchenLine(false,true),'Cuisine fraîche\u00a0: une pousse plus longue donne un pain plus léger.');
   a.equal(R.coolKitchenLine(true,false),'Your kitchen is cool: a longer rise gives a lighter dough.');
   a.equal(R.coolKitchenLine(true,true),'Cuisine fraîche\u00a0: une pousse plus longue donne une pâte plus légère.');
-  a.match(read('app/[locale]/page.tsx'),/kitchenTemp < COOL_BULK_FROM_C && !longBulk && schedule \? coolKitchenLine/);
+  a.match(read('app/[locale]/page.tsx'),/kitchenTemp < COOL_BULK_FROM_C - 2 && !longBulk && schedule \? coolKitchenLine/);
   // "Not risen by about half?" is Preparation's; this line is the Recipe's: never both on a page.
   a.doesNotMatch(read('app/components/BakeGuide.tsx'),/coolKitchenLine/);a.doesNotMatch(read('app/components/RecipeOutput.tsx'),/bulkRiseCheckLine/);
 });

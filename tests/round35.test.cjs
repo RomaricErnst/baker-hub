@@ -10,8 +10,9 @@ const { usualOvenFor, simpleUsualOvenFor, usualOvenLine, isStandardOven } = requ
 const { doughShoppingItems } = require('../app/lib/doughShopping.ts');
 
 test('yeast: Simple never carries or asks it and plans in instant; Custom preselects last time’s, to check', () => {
-  const start = page.indexOf('const last = loadLastEquipment();');
-  const carry = page.slice(start, page.indexOf('// ── Baker profile prefill', start));
+  // Round 146: the carry is its own function (a reopened draft reads it too), then the family tap.
+  const from = page.indexOf('function lastCarryFor('), tap = page.indexOf('lastCustomCarryRef.current = lastCarryFor(bt);');
+  const carry = page.slice(from, page.indexOf('function applySession(', from)) + page.slice(tap, page.indexOf('// ── Baker profile prefill', tap));
   assert.doesNotMatch(carry, /setYeastType\(|confirmSetting\('yeast'/, 'nothing is set at the family tap');
   assert.match(carry, /yeast: keptYeast/);
   assert.match(page, /chooseYeast\(carry\.yeast\); confirmSetting\('yeast', carry\.yeast\); setLastYeastShown\(carry\.yeast\); steps\.push\(7\);/);
@@ -58,17 +59,18 @@ test('usual oven: Custom preselects it, never answered; Simple only a non-standa
   assert.equal(simpleUsualOvenFor({ ovenTypeBread: 'dutch_oven' }, 'bread'), 'dutch_oven');
   assert.equal(simpleUsualOvenFor(null, 'pizza'), null, 'no profile, nothing (last time’s oven is not read)');
   assert.ok(isStandardOven('home_oven_standard') && isStandardOven('standard_bread') && !isStandardOven('pizza_oven'));
-  assert.equal(usualOvenLine('pizza_oven', false), 'Baking in your pizza oven');
-  assert.equal(usualOvenLine('pizza_oven', true), 'Cuisson dans votre four à pizza');
-  assert.equal(usualOvenLine('dutch_oven', false), 'Baking in your Dutch oven');
-  assert.equal(usualOvenLine('griddle', true), 'Cuisson sur votre poêle');
+  assert.equal(usualOvenLine('pizza_oven', false), 'Pizza oven');
+  assert.equal(usualOvenLine('pizza_oven', true), 'Four à pizza');
+  assert.equal(usualOvenLine('dutch_oven', false), 'Dutch oven');
+  assert.equal(usualOvenLine('griddle', true), 'Poêle');
   assert.match(page, /\{simpleUsualOvenNode\}/);
   assert.match(page, /data-usual-oven-change/);
 });
 
 test('fridge: Simple starts at 6 °C or the profile’s; last time’s is Custom’s only', () => {
-  const start = page.indexOf('const last = loadLastEquipment();');
-  const carry = page.slice(start, page.indexOf('// ── Baker profile prefill', start));
+  // Round 146: the carry is its own function (a reopened draft reads it too), then the family tap.
+  const from = page.indexOf('function lastCarryFor('), tap = page.indexOf('lastCustomCarryRef.current = lastCarryFor(bt);');
+  const carry = page.slice(from, page.indexOf('function applySession(', from)) + page.slice(tap, page.indexOf('// ── Baker profile prefill', tap));
   assert.doesNotMatch(carry, /setFridgeTemp\(last\.fridgeTemp\)/);
   assert.match(carry, /setFridgeTemp\(6\);/);
   assert.match(page, /if \(carry\.fridge != null && loadProfile\(\)\?\.fridgeTemp === undefined\) setFridgeTemp\(carry\.fridge\);/);

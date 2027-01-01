@@ -55,7 +55,7 @@ for(const lang of ['en','fr']){
   // The saved fixture predates the guide's own snapshot of the mix: the card opens the next action; one step back.
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   if(!await late.count())await page.getByRole('button',{name:L(/Previous step/,/Étape précédente|Précédente/)}).filter({visible:true}).last().tap();
-  await expect(late).toContainText(L('Have you started the dough?','Avez-vous commencé la pâte'),{timeout:20000});
+  await expect(late).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte'),{timeout:20000}); // round 146: past the mix's planned end
   const before=await stored(page);
   await shot(page,`104-question-${lang}`);
   await late.locator('[data-late-not-yet]').tap();

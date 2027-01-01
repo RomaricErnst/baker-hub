@@ -626,7 +626,7 @@ function FutureTimeNote({fr}:{fr:boolean}){return <span role="status" data-futur
  *  as started that long before, so the rise starts at the tap ("Finished mixing just now · 6:30pm"). */
 /** Round 92 (2): `onNotYet` adds "Not yet" beside "Different time?" on the same line: the Recipe's "Not yet · Update plan"
  *  (Adjust timing for a preferment or a mix, the starter re-plan for a feed), so "I haven't started" is as near as Done. */
-export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet,justStarted,onTime=false}:{justStarted?:()=>void;
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet,onTime=false}:{
   /** Round 113 (R6): the mix's planned time is not over: one answer, "Yes". */
   onTime?:boolean;fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
   const locale=fr?'fr':'en';
@@ -646,8 +646,7 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
     {value===null
       ?<span style={{display:'inline-flex',alignItems:'center',whiteSpace:'nowrap'}}><button type="button" style={link} onClick={()=>setValue(local(Date.now()-plannedAt>3*3600000?plannedAt:Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
-        {justStarted&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-started style={link} onClick={justStarted}>{fr?'Je commence':'Just started'}</button></>}
-        {onNotYet&&!justStarted&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-not-yet style={link} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button></>}</span>
+        {onNotYet&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-not-yet style={link} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button></>}</span>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
         <button type="button" disabled={!valid} style={plain} onClick={()=>{/* Round 125: "Have you mixed?" asks when it was done (5:35pm typed read "Done at 6:15pm"). */if(valid&&parsed<=Date.now())onAt(parsed-(onTime?0:finishLeadMs??0));}}>{fr?'Enregistrer':'Set time'}</button>{valid&&parsed>Date.now()&&<FutureTimeNote fr={fr}/>}</>}
   </div>;
@@ -904,7 +903,7 @@ function StepCard({
         {lateHere && waitingStarter && onLateStarted && <div data-starter-waits style={{ margin: '0 0 12px' }}><p style={{ margin: '0 0 8px', fontSize: 16, color: D.char }}>{fr ? 'Pétrissez quand votre levain est prêt\u00a0: les horaires suivront.' : 'Start the dough when your starter is ready: the times will follow.'}</p>
           <button type="button" data-start-ripe onClick={() => onLateStarted(clockNow())} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '10px 14px', fontSize: 15, color: 'var(--char)' }}>{fr ? 'Je commence maintenant' : 'I’m starting now'}</button></div>}
         {lateHere && !waitingStarter && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{/* Round 121 (p6): while the mix's own time runs, its question is whether it began. */ finishLeadH !== undefined && at !== undefined && !mixOver ? (fr ? 'Avez-vous commencé la pâte\u00a0?' : 'Have you started the dough?') : lateQuestion}</p>
-          <LateDoneChoice justStarted={mixOver && clockNow() - at <= lateAfterMs && onLateStarted ? () => onLateStarted(clockNow()) : undefined} onTime={clockNow() - at <= lateAfterMs} fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => !mixOver && onLateStarted ? onLateStarted() : onDone()} onAt={t => clockNow() - at <= lateAfterMs && onLateStarted ? onLateStarted(t) : onDoneAt(t)} onNotYet={onNotYet}/></div>}
+          <LateDoneChoice onTime={clockNow() - at <= lateAfterMs} fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => !mixOver && onLateStarted ? onLateStarted() : onDone()} onAt={t => clockNow() - at <= lateAfterMs && onLateStarted ? onLateStarted(t) : onDoneAt(t)} onNotYet={onNotYet}/></div>}
         {held && !direct && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
@@ -4299,7 +4298,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           )}
         </Section>
 
-
+        {/* Round 146 (Wei, 30 °C: the finger test due with the oven, and only the page before said it): here too, while the dough waits. */}
+        {!proofSplit && !breadProtocol && styleKey !== 'pain_seigle' && isTwoPhase && pokeFrom && schedule.coldRetard2End && +schedule.bakeStart - +schedule.coldRetard2End > 90 * 60000 && <p data-preheat-poke style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}>{[finalRisePoke, ...readyEarly].map(item => item.bold).join(' ')}</p>}
         {/* The steps above already say how long to preheat ("Allow 45 min"): no second "Ready when: 30 min at
             full heat" (18 Nov 2026 retention round 3). Without a planned preheat, the plain cue stays. */}
         {!breadProtocol && !(schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart) && <p style={{fontSize:17,lineHeight:1.4}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le four et la surface de cuisson sont chauds.':'The oven and baking surface are hot.'}</p>}

@@ -32,6 +32,9 @@ export interface RemainingPlan {
   backLead?: number;
   /** Round 124: hours those balls had already been out before going back: their limit out of the fridge is one, not a new one. */
   backUsedH?: number;
+  /** Round 146 (Paolo: 1.6 g weighed, 1.7 g once dinner moved): the recipe of a dough mixed but never recorded as mixed, kept
+   *  as it was weighed through a moved bake. */
+  weighed?: unknown;
   /** The bake time the baker chose since, if they moved it. */
   asked?: number;
 }

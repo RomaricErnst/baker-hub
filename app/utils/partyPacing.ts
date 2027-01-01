@@ -74,6 +74,8 @@ export function pacingLine(p: PartyPacing, fr: boolean, ovenType?: string | null
   // Round 122: stone and steel keep their own pace (round 121: 5–7 min on steel, 8–10 on a stone), the reheating included.
   if (ovenType === 'home_oven_steel') return fr ? `Une à la fois, environ ${p.waveMin} min chacune sur acier, ${p.waveMin + 2} sur pierre, le temps qu’il reprenne sa chaleur compris`
     : `One at a time, about ${p.waveMin} min each on steel, ${p.waveMin + 2} on a stone, reheating included`;
+  // Round 146 (Claire: "about 2 min each", six pizzas, the last one out 24 minutes later): the floor's recovery is said too.
+  if (ovenType === 'pizza_oven') return fr ? `Une à la fois, environ ${p.finishMin} min chacune, le temps que la sole reprenne sa chaleur compris` : `One at a time, about ${p.finishMin} min each, the floor’s reheating included`;
   if (inOven) return fr ? `Une à la fois, environ ${p.waveMin} min chacune : ${inOven} min au four, puis quelques minutes pour qu’il reprenne sa chaleur`
     : `One at a time, about ${p.waveMin} min each: ${inOven} min in the oven, then a few minutes for it to heat back up`;
   return fr ? `Une à la fois, environ ${p.waveMin} min chacune` : `One at a time, about ${p.waveMin} min each`;

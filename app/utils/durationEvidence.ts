@@ -99,7 +99,7 @@ export function durationBadge(ev: DurationEvidence, ask: DurationAsk, locale: st
   const own = ev.own, fridge = own ? (ev.upTo ? (fr ? `frigo jusqu’à ${own[1]}\u00a0h` : `fridge up to ${own[1]}\u00a0h`) : (fr ? `frigo ${span(own)}` : `fridge ${span(own)}`)) : '';
   const plan = 'coldH' in ask ? hrs(ask.coldH) : '';
   const t = (text: string) => ({ text, green: ev.green });
-  if (afterColdH !== null && 'coldH' in ask && claimsPlan(ev.kind) && ask.coldH - afterColdH >= 0.25 && hrs(afterColdH) !== plan) {
+  if (afterColdH !== null && 'coldH' in ask && claimsPlan(ev.kind) && ask.coldH - afterColdH >= 1 && hrs(afterColdH) !== plan) {
     const text = afterColdH > 0 ? (fr ? `Raccourcirait votre planning · frigo ${hrs(afterColdH)} au lieu de ${plan}` : `Would shorten your plan · fridge ${hrs(afterColdH)}, not ${plan}`)
       : (fr ? 'Raccourcirait votre planning · sans frigo' : 'Would shorten your plan · no fridge');
     return { text, green: false };

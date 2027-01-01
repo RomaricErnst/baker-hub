@@ -82,6 +82,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-recipe-foot] [data-keep-account]')).toBeVisible();
   // The title renames; the date and time, and the quantity, are two actions.
   await expect(page.locator('[data-summary-time]')).toBeVisible();await page.locator('[data-summary-edit]').tap();
+  await page.locator('[data-count-step]').last().waitFor();await page.waitForTimeout(400); // the photo takes its height on the page's second frame
   const plus=page.locator('[data-count-step]').last(),at=await plus.boundingBox();await expect(page.locator('#quantity-count')).toHaveValue('4');
   await plus.tap();await expect(page.locator('#quantity-count')).toHaveValue('5');expect((await plus.boundingBox()).y).toBe(at.y); // it never moves under the finger
   await noOverflow(page);await reach(page);
@@ -193,6 +194,7 @@ for(const lang of ['en','fr'])for(const [name,at,step] of [['a step with a photo
   await strip.tap();await expect(steps).toBeVisible();
   await page.keyboard.press('Escape');await expect(steps).toBeHidden();
   // Back (the phone's own) shows the bakes to start; Forward is the bake again, and it takes a tap at once.
+  await page.waitForTimeout(500); // closing the sheet takes its own step back first; a thumb is never quicker
   await page.goBack();await expect(page.locator('.bh-opening-choice:visible').first()).toBeVisible();
   await page.goForward();
   await strip.tap();await expect(steps).toBeVisible();

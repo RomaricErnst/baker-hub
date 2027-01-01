@@ -83,6 +83,9 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
     : ({ kind: 'step', key: a.key, text: `${a.label} ${when(shown(a), null, locale)} (${was} ${when(q(b.at), shown(a), locale)})${a === reasonFor ? reasonText : a === flourMoved ? flourText : ''}` });
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
+  // Round 146 (Wei: the shaping moved from 6:30am to tonight, behind "and 3 more"): a shaping on another day comes before the fridge's hours.
+  const otherDay = moved.find(([b, a]) => /divide|shape|façonn/i.test(a.key + ' ' + a.label) && new Date(b.at).toDateString() !== new Date(a.at).toDateString());
+  if (otherDay) out.push(stepText(otherDay));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {
     const h = (x: number) => formatSpell(Math.round(x * 4) / 4, locale);
     // A plan that drops (or gains) the fridge says so in words: "no fridge (was 17 h 30)", "fridge 17 h 30 (none before)".
@@ -107,7 +110,7 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
     const from = formatYeastDose(before.yeastG, fr ? 'fr' : 'en'), to = formatYeastDose(after.yeastG, fr ? 'fr' : 'en');
     if (from !== to) out.push({ kind: 'yeast', key: 'yeast', text: `${after.yeastTotal ? (fr ? 'levure au total' : 'total yeast') : (fr ? 'levure' : 'yeast')} ${to} (${was} ${from})` });
   }
-  out.push(...moved.filter(([, a]) => !KEY_FIRST.test(a.key)).map(stepText));
+  out.push(...moved.filter(pair => !KEY_FIRST.test(pair[1].key) && pair !== otherDay).map(stepText));
   return out;
 }
 

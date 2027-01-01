@@ -7,15 +7,15 @@ const fs = require('node:fs'), path = require('node:path');
 const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
 
 test('the carry-over presets the kitchen and never confirms it; oven, mixer and flour wait for Custom', () => {
-  const start = page.indexOf('const last = loadLastEquipment();');
-  const end = page.indexOf('// ── Baker profile prefill', start);
-  const carry = page.slice(start, end);
+  // Round 146: the carry is its own function (a reopened draft reads it too), then the family tap.
+  const from = page.indexOf('function lastCarryFor('), tap = page.indexOf('lastCustomCarryRef.current = lastCarryFor(bt);');
+  const carry = page.slice(from, page.indexOf('function applySession(', from)) + page.slice(tap, page.indexOf('// ── Baker profile prefill', tap));
   assert.doesNotMatch(carry, /confirmSetting\('climate'/);
   assert.doesNotMatch(carry, /setCustomKitchenConfirmed\(true\)/);
   assert.doesNotMatch(carry, /setOvenType\(|setMixerType\(|setFlourChosen\(true\)/);
   assert.match(carry, /setKitchenTemp\(last\.kitchenTemp\); setLastKitchenTemp\(last\.kitchenTemp\);/);
   // Round 35: the yeast type waits for Custom too (Simple plans in instant), with last time's fridge.
-  assert.match(carry, /lastCustomCarryRef\.current = \{ oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge/);
+  assert.match(carry, /return \{ oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge/);
   assert.doesNotMatch(carry, /setYeastType\(keptYeast\)/);
 });
 
