@@ -3952,7 +3952,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} chacun` : ''}.` : `Divide the dough into ${numItems} equal pieces${recipe?.totalDough ? `, ${displayWeight(Math.round(pieceWeight / 5) * 5, u, l)} each` : ''}.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
                 // Round 145: the country loaves' 30-minute step holds a 20-minute rest (Modernist Bread); a plan kept at 15 says when only.
                 ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1).map((step, i) =>
-                  i === 0 && divideMin >= 30 ? { ...step, note: l === 'fr' ? 'soudure en bas, puis laissez reposer 20\u00a0min à couvert' : 'fold the edges to the centre, flip it seam down, then rest 20 min, covered' } : step),
+                  i === 0 && divideMin >= 30 ? { ...step, note: l === 'fr' ? 'le pli en dessous, puis laissez reposer 20\u00a0min à couvert' : 'fold the edges to the centre, flip it seam down, then rest 20 min, covered' } : step),
                 ...shapeCover(isTwoPhase),
               ]} />
             ) : panGuide ? <Steps items={panGuide.shaping[l]} /> : (

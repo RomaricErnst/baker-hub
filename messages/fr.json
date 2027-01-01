@@ -462,7 +462,7 @@
     "restRtTip": "Sortez les pâtons du frigo et laissez-les couverts à température ambiante. Le repos rend l’étirage plus facile — cela dit, une pâte longuement fermentée au froid (48 h+) et bien hydratée peut s’étirer encore fraîche si elle est souple sous le doigt.",
     "finalProofCovered": "Les pâtons sont déjà façonnés — couvrez et laissez à température ambiante jusqu’au test du doigt.",
     "finalProofShape": "Façonnez vos pâtons si ce n’est pas fait. Couvrez et laissez à température ambiante jusqu’au test du doigt.",
-    "divideTipBread": "Pesez et divisez la pâte en {n} pâton{plural}. Façonnez en gardant une surface tendue — soudure bien pincée dessous.",
+    "divideTipBread": "Pesez et divisez la pâte en {n} pâton{plural}. Façonnez en gardant une surface tendue — le pli bien pincé en dessous.",
     "divideTipColdBread": "La pâte froide est plus facile à façonner — travaillez vite avant qu’elle se réchauffe.",
     "restRtTipBread": "Sortez la pâte du frigo et laissez-la couverte à température ambiante jusqu’à ce qu’elle soit légèrement souple.",
     "finalProofTipsBread": {
@@ -974,13 +974,13 @@
             "note": "utilisez le bout des doigts, pas la paume — longueur ~30–40 cm"
           },
           {
-            "bold": "Placez dans une couche farinée, sur plaque baguette ou sur papier cuisson",
-            "note": "clé en haut dans la couche, clé en bas sur la plaque ou le papier"
+            "bold": "Placez dans un linge fariné, sur plaque baguette ou sur papier cuisson",
+            "note": "pli vers le haut dans le linge, vers le bas sur la plaque ou le papier"
           }
         ],
         "watchFor": [
           "Cylindre uniforme, extrémités effilées — diamètre homogène pour une cuisson régulière",
-          "Clé bien soudée — une clé ouverte éclate sans contrôle au four",
+          "Pli bien pincé — un pli ouvert éclate sans contrôle au four",
           "La pâte revient lentement quand on la pique — prête à grigner et cuire"
         ],
         "pitfalls": [
@@ -997,10 +997,10 @@
           },
           {
             "bold": "Façonnez en bûche",
-            "note": "aplatissez légèrement, roulez de haut en bas, soudez la clé"
+            "note": "aplatissez légèrement, roulez de haut en bas, pincez le pli pour le fermer"
           },
           {
-            "bold": "Placez clé en bas dans un moule beurré",
+            "bold": "Placez, le pli en dessous, dans un moule beurré",
             "note": "le moule doit être rempli aux deux tiers"
           }
         ],
@@ -1023,14 +1023,14 @@
           },
           {
             "bold": "Préfaçonnage : repliez les bords du pâton vers le centre",
-            "note": "soudure en bas, puis laissez détendre à couvert, jusqu’à ce que la pâte ne résiste plus"
+            "note": "le pli en dessous, puis laissez détendre à couvert, jusqu’à ce que la pâte ne résiste plus"
           },
           {
             "bold": "Façonnage final : créez la tension de surface",
             "note": "encerclez la pâte avec les mains, ramenez-la vers vous sur surface non farinée"
           },
           {
-            "bold": "Placez dans un banneton fariné, clé en haut",
+            "bold": "Placez dans un banneton (ou un saladier garni d’un linge) fariné, le pli vers le haut",
             "note": "farinez généreusement à la farine de riz pour éviter de coller"
           }
         ],

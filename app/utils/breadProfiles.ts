@@ -330,13 +330,13 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "weight": 500,
       "count": 2
     },
-    "singleShape": {"en":"Shape the chilled dough into a log and place it seam-down in a greased tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Façonnez la pâte froide en boudin et posez-la, soudure dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
+    "singleShape": {"en":"Shape the chilled dough into a log and place it seam-down in a greased tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Façonnez la pâte froide en boudin et posez-la, le pli en dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
     "shaping": {
       "en": [
         "Divide into {count} pieces of {weight} g. Shape the chilled dough into logs; place seam-down in greased tins with room to rise."
       ],
       "fr": [
-        "Divisez en {count} pâtons de {weight} g. Façonnez la pâte froide en bûches ; posez-les clé dessous dans des moules graissés, avec de la place pour la pousse."
+        "Divisez en {count} pâtons de {weight} g. Façonnez la pâte froide en bûches ; posez-les, le pli en dessous, dans des moules graissés, avec de la place pour la pousse."
       ]
     },
     "proof": {
@@ -404,13 +404,13 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
       "weight": 600,
       "count": 1
     },
-    "singleShape": {"en":"Roll the dough into a log and place it seam-down in a greased loaf tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Roulez la pâte en boudin et posez-la, soudure dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
+    "singleShape": {"en":"Roll the dough into a log and place it seam-down in a greased loaf tin, about 22 × 11 cm for 500–700 g. It will rise to about 1 cm below the rim.","fr":"Roulez la pâte en boudin et posez-la, le pli en dessous, dans un moule graissé d’environ 22 × 11 cm pour 500 à 700 g. Elle montera à environ 1 cm sous le bord."},
     "shaping": {
       "en": [
         "Divide into {count} pieces of {weight} g. Roll into logs and place seam-down in greased loaf tins sized for the dough."
       ],
       "fr": [
-        "Divisez en {count} pâtons de {weight} g. Roulez en bûches et posez clé dessous dans des moules graissés adaptés à la quantité."
+        "Divisez en {count} pâtons de {weight} g. Roulez en bûches et posez-les, le pli en dessous, dans des moules graissés adaptés à la quantité."
       ]
     },
     "proof": {

@@ -668,7 +668,7 @@ export function mixWindowMinFor(mixerType: keyof typeof MIXER_TYPES, styleKey: s
 
 /** Hand kneading for butter-enriched doughs: brioche (50 % butter, added in
  * stages) about 25 min, pain de mie (8 % butter) about 15 min. */
-const HAND_KNEAD_ENRICHED_MIN: Record<string, number> = { brioche: 25, pain_mie: 15 };
+const HAND_KNEAD_ENRICHED_MIN: Record<string, number> = { brioche: 25, pain_mie: 15, pain_viennois: 15 };
 
 /**
  * Elapsed mixing minutes for a style on a given mixer.

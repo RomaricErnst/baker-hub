@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import type { User } from '@supabase/supabase-js';
 import StarterFeedStatus from '../components/StarterFeedStatus';
 import { statusTime } from '../components/BakeStartStatus';
-import {FEED_PLAN_FIELDS,startedOnly, normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, RECORDED_ON_PLAN_MS, lateAnswer, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
+import {FEED_PLAN_FIELDS,shiftStarterPlanAfterSecondFeed,startedOnly, normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, RECORDED_ON_PLAN_MS, lateAnswer, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
 import { YEAST_DOSE_B } from '../utils/yeastModel';
 import Header, { KeepInAccount, markPageBack } from '../components/Header';
 import { recipeWhyRows, neapolitanAdaptations } from '../utils/recipeWhy';
@@ -3646,7 +3646,7 @@ export default function Home() {
     setStarterFeedRecords(records);
     saveSession(buildSessionPayload({starterFeedRecords:records}));
   }
-  function updateStarterAfterMissedFeed(actualAt?:number,feedEvent:StarterEvent|undefined=missedStarterFeed) {
+  function updateStarterAfterMissedFeed(actualAt?:number,feedEvent:StarterEvent|undefined=missedStarterFeed,again=false) {
     if(actualAt!==undefined)try{confirmationAt.current=Date.now();}catch{}
     if(!feedEvent||!['refresh','intermediate_refresh','pre_mix'].includes(feedEvent.kind)||actualAt!==undefined&&(!Number.isFinite(actualAt)||actualAt>Date.now()))return;
     // A feed of the jar the other bake plans (one jar, two bakes; round 8, S6): recorded here as a fact, so both
@@ -3667,9 +3667,10 @@ export default function Home() {
     // unless the dough no longer fits before the bake (17 Nov 2026 retention review).
     if(actualAt!==undefined&&recipeGenerated&&!starterRecoveryPending&&eatTime){
       // Only what the feed's rise affects moves, into free time where there is some (shiftStarterPlanAfterFeed).
-      const shifted=shiftStarterPlanAfterFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),{
-        now:Date.now(),busy:ms=>isTimeBlocked(ms,starterBusyBlocks(blocks)),
-        mixFits:ms=>!sourdoughMixFits(new Date(ms))?false:sourdoughDoughFitsFrom(new Date(ms))?'free':'busy'});
+      const mixFits=(ms:number)=>!sourdoughMixFits(new Date(ms))?false:sourdoughDoughFitsFrom(new Date(ms))?'free':'busy';
+      // The levain fed a second time rises by its own rest since the first (round 147).
+      const shifted=(again?shiftStarterPlanAfterSecondFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),mixFits):null)
+        ??shiftStarterPlanAfterFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),{now:Date.now(),busy:ms=>isTimeBlocked(ms,starterBusyBlocks(blocks)),mixFits});
       const nextStart=new Date(+startTime+shifted.mixShiftMs);
       // Round 53: a feed done at another time that moves nothing else keeps the mix: its step says so once.
       if(shifted.fits&&!shifted.mixShiftMs&&actualAt!==+feedEvent.time&&[...shifted.moved.keys()].every(at=>at===+feedEvent.time))
@@ -3713,7 +3714,7 @@ export default function Home() {
   }
   /** Round 120 (A2): "Already falling", then fed again: the last feed is the one just done, so the plan follows it (the mix
    *  moves with its peak, or the bake-time page offers the bakes that fit). */
-  function fedAgain(){const feed=[...starterEvents].filter(event=>event.kind==='pre_mix'&&+event.time<=Date.now()).at(-1);if(feed)updateStarterAfterMissedFeed(Date.now(),feed);}
+  function fedAgain(){const feed=[...starterEvents].filter(event=>event.kind==='pre_mix'&&+event.time<=Date.now()).at(-1);if(feed)updateStarterAfterMissedFeed(Date.now(),feed,true);}
   const commercialMethod=prefermentType==='none'||prefermentType==='poolish'||prefermentType==='biga'?prefermentType:null;
   const plannedPreparationAt=+startTime-(commercialMethod&&commercialMethod!=='none'?prefOffsetH*3600000:0);
   // What the "made?" questions ask about: the accepted plan while an edit is pending.

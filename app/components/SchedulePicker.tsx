@@ -6170,32 +6170,8 @@ function FermentedSchedulePicker({ cover, askBake = null, onBakeAsked, madeForLi
       }
     }
 
-    // Peak 1 Fridge candidates (still-rising RT starter, fridge path computed)
-    if (starterLocation === 'rt' && _suggestedFridgePeak && _suggestedFridgeOut
-        && !inBlockerQuickMs(_suggestedFridgeOut.getTime())) {
-      const fridgePeakHBF = (bakeMs - _suggestedFridgePeak.getTime()) / 3600000;
-      const fridgeFeedMs  = lastFedTime?.getTime() ?? feed1Ms;
-      const fridgeTOL     = TOL * 1.5;
-
-      for (let mixHBF = scanFrom; mixHBF >= scanTo; mixHBF -= STEP) {
-        if (bakeMs - mixHBF * 3600000 <= nowMs) continue;
-        if (inBlocker(mixHBF)) continue;
-        const gap = Math.abs(mixHBF - fridgePeakHBF);
-        const ss: 0 | 1 | 2 = gap <= fridgeTOL ? 2 : gap <= fridgeTOL + 1.5 ? 1 : 0;
-        if (ss === 0) continue;
-        pushCand({
-          mixHBF,
-          peakHBF: fridgePeakHBF,
-          feedMs: fridgeFeedMs,
-          usingPeak2: false,
-          feed2Ms: null,
-          score: combinedScore(mixHBF, fridgePeakHBF, fridgeFeedMs)
-                 + (lastFedTime && (Date.now() - lastFedTime.getTime()) / 3600000 > adjPeakH ? 10 : 5),
-          sscore: ss,
-          isFridgePath: true,
-        });
-      }
-    }
+    // Round 147 (owner): no "starter into the fridge now" family for a counter starter. It set the peak at the take-out plus
+    // the warm-up, so at the mix itself whatever the rise, and the plan never showed the fridge step: a false "ready".
 
     // ── Fridge candidate scan (fridge starter, no fridgeOutTime yet) ──────────
     // Iterate candidate fridge-removal times in 15min steps.
