@@ -94,5 +94,5 @@ test('owner, 15 Dec: sourdough Key times carry "Starter ready ~4–7pm" / « Lev
   a.match(page,/const hours = starterStripModel\(\[\.\.\.guideStarterEvents, \.\.\.again\], startTime\)\?\.hours;/); // round 149: a levain fed twice and planned afresh too
   a.match(page,/if \(yeastType !== 'sourdough' \|\| !startTime \|\| \+startTime <= Date\.now\(\)\) return null;/);
   a.match(page,/:starterReady&&\(r\.keys\.includes\('mix'\)\|\|[^?]*\)\)\?\{node:starterReady,attr:\{'data-starter-ready':''\}\}/) /* round 65: the row's one grey line */;
-  a.equal((page.match(/starterReady=\{starterReadyLine\}/g)??[]).length,2);
+  a.equal((page.match(/starterReady=\{starterReadyLine\}/g)??[]).length,4 /* round 150: the guide's feed page too */);
 });

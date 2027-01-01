@@ -68,7 +68,7 @@ for(const lang of ['en','fr']){
    // Round 41: "No kitchen scale?" is the "+ Cups" chip; the weight stays the amount, cups a grey line under it.
    const cupsChip=page.locator('[data-view-chip="cups"]:visible');
    await cupsChip.tap();
-   await expect(page.locator('[data-cups-note]:visible')).toContainText(L('Cups are approximate','Tasses approximatives'));
+   await expect(page.locator('[data-cups-note]:visible')).toContainText(L('level it','arasez'));
    await expect(page.getByText(fr?/^≈ \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0tasses?/:/^≈ \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0cups?(\s\+\s[\d ½]+\stbsp)?$/).first()).toBeVisible();
    expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('bh_recipe_view_v1'))).cups).toBe(true);
    await cupsChip.tap();

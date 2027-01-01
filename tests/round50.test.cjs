@@ -131,8 +131,8 @@ test('10–11: flour, tray, cups, pacing, US names', () => {
   assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-manual/);
   assert.match(read('app/data.ts'), /name: 'Home oven \+ stone or steel'/);
   assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm · huilez-la/);
-  assert.equal(K.cupsNote('metric', 'en'), 'Cups are approximate, about 127 g of flour each.');
-  assert.equal(K.cupsNote('metric', 'fr'), 'Tasses approximatives, environ 127 g de farine chacune.');
+  assert.equal(K.cupsNote('metric', 'en'), 'Spoon the flour into the cup and level it: about 127 g each.' /* round 150 */);
+  assert.equal(K.cupsNote('metric', 'fr'), 'Versez la farine à la cuillère, puis arasez\u00a0: environ 127\u00a0g par tasse.');
   const p = { wave: 1, waveMin: 10, waves: 8, totalMin: 80, order: [] };
   assert.equal(pacingLine(p, false, 'home_oven_steel'), 'One at a time, about 10 min each on steel, 12 on a stone, reheating included');
   assert.equal(flour.recommendedFlourName('pain_levain', 'en', true), 'Bread flour (12.5%+ protein)');
