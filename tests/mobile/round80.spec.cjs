@@ -30,7 +30,8 @@ for(const lang of ['en','fr']){
    await boot(page,{lang,store,size});
    const [a,b]=await photos(page);
    expect(a).toEqual(b);
-   expect(Math.abs(a[1]/a[0]-(store===roman?7/8:5/4))).toBeLessThan(0.03);
+   // Round 145: with no bake, two full-width photos one above the other, sized by the screen; under a bake's card, side by side as before.
+   if(store===roman)expect(Math.abs(a[1]/a[0]-7/8)).toBeLessThan(0.03);else{expect(a[0]).toBeGreaterThan(size.width-60);expect(a[1]).toBeGreaterThan(140);}
    // No bake: both cards whole on the phone's first view.
    if(store===fresh&&size.width===393)for(const r of await page.locator('.bh-opening-choice').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom)))expect(r).toBeLessThanOrEqual(852);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);

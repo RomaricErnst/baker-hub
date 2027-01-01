@@ -76,7 +76,7 @@ import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
 import { leftOutShare, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
 import { bakeMoveChoices, doughAdvice, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
-import { chillBack, withChillActions } from '../utils/chillBack';
+import { chillBack, chillOutTitle, withChillActions } from '../utils/chillBack';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
@@ -7398,6 +7398,7 @@ export default function Home() {
     // Round 113 (p4 F1): the second half of the balls, as the guide's own step (`waitingBalls`).
     const rest=restOfBallsAt();
     if(rest&&+rest>=from)events.push({key:BALLS_REST_ID,at:rest,label:ballsRestTitle(fr)});
+    if(schedule?.chill&&schedule.chill.to>=from&&schedule.chill.to<+schedule.bakeStart)events.push({key:'chill-out',at:new Date(schedule.chill.to),label:chillOutTitle(fr)});
     if(yeastType==='sourdough'){
       const counts:Record<string,number>={};
       for(const event of guideStarterEvents){

@@ -69,7 +69,7 @@ import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import PageCover from './PageCover';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
-import { withChillActions } from '../utils/chillBack';
+import { withChillActions, chillOutTitle } from '../utils/chillBack';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Round 61 (item 4): every Baking & serving step done, the button opens this bake's rating sheet. */
@@ -3049,6 +3049,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   let lastStep = 0;
   let cookingStepNumber = 0;
   const cookingStepTotal = breadProtocol?.method === 'unleavened' ? 2 : isBread ? 3 + (hasPoachStep ? 1 : 0) : 2;
+  /** Round 145: shaped dough back in the fridge for a later bake comes out as a step: its page, its tick, its row, Home. Before
+   *  the rise it ends, unless that rise began with a take-out of its own, done since. */
+  const chillOut = () => schedule.chill && schedule.chill.to < +schedule.bakeStart && <StepCard number={n()} {...sc()} icon={<IconProof />} title={chillOutTitle(l === 'fr')} passive action time={new Date(schedule.chill.to)} accent="#7A8C6E">
+        <div data-chill-out><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={[l === 'fr' ? { bold: 'Sortez la pâte du réfrigérateur et gardez-la couverte.', note: 'elle finit de lever à température ambiante' } : { bold: 'Take the dough out of the fridge and keep it covered.', note: 'it finishes rising at room temperature' }]} /></Section></div>
+      </StepCard>;
+  const proofFrom = schedule.chill && !proofTakesOut ? schedule.chill.to : null;
   const n = () => { stepNum++; lastStep = stepNum; return stepNum; };
   // Round 53: a feed's own record (its time, or the planned time a tick records).
   const feedRecordOf = (event?: StarterEvent) => event ? starterFeedRecords?.find(r => r.actualAt === +event.time || r.plannedAt === +event.time) : undefined;
@@ -4042,14 +4048,15 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         </StepCard>
       )}
 
+      {!proofTakesOut && chillOut()}
       {/* ── STEP: Final Proof (merged warmup + proof for cold-retard styles) */}
       {(schedule.finalProofHours > 0 || schedule.restRtHours > 0 || schedule.rtWarmupStart) && (
         <StepCard photo={hasCold && isTwoPhase ? stepPhoto('takeOut', photoFacts) : null} number={n()} {...sc()} icon={<IconProof />} title={ROLL_LATE_BREADS.has(styleKey) ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : styleKey === 'focaccia' && hasCold && isTwoPhase ? (l === 'fr' ? 'Sortir la plaque du réfrigérateur' : 'Take the tray out of the fridge') : shapedOutAtPreheat || (isBread && isTwoPhase && (!breadProtocol || tinTakesOut)) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
             : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
-          passive action={hasCold && (proofTakesOut || isTwoPhase)} wait={!proofTakesOut} time={finalProofWindow(schedule, numItems).start}
-          duration={finalProofWindow(schedule, numItems).hours}
+          passive action={hasCold && (proofTakesOut || isTwoPhase)} wait={!proofTakesOut} time={proofFrom ? new Date(proofFrom) : finalProofWindow(schedule, numItems).start}
+          duration={proofFrom ? (+schedule.bakeStart - proofFrom) / 3600000 : finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
           {takeOutNote && hasCold && Date.now() <= +(schedule.coldRetard2End ?? schedule.coldRetardEnd ?? Infinity) + 15 * 60000 /* round 144: "it has 1 h 45" for a loaf taken out late */ && !(schedule.divideBallTime && schedule.coldRetardEnd && !schedule.coldRetard2End && +schedule.divideBallTime >= +schedule.coldRetardEnd) /* round 141: out and shaped already, on this very page */ && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
@@ -4179,6 +4186,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           { bold: 'Bake the balls that came out first, first.', note: '' },
         ]} /></Section></div>
       </StepCard>}
+
+      {proofTakesOut && chillOut()}
 
       {/* ── STEP: Preheat Oven ───────────────────────── */}
       {ROLL_LATE_BREADS.has(styleKey) && schedule.rollStart && <StepCard number={n()} {...sc()} icon={<IconDivide />} title={rollTitle(styleKey, l === 'fr')} time={schedule.rollStart} duration={(+schedule.bakeStart - +schedule.rollStart) / 3600000}>

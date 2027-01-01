@@ -13,7 +13,8 @@ async function verifyHeader(page, testInfo, state) {
   // The whole inset wrapper must be opaque, not just its header child.
   await expect.poll(()=>page.locator('.bh-header-stack').evaluate(el=>{
     const color=getComputedStyle(el).backgroundColor;
-    return color!=='transparent'&&color!=='rgba(0, 0, 0, 0)';
+    // Round 145: see-through only while a page's photo runs under it (`PageCover`).
+    return document.documentElement.dataset.cover==='top'||color!=='transparent'&&color!=='rgba(0, 0, 0, 0)';
   })).toBe(true);
   await expect(header).toHaveCSS('height', '56px');
   // Round 114: three controls, Home · the section (what is on screen, and what is next) · Menu; the wordmark is Home's only.

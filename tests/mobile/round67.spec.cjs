@@ -29,7 +29,8 @@ async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger
 // card must end inside the viewport instead.
 async function firstView(page){
  const vh=page.viewportSize().height;
- if(vh<=568){for(const b of await page.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480);return;}
+ // Round 145: two full photos with their names on them when there is no bake yet: both names in the first view.
+ if(vh<=568){for(const b of await page.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(vh);return;}
  for(const b of await page.locator('.bh-opening-choice').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(vh);
 }
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}

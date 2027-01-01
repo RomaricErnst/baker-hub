@@ -34,8 +34,10 @@ export default function PageCover({ src, kind, children }: { /** None: a plain s
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-      syncCover();
+    // On the next frame: a photo sized inside the observer's own turn is a page error in Safari (round 95's lesson).
+    let frame = 0;
+    const fit = () => {
+      frame = 0; syncCover();
       // Round 134: on a short page the photo takes the room left above the bottom bar; set once, so opening Tips never resizes it.
       if (!src || el.style.minHeight || !el.offsetHeight || window.innerWidth >= 768 || (kind !== 'step' && kind !== 'ask')) return;
       const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 88;
@@ -43,11 +45,12 @@ export default function PageCover({ src, kind, children }: { /** None: a plain s
       const end = Math.max(0, ...parts.filter(shown).map(p => p.getBoundingClientRect().bottom)) + window.scrollY;
       const free = window.innerHeight - bar - end - 16;
       el.style.minHeight = `${Math.round(free > 16 ? Math.min(el.offsetHeight + free, window.innerHeight * (kind === 'ask' ? .5 : .44)) : el.offsetHeight)}px`;
-    });
+    };
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { frame ||= requestAnimationFrame(fit); });
     watch?.observe(el);
     window.addEventListener('scroll', syncCover, { passive: true });
     window.addEventListener('resize', syncCover, { passive: true });
-    return () => { watch?.disconnect(); window.removeEventListener('scroll', syncCover); window.removeEventListener('resize', syncCover); delete document.documentElement.dataset.cover; };
+    return () => { cancelAnimationFrame(frame); watch?.disconnect(); window.removeEventListener('scroll', syncCover); window.removeEventListener('resize', syncCover); delete document.documentElement.dataset.cover; };
   }, [src, kind]);
   return <div ref={box} className="bh-cover" data-cover-kind={kind} data-cover-plain={src ? undefined : ''} data-step-photo={src && kind === 'step' ? '' : undefined} data-recipe-photo={kind === 'recipe' ? '' : undefined}>
     {src && <img key={src} src={src} alt="" decoding="async" />}<div className="bh-cover-words">{children}</div></div>;

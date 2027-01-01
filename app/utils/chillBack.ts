@@ -41,6 +41,7 @@ export function chillBack(o: Omit<Parameters<typeof shapedRiseShare>[0], 'chill'
   return best;
 }
 
+export const chillOutTitle = (fr: boolean): string => fr ? 'Sortir la pâte du réfrigérateur' : 'Take the dough out of the fridge';
 /** The plan's steps with the spell back in the fridge, for the line that says where the dough is. */
 export function withChillActions(s: { availabilityActions?: AvailabilityAction[]; chill?: ChillSpell } | null | undefined): AvailabilityAction[] {
   const acts = s?.availabilityActions ?? [];
