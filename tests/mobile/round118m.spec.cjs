@@ -16,10 +16,13 @@ for(const lang of ['en','fr']){const fr=lang==='fr';
  test(`${lang}: rated from its last step, the bake is over: Home`,async({page})=>{
   await open(page,lang,'2026-12-25T20:40',()=>{});
   await page.locator('[data-home-primary], [data-home-row="rate"]').first().tap();
+  // The step is on screen, and saved, before the reload: reloaded in the same instant as the tap, the page opens Home.
+  await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible({timeout:20000});await page.waitForTimeout(1500);
   if(await page.getByRole('button',{name:/^(Yes|Oui)$/}).first().isVisible().catch(()=>false))await page.getByRole('button',{name:/^(Yes|Oui)$/}).first().tap();
   await page.clock.setSystemTime(new Date(SG('2026-12-25T21:45')));await page.reload();
   const rate=page.locator('[data-guide-rate]:visible').first();
-  if(!await rate.isVisible().catch(()=>false)&&await page.locator('[data-rating-page]').count()===0)await rate.waitFor();
+  // The rating opens by itself moments after the load: either one is the way in (round 145: waiting for the button alone raced it in Safari).
+  await expect.poll(async()=>await rate.isVisible().catch(()=>false)||await page.locator('[data-rating-page]').count()>0,{timeout:20000}).toBe(true);await page.waitForTimeout(600);
   if(await page.locator('[data-rating-page]').count()===0)await rate.tap();
   await page.locator('.bh-rating button').nth(3).tap();await page.locator('[data-journal-done]').tap();
   await expect(page.locator('.bh-opening-choice:visible').first()).toBeVisible();await expect(page.locator('[data-guide-rate]:visible')).toHaveCount(0);
