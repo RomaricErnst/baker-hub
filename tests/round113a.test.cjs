@@ -147,7 +147,7 @@ test('R6 · p6 finding 1: a mix is on time until its planned end, plus 15 minute
   assert.equal(R.onTimeMs(0.5, 0.5), 75 * MIN);         // an autolyse is part of the mix
   assert.deepEqual(E.lateAnswer(null, start, tick, false, R.onTimeMs(0.75)), {});
   assert.deepEqual(E.lateAnswer(null, start, start + 2 * H, false, R.onTimeMs(0.75)), { answer: true });
-  assert.match(guide, /<LateDoneChoice onTime=\{clockNow\(\) - at <= lateAfterMs\}/);
+  assert.match(guide, /<LateDoneChoice justStarted=.* onTime=\{clockNow\(\) - at <= lateAfterMs\}/);
 });
 
 test('p1 finding 1: a mix started late has one honest duration on the plan\'s grid', () => {

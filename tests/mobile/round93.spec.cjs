@@ -7,7 +7,7 @@ const {HOME_RESUME}=require('./home-entry.cjs');
 // Bake time: (1) the other bakes this plan does not clash with read "1 other bake scheduled" / « 1 autre fournée prévue »
 // ("2 other bakes scheduled" for two), brown, the whole row a 44 px toggle whose chevron turns up when open (aria-expanded),
 // hidden at zero; (2) Customize is a quiet cream row 8 px under Generate, 56 px, "Customize my bake" / « Personnaliser ma
-// recette » over "Oven, flour, fermentation & more", opening Custom as the link did. Generate does not move.
+// recette » over "Oven, mixer, flour, fermentation", opening Custom as the link did. Generate does not move.
 // Recipe: (3) the ingredients card holds its header with two toggle chips (Baker's % / Cups, aria-pressed, no plus signs,
 // "%" under 360 px), two flour lines, and under Total dough the yield ("4 dough balls × 260 g", a bread's own words) and
 // the bowl allowance ("16 g extra in case dough sticks to the bowl.", none at 0). EN/FR, 320 and 390 in the config.
@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
   const gen=await page.locator('[data-generate-recipe]').boundingBox();
   const row=page.locator('[data-customize-link]');
   await expect(row.locator('[data-customize-title]')).toHaveText(L('Customize my bake','Personnaliser ma recette'));
-  await expect(row.locator('[data-customize-sub]')).toHaveText(L('Oven, flour, fermentation & more','Four, farine, fermentation et plus'));
+  await expect(row.locator('[data-customize-sub]')).toHaveText(L('Oven, mixer, flour, fermentation','Four, robot, farine, fermentation'));
   const box=await row.boundingBox();
   if(page.viewportSize().width>=390)expect(box.y+box.height,'whole above the bar that holds Generate (round 145)').toBeLessThanOrEqual(gen.y);
   expect(box.height).toBeGreaterThanOrEqual(56);

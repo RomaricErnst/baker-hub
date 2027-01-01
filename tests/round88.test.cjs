@@ -86,7 +86,7 @@ test('1: Preparation says how: the ice by hand or with a mixer, the reserve wher
   }
   a.equal(WP.iceMixWords('spiral',false),'Add the ice with the water; it melts as it mixes.');
   a.equal(WP.iceMixWords('no_knead',true),'Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.');
-  a.equal(WP.holdBackWords('15\u202fg',true),'Gardez 15\u202fg de côté\u00a0; ajoutez-les seulement si la pâte tient.');
+  a.equal(WP.holdBackWords('15\u202fg',true),'Gardez 15\u202fg de l’eau de côté\u00a0; ajoutez-les seulement si la pâte tient.');
 });
 
 test('1: "Let it melt" is gone from the app; the numbers stay the engine\'s', () => {

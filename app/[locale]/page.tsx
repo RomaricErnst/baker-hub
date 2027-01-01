@@ -3149,6 +3149,13 @@ export default function Home() {
     return guideStarterEvents.filter(event => !event.isPast && !(event as {jar?:boolean}).jar && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind))
       .reduce((sum, event) => sum + starterBuild(mid, max, (sharedStarter&&+event.time===sharedStarter.at?sharedStarter.ratio:undefined) ?? event.feedingRatio ?? nextFeedRatio).flour, 0);
   }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+  /** Round 146 (Erik: 114 g asked of the jar at feeding time, never before): what the first feed takes from the baker's jar. */
+  const jarSeed = useMemo(() => {
+    const cr = tab === 'custom' ? advancedRecipe : recipe, first = guideStarterEvents.find(event => !event.isPast && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind)) as {time: Date; kind: string; feedingRatio?: number; jar?: boolean} | undefined;
+    if (yeastType !== 'sourdough' || !cr?.sourdough || !first || first.jar || sharedStarter) return 0;
+    return starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, first.feedingRatio ?? nextFeedRatio).seed;
+  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+  const jarSeedHint = jarSeed > 0 ? (locale === 'fr' ? `plus ${displayWeight(Math.round(jarSeed), units, locale)} de levain de votre bocal` : `plus ${displayWeight(Math.round(jarSeed), units, locale)} of starter from your jar`) : null;
   const sharedFeedFlourKey = sharedStarter ? `${sharedStarter.ratio}:${sharedStarter.build.flour}` : '';
   const sharedFeedFlour = useMemo(() => sharedFeedFlourKey ? { ratio: Number(sharedFeedFlourKey.split(':')[0]), flour: Number(sharedFeedFlourKey.split(':')[1]) } : null, [sharedFeedFlourKey]);
   const starterFeedFlourName = locale === 'fr' ? 'Farine pour les rafraîchis du levain' : 'Flour for the starter feeds';
@@ -3178,7 +3185,7 @@ export default function Home() {
       const share = sharedFeedFlour && cr.sourdough ? (() => { const own = starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, sharedFeedFlour.ratio).flour;
         // Round 72 (2): the combined feed named, both bakes' flour and this list's part.
         return locale === 'fr' ? `rafraîchi final commun · ${sharedFeedFlour.flour} g de farine pour les deux fournées, ${own} g sur cette liste` : `shared final feed · ${sharedFeedFlour.flour} g flour for both bakes, ${own} g on this list`; })() : null;
-      const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share].filter(Boolean).join(' · ');
+      const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share, jarSeedHint].filter(Boolean).join(' · ');
       items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(hint ? { hint } : {}) }); }
     const iceG = doughIceG(cr);
     if (iceG > 0) items.push({ tickKey: 'dough_ice', name: locale === 'fr' ? 'Glaçons' : 'Ice cubes', amount: displayWeight(iceG, units, locale) });
@@ -3225,7 +3232,7 @@ export default function Home() {
       // as the pizza list does (round 26, H6: "507 g + 100 g for the feeds" for 531 g of flour in all).
       const levainFlour = cr.sourdough && !cr.preferment ? Math.round((Number(cr.sourdough.starterGramsMid) || 0) / 2) : 0;
       if (levainFlour > 0 && rows[0]) rows[0] = {...rows[0], grams: Math.max(0, rows[0].grams - levainFlour)};
-      rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour)});
+      rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour), ...(jarSeedHint?{note:jarSeedHint}:{})});
     }
     // What the steps ask for besides the dough (finish, dusting, egg wash).
     rows.push(...breadFinishShopping(styleKey ?? '', numItems, locale));
@@ -4309,6 +4316,7 @@ export default function Home() {
   /** Round 131 (Élise, Camille, Paul, Nadia: a brioche out at 7:00am for 9:00am, the hour lost never said): a soft dough
    *  whose rise after the fridge a busy time cuts by more than a quarter says so on the bake time, with the bake that gives it
    *  in full, one tap, never a gate. Modernist Bread's brioche: shaped cold, 2–3 h at 27 °C, 3–4 h at 21 °C; King Arthur 2½–3 h. */
+  const eveningOutH = schedule?.eveningShaped && schedule.coldRetard2End && eatTime && !mixExecution ? Math.round((+eatTime - +schedule.coldRetard2End) / 900000) / 4 : null;
   const shortRise = useMemo(() => {
     try {
       if (!schedule || schedule.eveningShaped || mixExecution || execution || !eatTime || !startTime || !mixerType || !styleKey || yeastType === 'sourdough') return null;
@@ -4604,7 +4612,7 @@ export default function Home() {
       const step = saved?.steps.find(one => one.at === row.at);
       return step?.photo ?? (step?.mix ? stepPhoto('mix', facts(row.entry)) : null) ?? dishOf(row.entry);
     };
-    const due = (row: LiveJournalBake) => !!row.ask || row.current && row.at <= now || startedAt(row) !== null;
+    const due = (row: LiveJournalBake) => !!row.ask || row.current && Math.round(row.at / 900000) * 900000 <= now + 60000 || startedAt(row) !== null;
     /** A mix or preferment the baker said they started: its own time ("Started 6:15pm"). */
     const startedAt = (row: LiveJournalBake) => {
       if (row.ask || !guidePlanSnapshot(row.entry.id)?.steps.some(step => step.at === row.at && step.started)) return null;
@@ -4626,9 +4634,13 @@ export default function Home() {
       const party = p.entry.session.pizzaParty, some = (q?: Record<string, number>) => Object.values(q ?? {}).some(n => n > 0);
       if (some(party?.qtys) && !some(party?.bakedQtys) && !(party?.prepTicks?.length)) links.push({ key: 'toppings', words: fr ? 'Préparer les garnitures' : 'Prepare the toppings', onClick: () => { toppingsAfterOpen.current = 'prep'; openHomeBake(p); } });
     }
+    // Round 146 (four of eight bakers: an unfinished plan was only "My bakes · 1 draft", under an empty page): with no bake
+    // under way, it is opened from Home itself.
+    const unfinished = !p && plan.draft ? pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? pendingSession : homeKeptDraft?.session ?? null : null;
+    if (unfinished) links.push({ key: 'draft', words: `${fr ? 'Continuer' : 'Continue'} · ${draftNameOf(unfinished)}`, onClick: continueDraft });
     if (plan.again) links.push({ key: 'again', words: `${fr ? 'Refaire' : 'Bake again'} · ${nameOf(plan.again)}`, onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
     // Later plans and an unfinished one wait in My bakes; the row says how many.
-    const waiting = [plan.more > 0 ? (fr ? `${plan.more} ${plan.more > 1 ? 'prévues' : 'prévue'}` : `${plan.more} planned`) : '', plan.draft ? (fr ? '1 brouillon' : '1 draft') : ''].filter(Boolean).join(', ');
+    const waiting = [plan.more > 0 ? (fr ? `${plan.more} ${plan.more > 1 ? 'prévues' : 'prévue'}` : `${plan.more} planned`) : '', plan.draft && !unfinished ? (fr ? '1 brouillon' : '1 draft') : ''].filter(Boolean).join(', ');
     links.push({ key: 'more', words: [myBakes, waiting].filter(Boolean).join(' · '), onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '', 'data-live-setup': plan.draft ? '' : undefined } });
     return <nav data-home-bakes data-live-bakes={p ? '' : undefined} aria-label={fr ? 'Vos fournées' : 'Your bakes'} className="bh-home-bakes">
       {removal && removedRowIndex === 0 && removal}
@@ -7944,7 +7956,7 @@ export default function Home() {
   };
   // Round 95 (C): Baking & serving's pizza cards ("My pizzas"): BakeTab heads the page and holds its two quiet links.
   const pizzaCardsView=destination==='service'&&bakeType==='pizza'&&serviceView==='fillings';
-  const prepareFillingsLabel=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':'Review filling preparation'):(fr?'Préparer les garnitures':'Prepare toppings and fillings');
+  const prepareFillingsLabel=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':bakeType==='bread'?'Review the fillings':'Review the toppings'):(fr?'Préparer les garnitures':bakeType==='bread'?'Prepare the fillings':'Prepare the toppings');
   // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
   // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
   // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
@@ -8369,8 +8381,8 @@ export default function Home() {
   const ballsBackNote=remainingNow&&remaining?.backLead!==undefined&&schedule?.coldRetard2End&&Date.now()<+schedule.coldRetard2End&&!doneStepTimes().includes(+schedule.coldRetard2End)
     ?<div className="bh-start-status" role="status" data-balls-back><p style={{margin:0}}>{locale==='fr'?`Pâtons au frigo jusqu’à ${formatClock(schedule.coldRetard2End,locale)}.`:`Balls back in the fridge until ${formatClock(schedule.coldRetard2End,locale)}.`}</p></div>
     // Round 145: a shaped loaf or tray, until it is out and its bake has come.
-    :chillNow&&eatTime&&Date.now()<+eatTime+15*60000?(()=>{const straight=chillNow.to>=+eatTime,out=Date.now()>=chillNow.to-300000,at=formatClock(new Date(chillNow.to),locale),fr=locale==='fr';
-      return <div className="bh-start-status" role="status" data-dough-back><p style={{margin:0}}>{out?(straight?(fr?'Enfournez la pâte dès sa sortie du frigo.':'Bake the dough straight from the fridge.'):(fr?'Sortez la pâte du frigo maintenant.':'Take the dough out of the fridge now.')):(fr?`Pâte au frigo jusqu’à ${at}.`:`Dough in the fridge until ${at}.`)}</p></div>;})():null;
+    :chillNow&&eatTime&&Date.now()<+eatTime+15*60000&&!doneStepTimes().includes(chillNow.to)?(()=>{const straight=chillNow.to>=+eatTime,out=Date.now()>=chillNow.to-300000,at=formatClock(new Date(chillNow.to),locale),fr=locale==='fr';
+      return <div className="bh-start-status" role="status" data-dough-back><p style={{margin:0}}>{out?(straight?(fr?'Enfournez la pâte dès sa sortie du frigo.':'Bake the dough straight from the fridge.'):(fr?'Sortez la pâte du frigo maintenant.':'Take the dough out of the fridge now.')):Date.now()<chillNow.from+3600000?(fr?`Mettez la pâte au frigo maintenant, couverte, jusqu’à ${at}.`:`Put the dough in the fridge now, covered, until ${at}.`):(fr?`Pâte au frigo jusqu’à ${at}.`:`Dough in the fridge until ${at}.`)}</p></div>;})():null;
   const planMovedNote=recipeGenerated && planMoved && destination!=='batch' && destination!=='organisation' && (destination!=='protocol'||planChangeList.length>0) && eatTime ? (()=>{
   // Only what moved, and an amount only when it changes what the baker weighs.
   const at=(t:number)=>formatBakeDateTime(new Date(t),locale);
@@ -8607,7 +8619,8 @@ export default function Home() {
           </p>}
           <StylePhotoPreload />
 
-          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={homeHasBake}/>
+          {/* Round 146 (Ana, and two bakers before her: "more than half a screen of nothing"): small only under a bake's own card. */}
+          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={!!homePlan?.primary || !!homePlan?.rateLast} under={homeHasBake}/>
           </div>
 
           </div>
@@ -8897,7 +8910,7 @@ export default function Home() {
                 const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening,deepNight:handsOnPreview!.deepNight}).variants:handsOn?.variants;
                 // Round 71 (2): tighter (gap 6, Generate at its natural height) so Customize, the quiet row under Generate, is
                 // in view without scrolling on a 375 × 667 phone with two busy chips (globals.css scopes the rest).
-                return <div data-recipe-choice style={{display:'grid',gap:6,marginTop:6}}>
+                return <div data-recipe-choice style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:6,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
                   {/* Round 70 (10): a bake too soon for the dough: the earliest bake the sheet will offer, in the same place. */}
@@ -8914,6 +8927,8 @@ export default function Home() {
                   </div>}
                   {/* Round 145: the plan as the bar the baker will follow, before the recipe is made. */}
                   {handsOn&&previewLine&&stripShown(previewLine)&&<div data-plan-preview><BakeLineStrip model={previewLine} now={0} locale={locale}/></div>}
+                  {/* Round 146 (Helen, Ana: 1 h out at 9:00 without a word, "3 h; 4 h 30 is ideal" at 11:00): an evening-shaped brioche says why. */}
+                  {eveningOutH!==null&&!simpleDecisionPending&&<p data-evening-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`Elle lève aussi le soir et la nuit, au frigo ; ${bakerHours(eveningOutH)} dehors terminent la pousse.`:`It also rises in the evening and overnight in the fridge; ${bakerHours(eveningOutH)} out finishes it.`}</p>}
                   {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{`${softRiseWords(shortRise.outH,shortRise.freeH,fr,bakerHours)}.`}{' '}
                     <button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button></p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing

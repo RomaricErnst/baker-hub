@@ -570,7 +570,9 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
         </div>
       ) : (
         <div ref={gridRef} data-cards-grid data-photo-h={photoH ?? undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: `${CARD_GAP}px`, padding: '12px 0 16px' }}>
-          {orderedEntries.map(({ pizza, qty }) => {
+          {orderedEntries.map(({ pizza, qty }, index) => {
+            // Round 146 (Ana: "a hole in the grid", white cards seen nowhere else): an odd last one is as wide as the row.
+            const wide = index === orderedEntries.length - 1 && orderedEntries.length % 2 === 1;
             const bakedCount = doneCounts[pizza.id] ?? 0;
             // Lightly muted when done — still clearly visible, since real
             // parties rebake favourites beyond the plan.
@@ -586,16 +588,12 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                 onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSheetPizzaId(pizza.id); } }}
                 onClick={() => setSheetPizzaId(pizza.id)}
                 style={{
-                  border: cardDone ? '1px solid rgba(107,122,90,0.45)' : '1px solid var(--border)',
-                  borderRadius: '16px',
-                  overflow: 'hidden',
+                  gridColumn: wide ? '1 / -1' : undefined,
                   cursor: 'pointer',
-                  background: 'var(--card)',
-                  boxShadow: '0 2px 8px rgba(43, 36, 32,0.06)',
                   display: 'flex', flexDirection: 'column',
                 }}
               >
-                <div style={{ height: `${photoH ?? 160}px`, background: '#2B2420', overflow: 'hidden', position: 'relative', flexShrink: 0 }}>
+                <div style={{ height: `${photoH ?? 160}px`, background: '#2B2420', borderRadius: 16, overflow: 'hidden', position: 'relative', flexShrink: 0 }}>
                   {pizza.id.startsWith('custom_') ? (
                     pizza.photoUrl
                       ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -640,7 +638,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                     );
                   })()}
                 </div>
-                <div data-card-name style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '10px 12px', minHeight: 44, flex: 1 }}>
+                <div data-card-name style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '8px 0', minHeight: 44, flex: 1 }}>
                   <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--char)', lineHeight: 1.25, minWidth: 0, overflowWrap: 'anywhere' }}>
                     {name}
                     {qty > 1 && <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--smoke)', marginLeft: '6px', whiteSpace: 'nowrap' }}>&times;{qty}</span>}

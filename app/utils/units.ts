@@ -300,7 +300,9 @@ export function imperialRunningText(text: string): string {
     .replace(/(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?[\s  ]?cm\b/g, (_m, a: string, b?: string) => {
       const n = (v: string) => Number(v.replace(',', '.'));
       return b ? `${inches(n(a))}–${inches(n(b))} in` : `${inches(n(a))} in`;
-    });
+    })
+    // Round 146 (Maya: "Slice 5 mm"): on the same ⅛ inch grid.
+    .replace(/(\d+)(?:–(\d+))?[\s\u00a0\u202f]?mm\b/g, (_m, a: string, b?: string) => { const [x, y] = [inches(Number(a) / 10), b ? inches(Number(b) / 10) : '']; return y && y !== x ? `${x}–${y} in` : `${x} in`; });
 }
 
 /** A note written in °C and centimetres, for the reader's units (round 63, item 4: Fine-tune's sugar note read "below

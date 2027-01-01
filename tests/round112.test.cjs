@@ -17,7 +17,8 @@ test('A1: the chosen time is the oven; out and the slices follow from the plan\'
  assert.deepEqual([whole.kind,hm(whole.slice)],['slice','22:50']);
  assert.equal(S.breadTimes('pain_seigle',750,at(19)).kind,'nextDay');
  const brioche=S.breadTimes('brioche',400,at(19));
- assert.deepEqual([brioche.kind,brioche.slice],['whenCool',null]); // no sourced time: none given
+ assert.equal(brioche.kind,'slice');assert.equal(+brioche.slice-+brioche.out,2*3600000); // round 146: about 2 h (America's Test Kitchen)
+ assert.equal(S.breadTimes('brioche',900,at(19)).kind,'whenCool'); // no sourced time: none given
  for(const none of ['pita','greek_pita','piadina','focaccia','fougasse'])assert.equal(S.breadTimes(none,300,at(19)),null,none);
  const line=(kind,t,fr)=>S.breadLine(fr?'19h00':'7:00pm',fr?'19h50':'7:50pm',kind,t,fr).map(p=>p.join(' · '));
  assert.deepEqual(line('warm','8:50pm',false),['In the oven 7:00pm · out 7:50pm · warm slices from 8:50pm','Oven 7:00pm · out 7:50pm · warm slices 8:50pm','Oven 7:00pm · out 7:50pm · slice 8:50pm']);
@@ -44,7 +45,8 @@ test('A2: cooling is a range from its low end, and every slice time comes from o
  const r=(s,w,fr)=>S.breadCoolingRange(s,w,fr);
  assert.equal(r('pain_campagne',400),'1–2 h');assert.equal(r('pain_levain',900),'1–3 h');assert.equal(r('pain_levain',900,true),'1–3\u00a0h');
  assert.equal(r('pain_levain',1001),'3–4 h');assert.equal(r('pain_complet',900),'3–4 h');assert.equal(r('pain_seigle',750),'24 h');
- assert.equal(r('pain_au_seigle',800),'2–3 h');assert.equal(r('brioche',400),null);
+ assert.equal(r('pain_au_seigle',800),'2–3 h');assert.equal(r('brioche',400),'2 h');assert.equal(r('brioche',900),null); // round 146
+
  // The short breads keep their values.
  assert.equal(r('baguette',320),'20–30 min');assert.equal(r('fougasse',400),'10–15 min');assert.equal(r('focaccia',700),'15 min');
  assert.equal(r('ciabatta',250),'30 min');assert.equal(r('bagel',110),'20 min');assert.equal(r('pain_viennois',200),'30–60 min');

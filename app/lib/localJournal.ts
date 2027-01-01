@@ -369,6 +369,15 @@ function laterLoads(entry: JournalEntry): number[] {
   const oven = entry.session?.ovenType, n = entry.numItems ?? 1, next = entry.styleKey ? nextLoadMinutes(entry.styleKey, entry.itemWeight, oven, n) : null;
   return next ? Array.from({ length: breadOvenLoads(entry.styleKey, oven, n) }, (_, i) => i * next * 60000) : [0];
 }
+/** Round 146 (Erik: loaf 2 due out of the fridge at 5:30pm, Home "Bake the bread"): a later load's own take-out, for 20 minutes
+ *  from its time, when the loaves leave the fridge some time before their turn. */
+export function loafOutNow(entry: JournalEntry, now = Date.now()): { n: number; at: number } | null {
+  if (entry.bakeType !== 'bread' || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null) return null;
+  const out = savedHandsOn(entry.session)?.find(a => a.id === 'cold-out-2')?.at, lead = out === undefined ? 0 : entry.eatTime - out;
+  if (!(lead > 0)) return null;
+  const i = laterLoads(entry).findIndex((at, n) => n > 0 && entry.eatTime! + at - lead >= entry.eatTime! && now >= entry.eatTime! + at - lead && now < entry.eatTime! + at - lead + 20 * 60000);
+  return i < 1 ? null : { n: i + 1, at: entry.eatTime + laterLoads(entry)[i] - lead };
+}
 /** The next loaf to bake once the first is out: its number and time, until the last one comes out. */
 export function nextLoafNow(entry: JournalEntry, now = Date.now()): { n: number; at: number } | null {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null) return null;
@@ -381,7 +390,7 @@ export function nextLoafNow(entry: JournalEntry, now = Date.now()): { n: number;
  *  time still reads its own cooling here. */
 function warmFrom(entry: JournalEntry, out: Date): { kind: SliceKind; slice: Date | null } {
   const c = breadCooling(entry.styleKey!, entry.itemWeight);
-  return c && c.from !== null && (c.kind === 'slice' || c.kind === 'warm') ? { kind: 'warm', slice: new Date(+out + c.from * 60000) } : { kind: 'whenCool', slice: null };
+  return c && c.from !== null && (c.kind === 'slice' || c.kind === 'warm') ? { kind: entry.styleKey === 'brioche' ? 'slice' : 'warm', slice: new Date(+out + c.from * 60000) } : { kind: 'whenCool', slice: null };
 }
 export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: SliceKind; slice: number | null; until: number } | null {
   if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null || now < entry.eatTime) return null;
@@ -469,13 +478,15 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
     if (half) return { ...half, current: true, ...beside };
     return { at: label === marked.page ? Math.min(...steps.filter(s => s === marked || isAction(s) && s.page === marked.page && s.phase === marked.phase && s.at <= marked.at && marked.at - s.at <= 30 * 60000).map(s => s.at)) : marked.at, label, current: true, ...(marked.step === hand?.step || label === handTitle ? {} : beside) }; }
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
-  const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
+  // Round 146 (Erik, Wei, Julien: "Next: Fold 1 4:00pm" at 4:02, the guide "Now"): due on the quarter hour it shows, as the guide.
+  const onGrid = (at: number) => at <= now || Math.round(at / 900000) * 900000 <= now;
+  const dueFold = folds.find(f => (/batch/.test(String(f.id)) ? f.at <= now : onGrid(f.at)) && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true, ...beside };
   const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
   const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
   const fold = folds.find(f => f.at > now);
   if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false, ...beside };
-  return next ? { at: next.at, label: name(next), current: false, ...beside } : null;
+  return next ? { at: next.at, label: name(next), current: onGrid(next.at), ...beside } : null;
 }
 
 /** Round 94: a bake saved without the guide's steps, read as the guide would list it: the plan's hands-on moments
@@ -583,6 +594,11 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
     // Round 113 (3): a cooling bread is neither over nor on an oven step; at its slice time it is over (then to rate).
+    const fridge = loafOutNow(entry, now);
+    if (fridge) {
+      rows.push({ entry, at: fridge.at, label: locale?.startsWith('fr') ? `Sortir le pain ${fridge.n} du frigo` : `Take loaf ${fridge.n} out of the fridge`, current: true, started: true });
+      continue;
+    }
     const loaf = nextLoafNow(entry, now);
     if (loaf) {
       rows.push({ entry, at: loaf.at, label: locale?.startsWith('fr') ? `Cuire le pain ${loaf.n}` : `Bake loaf ${loaf.n}`, current: loaf.at <= now, started: true });

@@ -95,7 +95,7 @@ test('5–10: bake day', () => {
 test('11, 12: the party tiles in bake order with the next pizza; editor chips', () => {
   const bake=read('app/components/pizzaParty/BakeTab.tsx');
   a.match(bake,/`Next: \$\{nextToBake\.pizza\.name\.en\} \(\$\{nextToBake\.n\} of \$\{nextToBake\.qty\}\)`/);
-  a.match(bake,/\{orderedEntries\.map\(\(\{ pizza, qty \}\) => \{/);
+  a.match(bake,/\{orderedEntries\.map\(\(\{ pizza, qty \}, index\) => \{/);
   a.doesNotMatch(bake,/pacing\.order\.map\(\(\{ pizza, qty \}\) => <li/);
   const picker=read('app/components/SchedulePicker.tsx');
   a.doesNotMatch(picker,/eatTimeSet&&candidate\.clearedAction&&<small/);

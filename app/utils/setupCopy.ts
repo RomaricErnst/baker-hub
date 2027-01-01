@@ -19,7 +19,7 @@ export function customizeRowTitle(fr: boolean): string {
   return fr ? 'Personnaliser ma recette' : 'Customize my bake';
 }
 export function customizeRowSub(fr: boolean): string {
-  return fr ? 'Four, farine, fermentation et plus' : 'Oven, flour, fermentation & more';
+  return fr ? 'Four, robot, farine, fermentation' : 'Oven, mixer, flour, fermentation';
 }
 
 /** Round 73 (2): what Customize opens, on one line at 320 px (My choices' mode switch, SetupReview `modeChip`; the bake

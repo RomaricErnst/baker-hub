@@ -30,7 +30,7 @@ test('a focaccia in its tray: dinner three hours later goes through the fridge; 
   await expect(line).toHaveText(/^Bake at (?:today )?9:00pm: put the dough back in the fridge now, and (?:take it out at \d+:\d\dpm|bake it straight from there)\.$/);
   await page.screenshot({path:test.info().outputPath('move.png')});
   await page.locator('[data-remaining-apply]:visible').tap();await expect.poll(eat).toBe(+at('16T21:00'));
-  const note=page.locator('[data-dough-back]:visible').first();await expect(note).toContainText('Dough in the fridge until');
+  const note=page.locator('[data-dough-back]:visible').first();await expect(note).toContainText('Put the dough in the fridge now, covered, until');
   await page.screenshot({path:test.info().outputPath('back.png')});
   await later('16T16:00');await expect(card).toContainText(/6:30pm/);await expect(card).toContainText(/ut of the fridge/);await card.tap();
   await expect(page.locator('[data-chill-out]:visible')).toHaveCount(1,{timeout:20000});await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText('6:30pm');

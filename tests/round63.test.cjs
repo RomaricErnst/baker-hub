@@ -179,7 +179,7 @@ test('9 · starter check: three plain choices on the last feed, never ticked for
   a.ok(guide.includes("data-starter-fed-again onClick={onFedAgain}"));
   // Ready only says to go on: no tick, no record.
   a.ok(!/StarterCheck[\s\S]{0,1400}(toggleStep|recordMixAt|markStepDone)/.test(guide.slice(guide.indexOf('export function StarterCheck'),guide.indexOf('function useWeightText'))));
-  a.match(guide,/event\.kind === 'pre_mix' && \+event\.time <= Date\.now\(\) && !mixingMade && Date\.now\(\) < \+bgMixStart/);
+  a.match(guide,/event\.kind === 'pre_mix' && \+event\.time <= Date\.now\(\) - 2 \* 3600000 .*&& !mixingMade && Date\.now\(\) < \+bgMixStart/);
   a.match(page,/onStarterCheck=\{fedAgain\}/);
 });
 

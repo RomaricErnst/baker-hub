@@ -280,9 +280,9 @@ export const WINE_EXAMPLES: Record<WineCategory, Locale> = {
 }
 
 export const BUDGET_LABELS: Record<BudgetTier, Locale> = {
-  1: { en: '€ Everyday',           fr: '€ Quotidien' },
-  2: { en: '€€ Weekend',           fr: '€€ Week-end' },
-  3: { en: '€€€ Special occasion', fr: '€€€ Grande occasion' },
+  1: { en: 'Everyday',           fr: 'Quotidien' },
+  2: { en: 'Weekend',           fr: 'Week-end' },
+  3: { en: 'Special occasion', fr: 'Grande occasion' },
 }
 
 export const COMPLEXITY_LABELS: Record<ComplexityTier, Locale> = {

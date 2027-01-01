@@ -94,10 +94,11 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   const [q,no]=[await ask.locator('span').first().boundingBox(),await ask.locator('[data-fridge-no]').boundingBox()];
   expect(Math.abs((q?.y??0)+(q?.height??0)/2-(no?.y??99)-(no?.height??0)/2)).toBeLessThan(4);
   await ask.locator('[data-fridge-no]').tap();
-  await expect(ask).toHaveText(L('They have risen too far: press the air out and shape the balls again, then chill until 5:45pm.','Ils ont trop levé\u00a0: chassez l’air et reformez les pâtons, puis au frigo jusqu’à 17h45.'));
+  // Round 146: the shaping was never ticked either, so dividing and shaping comes first; the answer is kept, with Undo.
+  await expect(ask).toContainText(L('It has risen too far: press the air out, divide and shape now, then chill until 5:45pm.','Elle a trop levé\u00a0: chassez l’air, divisez et façonnez maintenant, puis au frigo jusqu’à 17h45.'));
   await noOverflow(page);await shot(page,`2-left-out-${lang}`);
   await page.reload();await enter(page);
-  await page.locator('[data-fridge-yes]:visible').tap();await expect(ask).toHaveCount(0);
+  await page.locator('[data-fridge-undo]:visible').tap();await page.locator('[data-fridge-yes]:visible').tap();await expect(ask).toHaveCount(0);
   await page.reload();await enter(page);await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible();await expect(ask).toHaveCount(0);
  });
 });}

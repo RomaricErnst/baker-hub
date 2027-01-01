@@ -31,7 +31,7 @@ test('1: other bakes: "1 other bake scheduled" / « 1 autre fournée prévue »,
 
 test('2: Customize my bake: a cream row (title, sub-line, chevron), same handler, never a second primary', () => {
   a.equal(copy.customizeRowTitle(false),'Customize my bake');a.equal(copy.customizeRowTitle(true),'Personnaliser ma recette');
-  a.equal(copy.customizeRowSub(false),'Oven, flour, fermentation & more');a.equal(copy.customizeRowSub(true),'Four, farine, fermentation et plus');
+  a.equal(copy.customizeRowSub(false),'Oven, mixer, flour, fermentation');a.equal(copy.customizeRowSub(true),'Four, robot, farine, fermentation');
   const page=read('app/[locale]/page.tsx');
   a.match(page,/data-customize-link className="bh-customize-row" onClick=\{\(\)=>\{setAwaitingRecipeChoice\(false\);setCustomBakeQuestion\(true\);chooseMode\('custom'\);\}\}>/);
   const css=read('app/globals.css');
