@@ -131,7 +131,7 @@ import type { PlanShape } from '../utils';
 import { waitingBalls, ballsRestAt, ballsRestKey, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
 import { type AcceptedEntry, acceptedEntryKey, normalizeAcceptedEntry, resolveEntryShape, sameShape } from '../utils/acceptedEntry';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
-import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
+import { REFEED_SHARE, starterActionLabelFor, starterBuild } from '../utils/starterBuild';
 import { levainSplit } from '../utils/recipeStages';
 import { bakedCountLabel } from '../utils/bakeCards';
 import { waterSplit } from '../components/WaterPreparation';
@@ -2105,7 +2105,7 @@ export default function Home() {
     const lastOven = bt === 'bread' ? last.ovenBread : last.ovenPizza;
     // No oven of this family yet: the other family's oven maps across (18 Nov 2026 retention round 3: bread → pizza lost it).
     const crossOven = bt === 'bread'
-      ? ({home_oven_steel:'home_oven_stone_bread',home_oven_standard:'standard_bread',pizza_oven:'wood_fired'} as Record<string,string>)[last.ovenPizza ?? '']
+      ? ({home_oven_steel:'home_oven_stone_bread',home_oven_standard:'standard_bread'/* round 148 (Claire: a brick oven for her focaccia): a pizza oven says nothing of the bread's */} as Record<string,string>)[last.ovenPizza ?? '']
       : ({home_oven_stone_bread:'home_oven_steel',dutch_oven:'home_oven_standard',standard_bread:'home_oven_standard',steam_oven:'home_oven_standard',wood_fired:'pizza_oven'} as Record<string,string>)[last.ovenBread ?? ''];
     const ovenChoice = lastOven ?? crossOven;
     const keptOven = ovenChoice && ovenChoice in (bt === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) ? ovenChoice as AnyOvenType : null;
@@ -3660,7 +3660,7 @@ export default function Home() {
     const observations=starterEvents.filter(event=>event.kind==='last_fed'||event.kind==='known_peak');
     const usedRatio=feedEvent.feedingRatio??nextFeedRatio;
     // Round 53: the feed's amounts as done (the levain build at its ratio), shown on the done step as they were.
-    const doneBuild=recipe?.sourdough?starterBuild(recipe.sourdough.starterGramsMid,recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid,usedRatio):null;
+    const share=again?REFEED_SHARE:1,doneBuild=recipe?.sourdough?starterBuild(recipe.sourdough.starterGramsMid*share,(recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid)*share,usedRatio):null; // round 148 (Erik): fed again, the grams its step asked for
     let records=actualAt===undefined?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt:+feedEvent.time,actualAt,recordedAt:Date.now(),ratio:usedRatio,stated:actualAt!==+feedEvent.time,previousFedAt:lastFedTime?+lastFedTime:undefined,previousPeakAt:knownPeakTime?+knownPeakTime:undefined,before:(payload=>Object.fromEntries(FEED_PLAN_FIELDS.map(key=>[key,payload[key]??null])))(buildSessionPayload() as Record<string,unknown>),...(doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:{})}];
     // A generated plan keeps its times: a feed done records the fact and moves only the steps that
     // depend on it (shiftStarterPlanAfterFeed). The baker stays where she is; nothing is re-solved
@@ -3669,7 +3669,7 @@ export default function Home() {
       // Only what the feed's rise affects moves, into free time where there is some (shiftStarterPlanAfterFeed).
       const mixFits=(ms:number)=>!sourdoughMixFits(new Date(ms))?false:sourdoughDoughFitsFrom(new Date(ms))?'free':'busy';
       // The levain fed a second time rises by its own rest since the first (round 147).
-      const shifted=(again?shiftStarterPlanAfterSecondFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),mixFits):null)
+      const shifted=(again?shiftStarterPlanAfterSecondFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),mixFits,doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:undefined):null)
         ??shiftStarterPlanAfterFeed(starterEvents,feedEvent,actualAt,+startTime,d=>peakClock(d,fr),{now:Date.now(),busy:ms=>isTimeBlocked(ms,starterBusyBlocks(blocks)),mixFits});
       const nextStart=new Date(+startTime+shifted.mixShiftMs);
       // Round 53: a feed done at another time that moves nothing else keeps the mix: its step says so once.
@@ -4020,7 +4020,7 @@ export default function Home() {
   const ballsUsedH=remainingNow?remaining?.backUsedH??0:0,ballsMaxH=()=>{const max=ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH;return max===undefined?undefined:Math.max(0,max-ballsUsedH);};
   const ballsBackFor=(bake:Date,done:number[],now=Date.now())=>{
     const exit=schedule?.coldRetard2End?+schedule.coldRetard2End:null,time=bakeType==='pizza'&&styleKey?ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough'):null;
-    if(exit===null||!time||(!done.includes(exit)&&exit>now)||done.some(t=>t>exit+60000)||now>=+bake)return null;
+    if(exit===null||!time||(!done.includes(exit)&&exit>now)||done.some(t=>t>exit+60000&&t!==+(schedule?.preheatStart??NaN)/* round 148 (Paolo): an oven already on is no reason to refuse the fridge */)||now>=+bake)return null;
     const again=Math.round((+bake-time.minH*3600000)/900000)*900000,out=Math.max(0,now-(guideClock?.tickedAt?.[String(exit)]??exit))+ballsUsedH*3600000;
     if(again<now+30*60000||out+(+bake-again)>time.maxH*3600000+60000)return null;
     const found=bakeMoveAt(bake,done.filter(t=>t!==exit),plainLevainFactor,Math.round((+bake-again)/60000));
@@ -7649,6 +7649,8 @@ export default function Home() {
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
       if(shapingNote)return null; // round 118: the shaping's own line says it
+      // Round 148 (Maya: "ready before the bake time" over "freshly shaped, they stretch from 8:45pm"): balls formed just now follow their own line.
+      if(bakeType==='pizza'&&Object.keys(guideClock?.tickedAt??{}).some(key=>key.startsWith('shapednow:')))return null;
       if(chillNow||remainingNow&&remaining?.backLead!==undefined)return null; // round 125 (Somchai): the balls go back in the fridge, as this plan says
       return doughAdvice({verdict:recordedMixAt===undefined||verdict==='ok'?'none':verdict,moved:base===undefined||base===+eatTime?null:+eatTime<base?'earlier':'later',ballsGoodUntil:wait?.useBy??null,bake:+eatTime},fr);
     }

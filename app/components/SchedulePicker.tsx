@@ -74,6 +74,8 @@ export interface StarterEvent {
   bellStyle: 'none' | 'solid' | 'dotted' | 'historical_dotted';
   bellPeakTime?: Date;
   bellStartTime?: Date;
+  /** Round 148: a feed given again, a third larger than the plan's: the grams the step asked for. */
+  made?: { seed: number; flour: number };
   bellSigmaScale: number;
   hasFridgePhase?: boolean;
   /** Time was derived from a vague chip ("2–3 days ago") — card shows ≈ */

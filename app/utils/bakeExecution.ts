@@ -241,14 +241,14 @@ export function shiftStarterPlanAfterFeed<T extends {kind:string;time:Date;bellP
 
 /** Round 147: the levain feed given a second time. The feed moves to now with its own rise (`secondFeedPeak`), the first one
  *  becomes the last feed before it, and the mix keeps its place beside the peak. */
-export function shiftStarterPlanAfterSecondFeed<T extends {kind:string;time:Date;bellPeakTime?:Date;bellStartTime?:Date;cardNote?:string}>(events:T[],fed:T,actualAt:number,mixAt:number,formatPeak?:(d:Date)=>string,mixFits?:FeedShiftOptions['mixFits']) {
+export function shiftStarterPlanAfterSecondFeed<T extends {kind:string;time:Date;bellPeakTime?:Date;bellStartTime?:Date;cardNote?:string}>(events:T[],fed:T,actualAt:number,mixAt:number,formatPeak?:(d:Date)=>string,mixFits?:FeedShiftOptions['mixFits'],made?:{seed:number;flour:number}) {
   const quarter=15*60000,first=+fed.time;
   if(!fed.bellPeakTime||recordedOnPlan(actualAt,first))return null;
   const before=[...events].sort((a,b)=>+a.time-+b.time).filter(e=>+e.time<first&&['last_fed',...FEEDS].includes(e.kind)).at(-1);
   const peak=secondFeedPeak(first,+fed.bellPeakTime,before?+before.time:null,before?.kind!=='refresh',actualAt);
   const riseH=preMixRiseH(actualAt,peak,first),kept=mixNearPeak(mixAt,peak,riseH);
   const mixShiftMs=kept?0:Math.round((peak-+fed.bellPeakTime)/quarter)*quarter;
-  const again:T={...fed,time:new Date(actualAt),bellPeakTime:new Date(peak),...(fed.bellStartTime?{bellStartTime:new Date(actualAt)}:{})};
+  const again:T={...fed,time:new Date(actualAt),bellPeakTime:new Date(peak),...(made?{made}:{}),...(fed.bellStartTime?{bellStartTime:new Date(actualAt)}:{})};
   if(formatPeak&&fed.cardNote)again.cardNote=fed.cardNote.split(formatPeak(fed.bellPeakTime)).join(formatPeak(new Date(peak)));
   const fit=mixShiftMs&&mixFits?mixFits(mixAt+mixShiftMs):'free';
   return {events:events.map(e=>e===fed?again:e.kind==='last_fed'?{...e,time:new Date(first),bellPeakTime:fed.bellPeakTime}:e),moved:new Map([[first,actualAt]]),mixShiftMs,fits:fit!==false,busy:fit==='busy'};
