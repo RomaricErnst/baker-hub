@@ -71,10 +71,10 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: A3 a loaf on its rack stays on Home until its slices, then the rating, which goes once rated`,async({page})=>{
   test.setTimeout(120000);
-  // In the oven Wed 8:15pm, warm slices from 10:00pm.
+  // In the oven Wed 8:15pm, warm slices from 10:05pm.
   await install(page,fixture('r113-loaf.json'),T('2027-01-13T21:20'));
   await page.goto(url);
-  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread','Laisser refroidir le pain'),{timeout:20000});await expect(card(page).locator('[data-home-time]')).toHaveText(L(/^warm slices from 10:00pm$/i,/^tranches tièdes dès 22h00$/i));
+  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread','Laisser refroidir le pain'),{timeout:20000});await expect(card(page).locator('[data-home-time]')).toHaveText(L(/^warm slices from 10:05pm$/i,/^tranches tièdes dès 22h05$/i));
   await expect(page.locator('[data-live-again]')).toHaveCount(0);
   await noOverflow(page);await shot(page,`A3-cooling-${lang}`);
   await card(page).tap();
