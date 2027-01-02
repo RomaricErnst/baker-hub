@@ -9,7 +9,7 @@ const wait=(page,ms)=>page.waitForTimeout(ms);
 const btn=(page,name)=>page.getByRole('button',{name}).locator('visible=true').first();
 test.describe('Rome',()=>{
  test.use({timezoneId:'Europe/Rome'});
- test('a biga with 0.3 % fresh yeast in the final dough: Update recipe gives the plan, dinner unchanged',async({page})=>{
+ test('a biga with 0.4 % fresh yeast in all (0.3 % is less than the biga holds, round 151): Update recipe gives the plan, dinner unchanged',async({page})=>{
   test.setTimeout(150000);
   await page.clock.install({time:new Date('2027-01-21T20:00:00+01:00')});
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
@@ -21,13 +21,13 @@ test.describe('Rome',()=>{
   await btn(page,/preferment →/i).tap();await btn(page,/^biga/i).tap();await wait(page,1200);await btn(page,/yeast →/i).tap();await btn(page,/^fresh yeast/i).tap();await btn(page,/fine-tune →/i).tap();await wait(page,2500);
   await btn(page,/create my recipe/i).tap();await expect(page.getByText('Key times').locator('visible=true').first()).toBeVisible({timeout:30000});
   await btn(page,/^edit choices$/i).tap();await wait(page,1200);await btn(page,/fine-tune/i).tap();await wait(page,2000);
-  const f=page.getByLabel(/^Final dough yeast/);await f.fill('0.3');await f.blur();await wait(page,3500);
+  const f=page.getByLabel(/^Yeast in all/);await f.fill('0.3');await f.blur();await expect(page.getByText(/The biga alone holds more than 0\.3%/)).toBeVisible();await f.fill('0.4');await f.blur();await wait(page,3500);
   await btn(page,/update recipe/i).tap();
   await expect(page.getByText('Key times').locator('visible=true').first()).toBeVisible({timeout:30000});
   await expect(page.getByText(/is too long: part of the flour/)).toHaveCount(0);
   const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
   expect(new Date(s.eatTime).toISOString()).toBe('2027-01-23T19:00:00.000Z');
-  expect(s.yeastPctOverride).toBeCloseTo(.1,3);
+  expect(s.yeastPctOverride).toBeCloseTo(.1333,3);
  });
 });
 test.describe('Singapore',()=>{

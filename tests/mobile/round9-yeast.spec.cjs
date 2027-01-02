@@ -123,7 +123,7 @@ for(const locale of ['en','fr']){
   expect(errors).toEqual([]);
  });
 
- test(`${locale}: D — no busy times: 3 % fresh in the final dough is never "your busy times"`,async({page})=>{
+ test(`${locale}: D — no busy times: 3 % fresh in all is never "your busy times"`,async({page})=>{
   const errors=await open(page,thomasBiga(),locale,T_NOW);const ft=await fineTune(page);
   const yeast=ft.locator('[data-yeast-override] input');
   await yeast.fill('3');await yeast.blur();
@@ -160,7 +160,7 @@ for(const locale of ['en','fr']){
   expect(errors).toEqual([]);
  });
 
- test(`${locale}: H — fridge biga, 3 % fresh in the final dough, bake Sat 7:00 with nights: said, never a biga in the past`,async({page})=>{
+ test(`${locale}: H — fridge biga, 3 % fresh in all, bake Sat 7:00 with nights: said, never a biga in the past`,async({page})=>{
   const bake=Z('2026-11-28T07:00:00+08:00'),mix=Z('2026-11-27T20:00:00+08:00');
   const data=b3({yeastType:'fresh',prefermentType:'biga',prefermentFlourPct:40,prefOffsetH:24,prefGoesInFridge:true,bigaStorage:'fridge',ovenType:'pizza_oven',
    startTime:mix,eatTime:bake,acceptedStartTime:mix,acceptedPreparationAt:mix-24*H,acceptedEatTime:bake,blocks:nights(['2026-11-26','2026-11-27']),confirmedSettings:['oven=pizza_oven','yeast=fresh','climate=22','mixer=hand','method=biga']});

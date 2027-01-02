@@ -143,9 +143,10 @@ import {
   PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
   isLevainStyle, STYLE_DEFAULT_BLENDS, isStyleDefaultBlend, recipeFlourStrength, recipeFlourBlend, bigaCoolOffered, BIGA_WINDOWS, type BigaStorage,
   type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType, poolishPeakHours, poolishPastPeakToleranceH,
+  withMadeYeast,
 } from '../data';
 import {
-  buildSchedule, fixedYeastDough, ballTimeOut, doughThermalPath, TARGET_FDT, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
+  buildSchedule, bedShape, fixedYeastDough, ballTimeOut, doughThermalPath, TARGET_FDT, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
   starterBulkFactor, coolBulkStretch, COOL_BULK_FROM_C, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
@@ -3030,7 +3031,7 @@ export default function Home() {
         if(!used||!next||used.prefFlour!==next.prefFlour||used.prefWater!==next.prefWater)return execution.recipe;
         // Round 113: a poolish made late keeps the yeast it was made with; the final dough's follows the plan (it kept the
         // whole earlier recipe, so the final dough was dosed for a mix that had moved).
-        if(Math.abs(used.prefYeastGrams-next.prefYeastGrams)>=0.0005)return {...calculated,preferment:{...next,prefYeastGrams:used.prefYeastGrams,prefYeastGramsIDY:used.prefYeastGramsIDY}};
+        if(Math.abs(used.prefYeastGrams-next.prefYeastGrams)>=0.0005)return {...calculated,preferment:withMadeYeast(next,used,execution.method,calculated.yeast)};
       }
       return calculated;
     } catch {
@@ -3828,7 +3829,7 @@ export default function Home() {
    *  (the rule `recipe` follows before the mix). */
   const freshDoughFor=(fact:BakeExecution,plan:ScheduleResult,mix:number):NonNullable<typeof recipe>|null=>{
     const next=formulaRecipeFor(fact,plan,fact.method==='none'?0:(mix-fact.actualAt)/3600000),made=fact.recipe.preferment;
-    return next&&!next.protocolIssue?{...next,...(next.preferment&&made?{preferment:{...next.preferment,prefYeastGrams:made.prefYeastGrams,prefYeastGramsIDY:made.prefYeastGramsIDY}}:{})}:null;
+    return next&&!next.protocolIssue?{...next,...(next.preferment&&made?{preferment:withMadeYeast(next.preferment,made,fact.method,next.yeast)}:{})}:null;
   };
   /** A dough mixed at `at`, with what is in the bowl. The shapes tried: the plan's own, then an entered amount's for this
    *  time. Steps ticked since keep their times (R2). */
@@ -3838,7 +3839,7 @@ export default function Home() {
     const holds=(plan:ScheduleResult)=>!done.length||pastBroken(early(old),early(plan.availabilityActions??[]),done,-Infinity)===null;
     // Round 149: a sourdough keeps its bake only while its first rise keeps most of the planned one (`firstRiseKept`).
     const rise=plannedRise(from);
-    const best=(bake:number)=>{
+    const bestOf=(bake:number)=>{
       let first:{shape?:PlanShape;plan:ScheduleResult;verdict:ReturnType<typeof doughVerdict>}|null=null;
       const entered=effectiveYeastOverride!==undefined;
       for(const shape of [()=>from.shape,...(done.length?[()=>exitLeadMin]:[]),...(entered?[()=>enteredShapeFor(bake)]:[])]){
@@ -3847,6 +3848,18 @@ export default function Home() {
           const judged=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact),verdict=judged==='ok'&&!firstRiseKept(rise,plan)?'late':judged,found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
       }
       return first;
+    };
+    // Round 151: the plan kept runs a step into a busy time the plan before it was clear of: the same bake with the first rise
+    // ended in the fridge as the busy time starts (`bedShape`), when that clears it and the dough still holds the plan.
+    const clashesOf=(actions:{id:string;at:Date}[])=>findAvailabilityConflicts(actions.filter(a=>!/^(mix|autolyse)/.test(a.id)),blocks).length;
+    const best=(bake:number)=>{
+      const kept=bestOf(bake);if(!kept||done.length||effectiveYeastOverride!==undefined)return kept;
+      const now=clashesOf(kept.plan.availabilityActions??[]);
+      if(kept.verdict==='ok'&&now<=clashesOf(actionsOf(from.mix,from.bake,from.shape)))return kept;
+      const shape=bedShape(from.shape);
+      try{const plan=buildPlan(mix,new Date(bake),shape);if(clashesOf(plan.availabilityActions??[])>=now||!holds(plan))return kept;
+        const judged=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact);
+        return judged==='ok'&&firstRiseKept(rise,plan)?{shape,plan,verdict:judged}:kept;}catch{return kept;}
     };
     const planned=best(from.bake);
     // No plan from this time keeps the steps already done: the time is recorded, the plan stays (R2).
@@ -3944,10 +3957,10 @@ export default function Home() {
     try{return validateConfirmedBake({...poolishInputs,fridgeTimeH:customRules&&yeastPctOverride===undefined?fridgeTimeH:undefined,execution:exec,start:commercialMethod==='none'?new Date(at):mix,bake,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin:shape,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches});}catch{return null;}
   };
   const startNowValid=(at:number,mix:Date,bake:Date)=>!!eatTime&&!!startNowPlan(at,mix,bake)?.valid;
-  const startNowRecipe=(at:number,mix:Date,bake:Date)=>{
+  const startNowRecipe=(at:number,mix:Date,bake:Date,shape:PlanShape|undefined=exitLeadMin)=>{
     if(!styleKey||!ovenType||!yeastType||!commercialMethod)return null;
     try{
-      const plan=buildSchedule(mix,bake,blocks,kitchenTemp,planPreheatMin,mixerType??'hand',styleKey,numItems,selectedMixingBatches,false,levainBulkFactor,exitLeadMin,planLadder);
+      const plan=buildSchedule(mix,bake,blocks,kitchenTemp,planPreheatMin,mixerType??'hand',styleKey,numItems,selectedMixingBatches,false,levainBulkFactor,shape,planLadder);
       const prefHours=commercialMethod==='none'?undefined:(+mix-at)/3600000;
       return calculateRecipe(styleKey,ovenType as OvenType,numItems,itemWeight,kitchenTemp,humidity,plan,fridgeTemp,yeastType,tab==='custom'?'custom':'simple',mixerType??'hand',manualHydration,manualOil,manualSugar,flourChosen?flourBlend:undefined,commercialMethod,priorityOverride,prefermentFlourPct??prefermentFlourPctFor(styleKey,commercialMethod).suggested,manualSalt,targetDoughTemp,flourInFridge,wasteAllowance,prefGoesInFridge,feedToMixH,prefHours,measuredFlourTemp,prefTempForBalance,totalFlourTarget);
     }catch{return null;}
@@ -3998,7 +4011,7 @@ export default function Home() {
     if(!eatTime||!commercialMethod)return;
     const before={...remaining?.before,[commercialMethod==='none'?'mix':'pref']:planPoint()};
     snapshotStartNow(commercialMethod==='none'?'mix':'preferment');
-    const fresh=commercialMethod==='none'&&effectiveYeastOverride!==undefined?recipe!:startNowRecipe(at,mix,bake)??recipe!;
+    const fresh=commercialMethod==='none'&&effectiveYeastOverride!==undefined?recipe!:startNowRecipe(at,mix,bake,shape)??recipe!;
     // Round 104: starting the dough now is a start, not a finished mix (the mix step stays Now for its own length).
     // Round 110 (1.2): the rescue card's "Start now" for a poolish or biga is a start too (`prefStarted`).
     // Round 113: the dough starts on the quarter hour the plan is shown on (`startedAt`).
@@ -4230,11 +4243,11 @@ export default function Home() {
   // itself is the baker's own act). The start-now check alone judged the plan against the style's readiness window
   // afresh, so a plan accepted outside it (the round-92 reviewer's 36 h 30, window 12–35 h) could not be started 20
   // minutes late: "No plan starts now for this bake."
-  const lateStartKeepsBake=(at:number):boolean=>{
+  const lateStartKeepsBake=(at:number,shape:PlanShape|undefined=exitLeadMin):boolean=>{
     if(!eatTime||!schedule||!recipe||!styleKey||!mixerType||commercialMethod!=='none'||yeastType==='sourdough')return false;
     try{
       const mix=new Date(at);
-      const plan=buildSchedule(mix,eatTime,blocks,kitchenTemp,planPreheatMin,mixerType,styleKey,numItems,selectedMixingBatches,false,levainBulkFactor,exitLeadMin,planLadder);
+      const plan=buildSchedule(mix,eatTime,blocks,kitchenTemp,planPreheatMin,mixerType,styleKey,numItems,selectedMixingBatches,false,levainBulkFactor,shape,planLadder);
       if(+plan.bakeStart!==+eatTime||!hasCoherentScheduleShape(plan,mix)||plan.bulkConflict)return false;
       const acts=plan.availabilityActions??[],was=schedule.availabilityActions??[];
       const clashWas=new Set(findAvailabilityConflicts(was,blocks).map(c=>c.action.id));
@@ -4242,7 +4255,7 @@ export default function Home() {
       const nightWas=new Set(newNightHandsOn(was,blocks).map(a=>a.id));
       const startStep=(a:{id:string;at:Date})=>Math.abs(+a.at-at)<=60000&&(a.id==='mix'||a.id==='autolyse');
       if(newNightHandsOn(acts,blocks).some(a=>!nightWas.has(a.id)&&!startStep(a)))return false;
-      const fresh=startNowRecipe(at,mix,eatTime);
+      const fresh=startNowRecipe(at,mix,eatTime,shape);
       return !!fresh&&!fresh.protocolIssue&&recordedYeastFits(recipe.yeast?.convertedGrams,fresh.yeast?.convertedGrams,YEAST_DOSE_B);
     }catch{return false;}
   };
@@ -4259,7 +4272,7 @@ export default function Home() {
   };
   const rescuePlanAt=(kind:RescueKind,at:number):RescuePlan|null=>{
     if(!eatTime||!recipe||!commercialMethod||yeastType==='sourdough')return null;
-    const from=planPoint(),yeastOf=(mix:number,bake:number)=>({yeastFrom:recipe.yeast?.convertedGrams,yeastTo:startNowRecipe(at,new Date(mix),new Date(bake))?.yeast?.convertedGrams});
+    const from=planPoint(),yeastOf=(mix:number,bake:number,shape?:PlanShape)=>({yeastFrom:recipe.yeast?.convertedGrams,yeastTo:startNowRecipe(at,new Date(mix),new Date(bake),...(shape!==undefined?[shape]:[]))?.yeast?.convertedGrams});
     if(kind==='mix-after'){
       const fact=madePreferment();
       if(!fact)return null;
@@ -4280,6 +4293,11 @@ export default function Home() {
     // An entered amount stays the baker's: the plan is the one a dough mixed now with it gets.
     if(effectiveYeastOverride!==undefined){const plan=mixedRule(at,from,recipe,startNowExec(at,new Date(at))??undefined);return plan.ok&&plan.moves?plan:null;}
     // A dough started now takes the yeast its new time calls for: nothing is in the bowl yet.
+    // Round 151: the bake is kept too when the first rise can end in the fridge as the busy time starts (`bedShape`).
+    if(!startNowPlan(at,new Date(at),eatTime)?.valid&&!lateStartKeepsBake(at)){
+      const shape=bedShape(exitLeadMin);
+      if(lateStartKeepsBake(at,shape))return {mix:at,bake:+eatTime,sameBake:true,shape,...yeastOf(at,+eatTime,shape)};
+    }
     const plan=remainingPlan({step:'mix',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,prefWindow:null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake);return r||+bake===+eatTime?{ok:!!r?.valid||+bake===+eatTime&&lateStartKeepsBake(at),actions:r?.schedule?.availabilityActions??[]}:null;},
       nights:nightCount,allowedNights:nightCount(schedule?.availabilityActions??[]),lastResort:true});
@@ -8429,7 +8447,9 @@ export default function Home() {
           const pastAt=past?`${past.toDateString()===new Date(now).toDateString()?'':`${past.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} `}${formatClock(past,locale)}`:'';
           const old=!past?'':fr?`Votre poolish est passé\u00a0: il était bon jusqu’à ${pastAt}. `:`Your poolish is past its best: it was good until ${pastAt}. `;
           // Round 117 (F6): the night steps of the plan, before the tap that takes it.
-          const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000);
+          const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000)
+              // Round 151: a step before the baker's own bedtime is not "at night" (the fridge at 11:00pm, asleep from 11:00pm).
+              .filter(a=>!blocks.some(b=>b.label?.endsWith(' night')&&+a.at<=+b.from&&+b.from-+a.at<=7200000));
             const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);// Round 124 (p7): only the night's steps are named: a plan with folds at 9:45pm and 10:15pm read "has a fold at 10:15pm".
             return said?` ${said.replace(/^This/,'At night, this').replace(/^Ce/,'La nuit, ce')}`:'';};
           // Round 121 (p7): a shaping that moves to another day is said too ("dinner unchanged" hid a Saturday 7:00 job).
@@ -9733,7 +9753,9 @@ export default function Home() {
                       })()}
                       {!prefIssue&&prefYeastClearedLine(pref)}
                     </div>;
-                    const shownPct = yeastPctOverride!==undefined ? yeastPctOverride*conversion : planReady ? recipe?.yeast?.convertedPct : undefined;
+                    const shownPct = yeastPctOverride!==undefined ? yeastPctOverride*conversion : planReady ? (pref==='biga'&&recipe&&recipe.flour>0?(recipeYeastTotal(recipe)??0)/recipe.flour*100:recipe?.yeast?.convertedPct) : undefined;
+                    // Round 151: with a biga the amount is the whole dough's, so it is never less than the biga holds.
+                    const leastDough = pref==='biga'&&recipe?.preferment&&recipe.flour>0 ? Math.max(0.02,Math.ceil(recipe.preferment.prefYeastGramsIDY/recipe.flour*1e4*conversion-1e-6)/100/conversion) : 0.02;
                     const yeastName = (localName(YEAST_TYPES[yeastType]) ?? yeastType).toLowerCase();
                     const entryIssue = yeastEntryIssue && eatTime && yeastEntryIssue.bakeAt===+eatTime ? yeastEntryIssue : null;
                     // Round 7 (owner): the box is empty until the baker types; it reads "Auto", or the
@@ -9772,14 +9794,14 @@ export default function Home() {
                       ? (lessDough?(fr?'Les horaires suivent cette quantité : moins de levure, pousse plus longue.':'Your timing follows this amount: less yeast, longer rise.'):(fr?'Les horaires suivent cette quantité.':'Your timing follows this amount.'))
                       : (fr?'Nous la calculons pour votre planning. Saisissez la vôtre, les horaires suivent.':'We calculate it for your plan. Enter your own and the timing follows.');
                     return <div style={{marginBottom:18}}>{prefRow}<div data-yeast-override>
-                      <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16}}><span data-finetune-label style={{minWidth:0}}>{pref?(fr?'Dans la pâte finale':'In the final dough'):yeastRowLabel(yeastType,fr)}</span>
-                        <UnitInput decimal suffix="%" width={120} label={pref?(fr?`Levure de la pâte finale, % de farine, ${yeastName}`:`Final dough yeast, % of flour, ${yeastName}`):fr?`Levure, % de farine, ${yeastName}`:`Yeast, % of flour, ${yeastName}`} key={`yeast:${locale}`} defaultValue={entryIssue?formatDecimal(entryIssue.shownPct,fr):yeastPctOverride!==undefined&&shownPct!==undefined?formatDecimal(Math.round(shownPct*1000)/1000,fr):''} placeholder={autoPctPlaceholder(autoPct,fr)}
+                      <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16}}><span data-finetune-label style={{minWidth:0}}>{pref==='biga'?(fr?'Au total, biga comprise':'In all, biga included'):pref?(fr?'Dans la pâte finale':'In the final dough'):yeastRowLabel(yeastType,fr)}</span>
+                        <UnitInput decimal suffix="%" width={120} label={pref==='biga'?(fr?`Levure au total, biga comprise, % de farine, ${yeastName}`:`Yeast in all, biga included, % of flour, ${yeastName}`):pref?(fr?`Levure de la pâte finale, % de farine, ${yeastName}`:`Final dough yeast, % of flour, ${yeastName}`):fr?`Levure, % de farine, ${yeastName}`:`Yeast, % of flour, ${yeastName}`} key={`yeast:${locale}`} defaultValue={entryIssue?formatDecimal(entryIssue.shownPct,fr):yeastPctOverride!==undefined&&shownPct!==undefined?formatDecimal(Math.round(shownPct*1000)/1000,fr):''} placeholder={autoPctPlaceholder(autoPct,fr)}
                           aria-describedby={entryIssue?'bh-yeast-entry-note':undefined}
                           onBlur={e=>{
                             // An empty box is the calculated amount again: the statement goes, the recipe follows (round 8, bug 1).
                             if(e.target.value.trim()===''){clearYeast();return;}
                             const n=parseDecimal(e.target.value);if(!Number.isFinite(n))return;
-                            const idy=Math.min(2,Math.max(0.02,n/conversion));
+                            const idy=Math.min(2,Math.max(leastDough,n/conversion));
                             // Round 15 (item 3): a clamp is said, never silent.
                             const clampedFrom=Math.abs(idy-n/conversion)>1e-9?Math.round(n*1000)/1000:undefined;
                             if(clampedFrom===undefined&&recipe?.yeast&&yeastPctOverride===undefined&&Math.abs(idy-recipe.yeast.pct)<0.0005){setYeastEntryIssue(null);return;}
@@ -9796,8 +9818,8 @@ export default function Home() {
                         // Beside "Use the calculated amount", the calculated amount is not offered again (round 11, item 8).
                         const calcShown=calcYeast?.idyPct!==undefined?Math.round(calcYeast?.idyPct*conversion*1000)/1000:null;
                         const suggested=check.reason!=='time'&&check.suggestedShownPct!==null&&sameGrams(check.suggestedShownPct,calcShown,recipe?.flour)?null:check.suggestedShownPct;
-                        const lim=entryIssue.clampedFrom!==undefined?Math.round((entryIssue.clampedFrom>entryIssue.shownPct?2:0.02)*conversion*1000)/1000:null;
-                        const clampLine=lim!==null&&entryIssue.clampedFrom!==undefined?(fr?`${pctText(entryIssue.clampedFrom)} ${entryIssue.clampedFrom>entryIssue.shownPct?'dépasse':'est sous'} ce que ce champ accepte (${pctText(lim)} au ${entryIssue.clampedFrom>entryIssue.shownPct?'plus':'moins'}). `:`${pctText(entryIssue.clampedFrom)} is ${entryIssue.clampedFrom>entryIssue.shownPct?'more':'less'} than this field takes (${pctText(lim)} at ${entryIssue.clampedFrom>entryIssue.shownPct?'most':'least'}). `):'';
+                        const lim=entryIssue.clampedFrom!==undefined?Math.round((entryIssue.clampedFrom>entryIssue.shownPct?2:leastDough)*conversion*1000)/1000:null;
+                        const clampLine=lim!==null&&entryIssue.clampedFrom!==undefined?pref==='biga'&&entryIssue.clampedFrom<entryIssue.shownPct?(fr?`La biga en contient déjà plus que ${pctText(entryIssue.clampedFrom)}. `:`The biga alone holds more than ${pctText(entryIssue.clampedFrom)}. `):(fr?`${pctText(entryIssue.clampedFrom)} ${entryIssue.clampedFrom>entryIssue.shownPct?'dépasse':'est sous'} ce que ce champ accepte (${pctText(lim)} au ${entryIssue.clampedFrom>entryIssue.shownPct?'plus':'moins'}). `:`${pctText(entryIssue.clampedFrom)} is ${entryIssue.clampedFrom>entryIssue.shownPct?'more':'less'} than this field takes (${pctText(lim)} at ${entryIssue.clampedFrom>entryIssue.shownPct?'most':'least'}). `):'';
                         const text=clampLine+(check.reason==='max'?(fr?`${pctText(entryIssue.shownPct)} convient.`:`${pctText(entryIssue.shownPct)} fits.`):'')+(check.reason==='max'?'':check.reason==='time'
                           ?(fr?`${pctText(entryIssue.shownPct)} ${check.neededH===null?'demande plus de 96 h':`demande environ ${bakerHours(check.neededH)}`} ; votre cuisson est dans ${countdownHours(check.availableH)}.${suggested!==null?` ${pctText(suggested)} convient.`:''}`
                             :`${pctText(entryIssue.shownPct)} ${check.neededH===null?'needs more than 96 h':`needs about ${bakerHours(check.neededH)}`}; your bake is in ${countdownHours(check.availableH)}.${suggested!==null?` ${pctText(suggested)} fits.`:''}`)
@@ -9823,7 +9845,7 @@ export default function Home() {
                       {helper&&<p data-yeast-helper style={{margin:'6px 0 0',fontSize:14,color:'var(--smoke)',lineHeight:1.45}}>{helper}</p>}
                       {/* One "calculated amount" per field (round 8, S3): none beside a statement that already offers it. */}
                       {pref&&prefEntered!==undefined&&!prefIssue&&!prefIsCalc&&<button type="button" data-pref-yeast-reset onClick={clearPrefYeast} style={{...secondaryButton,marginTop:6,marginRight:8}}>{fr?(pref==='biga'?'Biga : quantité calculée':'Poolish : quantité calculée'):`${pref==='biga'?'Biga':'Poolish'}: use the calculated amount`}</button>}
-                      {yeastPctOverride!==undefined&&!entryIssue&&!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast onClick={clearYeast} style={{...secondaryButton,marginTop:6}}>{pref?(fr?'Pâte finale : quantité calculée':'Final dough: use the calculated amount'):fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
+                      {yeastPctOverride!==undefined&&!entryIssue&&!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast onClick={clearYeast} style={{...secondaryButton,marginTop:6}}>{pref==='biga'?(fr?'Total : quantité calculée':'In all: use the calculated amount'):pref?(fr?'Pâte finale : quantité calculée':'Final dough: use the calculated amount'):fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
                     </div></div>;
                   })()}
                   {/* Round 42 (7): rarer rows on demand. Temperatures holds the dough after mixing, the fridge, the fridge time,

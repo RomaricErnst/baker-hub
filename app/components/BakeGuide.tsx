@@ -2159,7 +2159,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
   // ice is gone." (`iceMixWords`). The split itself (grams of water and ice) is the "Use now" water line's, unchanged.
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
-  const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
+  const finalDoughYeast = (hasPref && recipe?.preferment?.finalYeastGrams !== undefined ? recipe.preferment.finalYeastGrams : recipe?.yeast?.convertedGrams ?? 0) > 0;
   // Round 124 (p8, two bakes from one jar): what to do with the rest of a fridge starter was only in the Recipe's folded card.
   const jarNote = isSourdough && !sharedStarterFeed && (starterLocation === 'fridge' || (starterEvents ?? []).some(e => e.kind === 'fridge_out'))
     ? (l === 'fr' ? 'Rafraîchissez le reste du levain et remettez-le au frigo.' : 'Feed the rest of the starter and put it back in the fridge.') : '';
@@ -2303,7 +2303,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? (guideMark.step === coolStep ? coolingFrom(Date.now()) : null) ?? 0 : 0;
   // Round 55 (Bangkok): inside a mix that starts with an autolyse, once the starter (or yeast) and salt go in, the bar names
   // that moment ("Now: Add starter and salt · 12:00pm" / « Maintenant : Levain et sel · 12h00 ») until the mix ends.
-  const addYeastTitle = isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt');
+  const addYeastTitle = isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : !finalDoughYeast && isBiga ? (l === 'fr' ? 'Biga et sel' : 'Add biga and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt');
   /** Round 150: when the yeast (or starter) and salt go in after a flour-and-water rest inside the mix (one batch). */
   const restAddAt = !autolyseAction && restInMix && mixRestMin > 0 && !oilFirst && (schedule.mixingBatches ?? 1) <= 1 && mixFinishAction && +mixFinishAction.at - +displayedMixTime >= 15 * 60000 ? +mixFinishAction.at : null;
   const mixSub = (() => {
@@ -2319,7 +2319,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const end = finish ? +(finish.end ?? finish.at) : +mixAct.at + 3600000;
     const now = Date.now();
     if (now < +mixAct.at || now >= end) return null;
-    return { at: +mixAct.at, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
+    return { at: +mixAct.at, title: addYeastTitle };
   })();
   // Round 110 (1.8): the mix card ticked while its autolyse was still under way (Priya ticked "Mix flour and water, rest
   // 30 min" after mixing them; at the starter's time Home said "1:15pm · Fold 1"). The moment the starter (or yeast)
@@ -2355,7 +2355,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 122 (p8): the kneading is Now on its shown quarter hour, and stays the one to do until the first fold.
     const fold = Math.min(...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-')).map(a => +a.at));
     if (Date.now() >= (knead && Number.isFinite(fold) ? Math.max(end, fold) : end)) return null;
-    return { step, at, end: knead && Number.isFinite(fold) ? Math.max(end, fold) : end, knead, now: at <= Date.now() + 60000 || knead && Math.round(at / 900000) * 900000 <= Date.now(), title: knead ? (l === 'fr' ? 'Pétrir' : 'Knead') : isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
+    return { step, at, end: knead && Number.isFinite(fold) ? Math.max(end, fold) : end, knead, now: at <= Date.now() + 60000 || knead && Math.round(at / 900000) * 900000 <= Date.now(), title: knead ? (l === 'fr' ? 'Pétrir' : 'Knead') : addYeastTitle };
   })();
   // Round 120 (C2): the moment opened before its time (the button after the tick, Home's or the bar's "Next"): the same page.
   const [addOpen, setAddOpen] = useState(false);
@@ -3748,9 +3748,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             {bold:l==='fr'?'Ajoutez le beurre souple progressivement ; laissez chaque ajout s’incorporer.':'Add softened butter gradually; let each addition incorporate.',note:l==='fr'?'Arrêtez quand la pâte est homogène et élastique. Si elle devient grasse ou trop chaude, faites une pause au frais.':'Stop when smooth and elastic. If the dough becomes greasy or too warm, pause and cool it.'},
           ] : [
             /* Round 135 (Yuki, Ben: long steps): one batch on a scale has its amounts right above, so no "Weigh the ingredients above." */
-            ...(addingNow || !(batch&&batch.count>1) && measure!=='noScale' && recipe?.yeast?.yeastType!=='active_dry' ? [] : [{bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''}]),
+            ...(addingNow || !(batch&&batch.count>1) && measure!=='noScale' && !(finalDoughYeast && recipe?.yeast?.yeastType==='active_dry') ? [] : [{bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:finalDoughYeast&&recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''}]),
             // The dry yeast is woken just before it goes in.
-            ...(addingNow&&!kneadingNow&&recipe?.yeast?.yeastType==='active_dry'?[{bold:l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau gardée de côté.':'Activate the yeast as directed on its packet using part of the water kept aside.',note:''}]:[]),
+            ...(addingNow&&!kneadingNow&&finalDoughYeast&&recipe?.yeast?.yeastType==='active_dry'?[{bold:l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau gardée de côté.':'Activate the yeast as directed on its packet using part of the water kept aside.',note:''}]:[]),
             ...(kneadingNow ? [] : addingNow ? mixSequence.slice(mixAddFrom) : mixSequence),
             {bold:dryRolledDough(styleKey, hydration)&&mixerType!=='no_knead'?(l==='fr'?'Pétrissez 10 à 12 min, en rassemblant la pâte à la main au besoin.':'Knead 10–12 min, pressing the dough together by hand when needed.'):mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
