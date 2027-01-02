@@ -8,6 +8,36 @@ export function starterBuild(requiredGrams: number, maximumGrams: number, ratio:
   return {seed, flour, water:flour, total:seed + 2 * flour, keep};
 }
 
+/** What an earlier feed leaves in the jar beyond what the next feed takes (round 157, owner 2 Jan 2027). */
+export const FEED_SPARE_G = 20;
+export type FeedGrams = { seed: number; flour: number; water: number; total: number; keep: number };
+const FEEDS = ['refresh', 'intermediate_refresh', 'pre_mix'];
+/** Round 157 (owner; Jonas: 342 g made, 57 g of it used, the same again the next day): the grams of each feed of a plan.
+ *  Only the last feed before the mix builds the levain (`starterBuild`); each earlier one makes what the next feed takes
+ *  and FEED_SPARE_G more, so the jar always keeps some. Amounts only: ratios, times and rises are the plan's. `left`:
+ *  what the feed already done before this one left in the jar: never asked for more (the same total, a little more flour
+ *  and water). */
+export function feedBuild(events: ReadonlyArray<{ kind: string; time: Date | number; feedingRatio?: number }> | null | undefined, at: Date | number, mix: Date | number | null | undefined,
+  mid: number, max: number, ratio: number, left = Infinity) {
+  const own = (events ?? []).find(e => FEEDS.includes(e.kind) && +e.time === +at);
+  const later = (events ?? []).filter(e => FEEDS.includes(e.kind) && +e.time > +at && (mix == null || +e.time <= +mix)).sort((a, b) => +a.time - +b.time);
+  const size = (need: number, r: number) => { const seed = Math.max(5, Math.ceil((need + FEED_SPARE_G) / (0.9 * (1 + 2 * r)))); return { seed, flour: seed * r, water: seed * r, total: seed + 2 * seed * r, keep: FEED_SPARE_G }; };
+  const last = later.at(-1);
+  let build = starterBuild(mid, max, last ? last.feedingRatio ?? ratio : own?.feedingRatio ?? ratio);
+  if (last) for (const e of [...later.slice(0, -1).reverse(), own ?? { feedingRatio: ratio }]) build = size(build.seed, e.feedingRatio ?? ratio);
+  if (build.seed > left && left >= 5) { const flour = Math.round((build.total - left) / 2); build = { ...build, seed: left, flour, water: flour, total: left + 2 * flour }; }
+  return build;
+}
+
+/** What a feed made, less what stays on the jar and utensils. */
+export const feedLeft = (made: { seed: number; flour: number }) => Math.floor(0.9 * (made.seed + 2 * made.flour));
+/** A plan made after a feed that only fed the next one: the jar must hold the dough's levain when no feed is left, and near
+ *  enough starter for the next feed (at most a quarter more flour for the same starter). */
+export function jarHolds(events: ReadonlyArray<{ kind: string; time: Date | number; feedingRatio?: number }>, after: number, mix: Date | number, mid: number, max: number, ratio: number, left: number): boolean {
+  const next = events.filter(e => FEEDS.includes(e.kind) && +e.time > after && +e.time <= +mix).sort((a, b) => +a.time - +b.time)[0];
+  return next ? feedBuild(events, next.time, mix, mid, max, ratio).seed <= left * 1.25 : mid <= left;
+}
+
 /** A levain feed given a second time is a third larger: the plan after it may raise the levain (round 127). */
 export const REFEED_SHARE = 4 / 3;
 

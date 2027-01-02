@@ -2,7 +2,7 @@
 import Chevron from './Chevron';
 import { YeastTypeButton } from './YeastChoice';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
-import { madeLevain, starterBuild, finalFeedRatio, starterFeedLabelFor } from '../utils/starterBuild';
+import { madeLevain, starterBuild, finalFeedRatio, starterFeedLabelFor, type FeedGrams } from '../utils/starterBuild';
 import { peakAround } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
 import type { StarterEvent } from './SchedulePicker';
@@ -82,6 +82,7 @@ interface RecipeOutputProps extends WaterSettingsProps {
   jarClash?: string | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
+  feedGrams?: (at: number) => FeedGrams | undefined;
   mixingTime?: Date;
   feedTime?: Date | null;
   feed2Time?: Date | null;
@@ -284,7 +285,7 @@ function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
     : (fr ? `Gardez le reste dans le bocal (${grams}) pour la prochaine fois` : `Keep the rest in the jar (${grams}) for next time`);
 }
 function StarterPrepCard({
-  sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, jarClash, jarSteps, mixingTime,
+  sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, jarClash, jarSteps, feedGrams, mixingTime,
   starterPeakTime, planningMode, usingPeak2,
   feedRatio, starterLocation, locale, simple = false, timesOnPlan = false,
 }: {
@@ -298,6 +299,7 @@ function StarterPrepCard({
   jarClash?: string | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
+  feedGrams?: (at: number) => FeedGrams | undefined;
   mixingTime?: Date;
   feedTime?: Date | null;
   feed2Time?: Date | null;
@@ -341,7 +343,7 @@ function StarterPrepCard({
     // both bakes (one number per feed).
     const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
       : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
-    const {seed, flour, water, total} = jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+    const {seed, flour, water, total} = jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? (at && feedGrams?.(+at)) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
     const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
       : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
     if (noScale) {
@@ -365,7 +367,7 @@ function StarterPrepCard({
     if (sharedStarterFeed && at && +at === sharedStarterFeed.at) return sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water;
     const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
       : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
-    return (jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio)).total;
+    return (jar ? starterBuild(jar.mid, jar.max, ratio) : madeAt(at) ?? (at && feedGrams?.(+at)) ?? starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio)).total;
   }
   /** The shared feed's own parts (the sum of both doughs' builds). */
   const sharedParts = (note: SharedFeedNote) => noScale
@@ -525,7 +527,7 @@ function StarterPrepCard({
 export default function RecipeOutput({ coolNote, overnightNote,
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
-  starterEvents, sharedStarterFeed, jarClash, jarSteps, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
+  starterEvents, sharedStarterFeed, jarClash, jarSteps, feedGrams, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
   entryNote = null, onGramsChange, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
@@ -1232,7 +1234,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
             starterEvents={starterEvents}
             sharedStarterFeed={sharedStarterFeed}
             jarClash={jarClash}
-            jarSteps={jarSteps}
+            jarSteps={jarSteps} feedGrams={feedGrams}
             mixingTime={mixingTime}
             feedTime={feedTime}
             feed2Time={feed2Time}

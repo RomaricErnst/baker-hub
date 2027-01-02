@@ -17,7 +17,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withFirstRiseFloor, withScheduleMemo, briocheRiseShare, EVENING_BRIOCHE, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { divisionMinutesFor, withFirstRiseFloor, withScheduleMemo, briocheRiseShare, EVENING_BRIOCHE, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -272,6 +272,8 @@ interface SchedulePickerProps extends WarmupInputs {
    *  sheet names their oven time with the clash, and its suggestions avoid it (round 4). */
   /** A bake time the page offers in one tap (round 131): taken as if the baker had picked it. */
   askBake?: number | null;
+  /** Round 157: the later bedtime offered beside a brioche's short rise was accepted on the page. */
+  askBed?: boolean;
   onBakeAsked?: () => void;
   ovenShare?: {others: OvenUse[]; leadMin: number; busyMin: number; ovenType: string | null};
   /** The baker kept a bake time that shares the oven: the page asks nothing more about it. */
@@ -391,6 +393,8 @@ interface SchedulePickerProps extends WarmupInputs {
   /** Round 149 (owner, 1 Jan 2027; Erik: shown ready 4–7pm, used at 3pm): the peak the page shows for the last feed when it
    *  was given a second time (`secondFeedPeak`): every reading of that feed's rise uses it. Absent: the model's own, as before. */
   secondFeedPeakAt?: number;
+  /** Round 157: whether the jar, after a recorded feed that only fed the next one, holds what this plan takes from it. */
+  jarHolds?: (events: StarterEvent[], mix: Date) => boolean;
   onStarterLocationChange?: (loc: 'rt' | 'fridge') => void;
   onPlanningModeChange?: (mode: 'last_fed' | 'know_peak') => void;
   onLastFedTimeChange?: (t: Date | null) => void;
@@ -1097,7 +1101,7 @@ export type AutomaticCommercialPlan =
  * instead unless the E1 plan has no more of them and no more wake-ups (23:00–06:00): E1 never adds a night step. A plan
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
-  return withScheduleMemo(() => automaticCommercialPlanSearch(c, currentBlocks, et, overrides));
+  return withScheduleMemo(() => wholeShaping(automaticCommercialPlanSearch(c, currentBlocks, et, overrides), c, currentBlocks, et, overrides));
 }
 /** TRIAL (30 Dec 2026, owner): a brioche whose morning is too short for its rise starts early enough the day before to be chilled
  *  and shaped before bed (utils.ts eveningBrioche); the latest such start. Else the plan found stands. */
@@ -1213,16 +1217,57 @@ function batchesClearOfNight(c: CommercialPlanContext, currentBlocks: Availabili
     if (!v.valid) continue;
     const now = night(start);
     if (now.night >= was.night || now.deep > was.deep) continue;
-    const times = { ...plan.times, start };
-    if (plan.kind === 'preferment') {
-      const r = plan.chosen.result;
-      const chosen = r.found ? { ...plan.chosen, result: { ...r, candidate: { ...r.candidate, times: { ...r.candidate.times, start } } } } : plan.chosen;
-      return { ...plan, times, chosen } as AutomaticCommercialPlan;
-    }
-    if (plan.kind === 'direct') return { ...plan, times, result: { ...plan.result, mixHBF: (+et - +start) / 3600000 } } as AutomaticCommercialPlan;
-    return plan;
+    return startedAt(plan, start, et);
   }
   return plan;
+}
+/** The same plan, kneaded at another time. */
+function startedAt(plan: AutomaticCommercialPlan, start: Date, et: Date): AutomaticCommercialPlan {
+  const times = { ...plan.times, start };
+  if (plan.kind === 'preferment') {
+    const r = plan.chosen.result;
+    const chosen = r.found ? { ...plan.chosen, result: { ...r, candidate: { ...r.candidate, times: { ...r.candidate.times, start } } } } : plan.chosen;
+    return { ...plan, times, chosen } as AutomaticCommercialPlan;
+  }
+  return plan.kind === 'direct' ? { ...plan, times, result: { ...plan.result, mixHBF: (+et - +start) / 3600000 } } as AutomaticCommercialPlan : plan;
+}
+/** Round 157 (owner, 2 Jan 2027): baguettes are divided, pre-shaped, rested and shaped in 30 minutes (STYLE_DIVISION_MIN). Where
+ *  the knead found leaves only 15, it starts a quarter of an hour earlier when that gives the 30 and costs nothing else:
+ *  clear of the busy times, no more night steps, the same fridge trips, the dough out at the same time. Else it stands. */
+function wholeShaping(found: AutomaticCommercialPlan, c: CommercialPlanContext, blocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
+  if (c.styleKey !== 'baguette' || !found.times || c.execution || c.completedMixAt !== undefined || c.exitLeadMin !== undefined || overrides.mix !== undefined) return found;
+  const read = (start: Date) => buildSchedule(start, et, blocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, undefined, c.planLadder);
+  const now = read(found.times.start), own = divisionMinutesFor(c.numItems, c.styleKey);
+  if ((now.divisionMinutes ?? own) >= own || now.availabilityConflicts?.length || now.preparationInvalid) return found;
+  const prefHours = found.times.prefHours ?? 0, start = new Date(+found.times.start - 900000);
+  if (+start - prefHours * 3600000 < earliestQuarterStart(c.now)) return found;
+  const next = read(start), out = (s: ScheduleResult) => +(s.coldRetard2End ?? s.coldRetardEnd ?? 0);
+  const night = (s: ScheduleResult, at: Date) => newNightHandsOn([...(s.availabilityActions ?? []), ...(prefHours > 0 ? [{ id: 'preferment', at: new Date(+at - prefHours * 3600000) }] : [])], blocks);
+  const was = night(now, found.times.start), then = night(next, start);
+  if ((next.divisionMinutes ?? own) < own || next.availabilityConflicts?.length || next.preparationInvalid || then.length > was.length
+    || then.filter(x => isDeepNight(x)).length > was.filter(x => isDeepNight(x)).length
+    || fridgeSpellCount(next) !== fridgeSpellCount(now) || Math.abs(out(next) - out(now)) > 900000) return found;
+  const inFridge = found.times.inFridge ?? (found.kind === 'preferment' ? found.inFridge : c.prefInFridge);
+  return validateScheduleCandidate(commercialPlanInput(c, blocks, inFridge, start, et, found.kind === 'preferment' ? c.prefermentType : 'none'), { start, bake: et, prefHours }).valid
+    ? startedAt(found, start, et) : found;
+}
+/** Round 157 (owner, 2 Jan 2027; Pierre, Sam: a brioche with no good plan for half an hour of bedtime): the nearest later
+ *  bedtime on the last night before the bake, up to an hour, that gives a brioche a plan clear of the busy times with its
+ *  whole rise. The baker's own hours stay the limit: this is an offer, for that night only. Null: nothing to offer. */
+export function laterBedtime(c: CommercialPlanContext, blocks: AvailabilityBlock[], et: Date): { start: Date; bed: Date; blocks: AvailabilityBlock[] } | null {
+  if (c.styleKey !== 'brioche' || c.execution || c.completedMixAt !== undefined || c.exitLeadMin !== undefined) return null;
+  const night = blocks.filter(b => bedtimeBlock(b) && +b.from > c.now && +b.to <= +et).sort((x, y) => +y.from - +x.from)[0];
+  if (!night) return null;
+  for (let q = 1; q <= 4; q++) {
+    const bed = new Date(+night.from + q * 900000), at = blocks.map(b => b === night ? { ...b, from: bed } : b);
+    if (blocks.some(b => b !== night && +b.from < +bed && +b.to > +night.from)) return null;
+    const start = automaticCommercialPlan(c, at, et, {}).times?.start;
+    if (!start) continue;
+    const s = buildSchedule(start, et, at, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, undefined, c.planLadder);
+    if (s.availabilityConflicts?.length || s.preparationInvalid || (!s.eveningShaped && softRiseCut({ exit: s.coldRetard2End ?? s.coldRetardEnd, start, bake: et, styleKey: c.styleKey, kitchenTemp: c.kitchenTemp, preheatMin: c.preheatMin, mixerType: c.mixerType, numItems: c.numItems, mixingBatches: c.mixingBatches, planLadder: c.planLadder ?? 'hot' }))) continue;
+    if (validateScheduleCandidate(commercialPlanInput(c, at, false, start, et, 'none'), { start, bake: et, prefHours: 0 }).valid) return { start, bed, blocks: at };
+  }
+  return null;
 }
 function automaticCommercialPlanE1(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const {styleKey,kitchenTemp,fridgeTemp,preheatMin,flourStrength,prefermentType,poolishStorage,execution,completedMixAt}=c;
@@ -2541,7 +2586,7 @@ function nextTask(fn: () => void) {
 let leavingRatio: { ratio: 1 | 2 | 4 | 5 | 10; start: number; bake: number } | null = null;
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
 let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
-function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+function FermentedSchedulePicker({ cover, secondFeedPeakAt, jarHolds, askBake = null, askBed = false, onBakeAsked, madeForLine, longBulk = false, onLongBulkChange, onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, remainingRule, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, servedAt, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -7993,7 +8038,7 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
     const allBatchPeaksUsable=planningMode!=='know_peak'||!validation.schedule?.batchMixWindows||!!result?.peakTime&&validation.schedule.batchMixWindows.every(batch=>knownPeakMixUsable(batch.start,result.peakTime!,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey)));
     // Round 115: a preference pass (coolBulkPreferenceG) looks only for a plan that runs this share of its bulk.
     const enoughBulk=bulkShareFloorRef.current==null||!styleKey||!validation.schedule||warmBulkShare(validation.schedule,solverBulkFactor())>=bulkShareFloorRef.current-1e-6&&(!overnightRiseRef.current||overnightRise(validation.schedule));
-    const valid=validation.valid&&allBatchPeaksUsable&&enoughBulk;
+    const valid=validation.valid&&allBatchPeaksUsable&&enoughBulk&&(!jarHolds||jarHolds(events,probe.start));
     const message=valid?null:isTimeBlocked(candidateBake,candidateBlocks)
       ?(isFr?'La cuisson tombe pendant une indisponibilité. Décalez la cuisson ou ajustez vos disponibilités.':'Your bake falls during an unavailable period. Change your baking time or availability.')
       // No plan at all is not "a past preparation moved" (its empty events only fail the history check; round 7 Task 4).
@@ -9777,6 +9822,16 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
     if(!candidate.assistance)onReady?.();
     return true;
   };
+  // Round 157 (owner): a brioche that clears the baker's sleep with a bedtime up to an hour later says so first.
+  const bedPending=styleKey==='brioche'&&eatTimeSet&&!currentCandidateValid&&!execution&&completedMixAt===undefined;
+  const bedOffer=useMemo(()=>{try{return bedPending||askBed?laterBedtime(planCtx(),uncovered(repairBlocks),pendingEatTime):null;}catch{return null;}},
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [bedPending,askBed,+pendingEatTime,JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label])),kitchenTemp,preheatMin,mixerType,numItems,mixingBatches,Math.floor(Date.now()/900000)]);
+  const applyBed=()=>!!bedOffer&&applySuggestedTarget({start:bedOffer.start,bake:new Date(pendingEatTime),prefHours:0,blocks:bedOffer.blocks});
+  const bedShape=bedOffer?buildSchedule(bedOffer.start,pendingEatTime,bedOffer.blocks,kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,false,1,undefined,planLadder).divideBallTime:null;
+  useEffect(()=>{if(!askBed)return;applyBed();onBakeAsked?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[askBed]);
   const staleChoiceLine=staleChoice===+pendingEatTime?<p data-stale-choice style={{margin:'0 0 8px',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{STALE_DRAFT_REASON[isFr?'fr':'en']}</p>:null;
   const previewStarter='probe' in currentCandidate?currentCandidate.probe.result:null;
   const timelineStarterEvents=displayStarterEvents.length?displayStarterEvents:(previewStarter?.starterEvents??[]);
@@ -10061,7 +10116,8 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
     return isFr?`Votre levain ne serait pas prêt\u00a0: il culmine vers ${fmtCardDT(new Date(Math.round(peak/900000)*900000),isFr)}.`:`Your starter would not be ready: it peaks around ${fmtCardDT(new Date(Math.round(peak/900000)*900000),isFr)}.`;})();
   const simpleDecision=eatTimeSet&&starterDescribed&&!currentCandidateValid&&(mode==='simple'||inputsOnly?(simpleSuggestion||simpleOnlyFridgeClash||customDecision||simpleConflicts.length>0):customDecision)
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
-        {clashHeading?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{clashHeading}</p>
+        {bedOffer?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{isFr?`Pour cuire à ${fmtCardHM(pendingEatTime,true)}, la brioche se façonne la veille, après votre heure de coucher.`:`To bake at ${fmtCardHM(pendingEatTime,false)}, the brioche is shaped the evening before, after your bedtime.`}</p>
+          :clashHeading?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{clashHeading}</p>
           :<p style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{simpleDecisionSentence}</p>}
         {staleChoiceLine}
         {simpleConflicts.length>1&&<details data-clash-steps style={{margin:'-6px 0 4px'}}>
@@ -10077,6 +10133,10 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
         {isSourdough&&!feedFreeSeenRef.current&&simpleConflicts.some(conflict=>conflict.action.id==='starter-feed')&&<p data-no-home-cadence style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{isFr
           ?`À ${fmtCardHM(pendingEatTime,true)}, chaque plan prévoit un rafraîchi pendant vos indisponibilités.`
           :`At ${fmtCardHM(pendingEatTime,false)}, every plan puts a feed in your busy times.`}</p>/* round 61 (item 14): the bake it is about, so the free options below it never read as a contradiction */}
+        {bedOffer&&<button type="button" className="bh-plan-option" data-simple-bed={+bedOffer.bed} style={optionCard} onClick={()=>{applyBed();}}>
+          <strong style={{display:'block'}}>{isFr?`Vous coucher à ${fmtCardHM(bedOffer.bed,true)}`:`Go to bed at ${fmtCardHM(bedOffer.bed,false)}`}</strong>{' '}
+          <small style={{display:'block',fontWeight:400}}>{isFr?`Façonner ${dayClock(bedShape!,'fr')} · cuisson inchangée`:`Shape ${dayClock(bedShape!,'en')} · same bake time`}</small>
+        </button>}
         {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{const from=new Date(pendingEatTime);if(applySuggestedTarget(simpleSuggestion))setSimpleMoved({from,to:+simpleSuggestion.bake});}}>
           {(()=>{
             // Every option names its bake time; a moved mix is said with it, once (round 26, B2):

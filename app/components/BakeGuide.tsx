@@ -8,7 +8,7 @@ import { flourProductName } from '../lib/flourGuidance';
 import { prefermentFlourByPart } from '../utils/recipeStages';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
 import StarterDestinations, { type StarterDestination } from './StarterDestinations';
-import { REFEED_SHARE, starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
+import { REFEED_SHARE, starterBuild, starterFeedLabelFor, type FeedGrams } from '../utils/starterBuild';
 import BottomActions from './BottomActions';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import { SECONDARY_CTA } from '../lib/navButtons';
@@ -240,6 +240,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sharedStarterFeed?: { at: number; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number }; dests?: StarterDestination[] } | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
+  /** Round 157: the grams of each feed of this bake's own chain (feedBuild). */
+  feedGrams?: (at: number) => FeedGrams | undefined;
   /** Round 107: when another live sourdough bake's plan has the jar out of the fridge (jarOutSpans). */
   jarOut?: readonly { name: string; from: number; until: number }[] | null;
   onMixTimeChange?: (at: number) => void;
@@ -1469,7 +1471,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixStarted,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,feedGrams,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixStarted,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule: plannedSchedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -3474,7 +3476,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         // One jar (round 66): a jar feed before the shared one has the leading bake's amounts, on both bakes.
         const jarNeed = feeding && !shared && sharedStarterFeed?.jarNeed && +event.time < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
           : feeding && jarSteps && +event.time < jarSteps.before ? jarSteps.need : null;
-        const own = jarNeed ? starterBuild(jarNeed.mid, jarNeed.max, eventRatio) : starterBuild(bgSdMid, feedMaximum, eventRatio);
+        const own = jarNeed ? starterBuild(jarNeed.mid, jarNeed.max, eventRatio) : feedGrams?.(+event.time) ?? starterBuild(bgSdMid, feedMaximum, eventRatio);
         // Round 53: a done feed keeps the amounts it was done with (the recipe's levain may move after it).
         const record = feeding ? feedRecordOf(event) : undefined;
         const eventSeed = shared?.seed ?? record?.seed ?? own.seed, eventPart = shared?.flour ?? record?.flour ?? own.flour;
