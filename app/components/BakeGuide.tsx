@@ -2315,7 +2315,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? (guideMark.step === coolStep ? coolingFrom(Date.now()) : null) ?? 0 : 0;
   // Round 55 (Bangkok): inside a mix that starts with an autolyse, once the starter (or yeast) and salt go in, the bar names
   // that moment ("Now: Add starter and salt · 12:00pm" / « Maintenant : Levain et sel · 12h00 ») until the mix ends.
-  const addYeastTitle = isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : !finalDoughYeast && isBiga ? (l === 'fr' ? 'Biga et sel' : 'Add biga and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt');
+  const addYeastTitle = isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : !finalDoughYeast && isBiga ? (l === 'fr' ? 'Biga et sel' : 'Add biga and salt') : !finalDoughYeast && poolishFirst ? (l === 'fr' ? 'Ajouter le sel' : 'Add salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt');
   /** Round 150: when the yeast (or starter) and salt go in after a flour-and-water rest inside the mix (one batch). */
   const restAddAt = !autolyseAction && restInMix && mixRestMin > 0 && !oilFirst && (schedule.mixingBatches ?? 1) <= 1 && mixFinishAction && +mixFinishAction.at - +displayedMixTime >= 15 * 60000 ? +mixFinishAction.at : null;
   const mixSub = (() => {

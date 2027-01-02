@@ -35,7 +35,7 @@ for(const locale of ['en','fr'])test(`${locale}: an entered poolish yeast re-tim
  const pref=fineTune.locator('[data-pref-yeast-override] input'),final=fineTune.locator('[data-yeast-override] input');
  await expect(fineTune.locator('[data-yeast-heading]')).toHaveText(L(fr,'Yeast · instant dry','Levure · instantanée'));
  await expect(fineTune.locator('[data-pref-yeast-override] [data-finetune-row] [data-finetune-label]')).toHaveText(L(fr,'In the poolish','Dans le poolish'));
- await expect(fineTune.locator('[data-yeast-override] [data-finetune-label]')).toHaveText(L(fr,'In the final dough','Dans la pâte finale'));
+ await expect(fineTune.locator('[data-yeast-override] [data-finetune-label]')).toHaveText(L(fr,'In all','Au total'));
  for(const box of [pref,final]){await expect(box).toHaveValue('');await expect(box).toHaveAttribute('placeholder',fr?/^0,\d+ · auto$/:/^0\.\d+ · auto$/);}
  await expect(pref).toHaveAttribute('aria-label',L(fr,'Poolish yeast, % of the poolish flour, instant dry','Levure du poolish, % de la farine du poolish, levure sèche instantanée'));
  await expect(fineTune.getByText(L(fr,'We calculate both for your plan. Enter your own and the timing follows; the poolish amount is a % of its own flour.','Nous les calculons pour votre planning. Saisissez les vôtres, les horaires suivent ; celle du poolish est en % de sa propre farine.'),{exact:true})).toBeVisible();

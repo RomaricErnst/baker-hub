@@ -51,8 +51,9 @@ test('storage fixed to room: the poolish holds its peak dose, the final dough it
  // 2.3 → 2.07 g (one more figure so the stages add up to the whole dough).
  // Round 113 (part 3): the baguettes' 30-minute shaping, 2.04 → 1.99 g (tests/poolish-peak.test.cjs), shown "2 g".
  // Round 114: the weight stands before the name.
- await expect(finalDough(page)).toContainText(/\D2\s?gFresh yeast/);
- await expect(page.locator('[data-whole-dough]')).toContainText('2.2 g'); // 0.2 + 2 g (was 2.5 g)
+ // Round 153 (owner): the poolish's yeast counts in the total: 0.2 + 1.8 = 2 g (was 0.2 + 2 = 2.2 g).
+ await expect(finalDough(page)).toContainText(/1\.8\d?\s?gFresh yeast/);
+ await expect(page.locator('[data-whole-dough]')).toContainText(/\D2(\.0)?\s?g/);
  const s=await stored(page);
  expect(s.prefGoesInFridge).toBe(false);expect(s.prefOffsetH).toBe(11.25);expect(s.prefermentFlourPct).toBe(20);
  // The knead method adds that yeast (20 Nov 2026 round 6, Thomas: it was listed, never added in the steps).

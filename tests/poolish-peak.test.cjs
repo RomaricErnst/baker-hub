@@ -40,15 +40,16 @@ const nights=[19,20,21,22].map(day=>({label:'night',from:d(`2026-11-${day}T22:00
 const thomasPlan=()=>utils.buildSchedule(d('2026-11-21T17:15'),d('2026-11-22T09:00'),nights,20,45,'hand','baguette',2,1,false);
 const thomas=(hours,inFridge=false,plan=thomasPlan())=>utils.calculateRecipe('baguette','home_oven_stone_bread',2,250,20,'normal',plan,6,'fresh','custom','hand',undefined,undefined,undefined,{flour1:'bread',flour2:null,ratio1:100},'poolish',null,20,undefined,undefined,false,undefined,inFridge,undefined,hours);
 
-test('Thomas: an 11 h room-temperature poolish holds its own peak dose, the final dough its own yeast',()=>{
+test('Thomas: an 11 h room-temperature poolish holds its own peak dose, the final dough the rest of the need',()=>{
  const r=thomas(11),pf=r.preferment;
  // Before (main, #137): 0.161 g fresh in the poolish and 0.539 g in the final dough (0.70 g, the leavening
  // top-up's total). Yeast model: the poolish dose of an 11 h poolish at 20 °C, the final dough the direct need
  // of the dough's own path (Modernist's poolish doughs add about that much).
- assert.equal(pf.prefFlour,57);assert.equal(r.flour,287);
- assert.ok(Math.abs(pf.prefYeastGrams-0.1647)<0.001,`poolish ${pf.prefYeastGrams}`);   // Phase 2 0.2116 (M_p 0.83 → 0.70, 20 Nov 2026)
- assert.ok(Math.abs(pf.finalYeastGrams-r.yeast.convertedGrams)<0.002,'final dough = the direct need of its path');   // convertedGrams is rounded to 0.001 g on its own
- assert.ok(Math.abs(pf.finalYeastGrams-1.986)<0.01,`final ${pf.finalYeastGrams}`);   // round 113: 30-minute shaping, 2.043 → 1.986; round 8 (flour, 21 Nov 2026): no second ÷ 0.9 for the bread flour at a fixed plan, 2.271 → 2.043;   // Phase 2 2.589; Phase 3 2.211; round 7 (D4): out at 6:15Z, not 6:00Z (baguette apprêt ≤ 2 h at 20 °C), a shorter warm tail
+ assert.equal(pf.prefFlour,58);assert.equal(r.flour,288);
+ assert.ok(Math.abs(pf.prefYeastGrams-0.1676)<0.001,`poolish ${pf.prefYeastGrams}`);   // Phase 2 0.2116 (M_p 0.83 → 0.70, 20 Nov 2026)
+ // Round 153 (owner, 2 Jan 2027): the poolish's yeast is part of the need, the final dough gets the rest.
+ assert.ok(Math.abs(pf.finalYeastGrams+pf.prefYeastGrams-r.yeast.convertedGrams)<0.002,'the two add up to the need of the path');   // convertedGrams is rounded to 0.001 g on its own
+ assert.ok(Math.abs(pf.finalYeastGrams-1.822)<0.01,`final ${pf.finalYeastGrams}`);   // round 153: less the poolish's 0.165 g; round 113: 30-minute shaping, 2.043 → 1.986; round 8 (flour, 21 Nov 2026): no second ÷ 0.9 for the bread flour at a fixed plan, 2.271 → 2.043;   // Phase 2 2.589; Phase 3 2.211; round 7 (D4): out at 6:15Z, not 6:00Z (baguette apprêt ≤ 2 h at 20 °C), a shorter warm tail
  assert.ok(Math.abs(pf.finalYeastGrams-3*pf.finalYeastGramsIDY)<1e-12);
  assert.ok(Math.abs(data.poolishPeakHours(pf.prefYeastGramsIDY/pf.prefFlour*100,false,20,6,{massG:pf.prefFlour+pf.prefWater})-11)<1e-6,'it peaks at the mix');
  assert.equal(pf.pastPeak,undefined);

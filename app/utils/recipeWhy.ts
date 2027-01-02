@@ -69,7 +69,7 @@ export function recipeWhyRows(i: WhyInput): WhyRow[] {
       : `${i.temp(i.kitchenC)} and ${planHours(i.planH)} from mixing to baking${i.fridgeH >= 0.25 ? `, ${planHours(i.fridgeH)} of it in the fridge` : ''}`)
     : null;
   if (i.yeast?.kind === 'commercial' && timing) {
-    const lead = i.yeast.amount ? (fr ? `Levure ${i.yeast.amount}` : `Yeast ${i.yeast.amount}`) : (i.preferment?.type === 'biga' ? (fr ? 'Levure, biga comprise' : 'Yeast, biga included') : fr ? 'Levure de la pâte finale' : 'Final dough yeast');
+    const lead = i.yeast.amount ? (fr ? `Levure ${i.yeast.amount}` : `Yeast ${i.yeast.amount}`) : (i.preferment?.type === 'biga' ? (fr ? 'Levure, biga comprise' : 'Yeast, biga included') : fr ? 'Levure, poolish compris' : 'Yeast, poolish included');
     rows.push({ key: 'yeast', lead, text: fr ? `Pour ${timing}.` : `For ${timing}.` });
   } else if (i.yeast?.kind === 'levain' && timing) {
     const why = i.yeast.source === 'baker' ? (fr ? 'Votre choix' : 'Your choice')

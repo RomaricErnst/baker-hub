@@ -3031,7 +3031,7 @@ export default function Home() {
         if(!used||!next||used.prefFlour!==next.prefFlour||used.prefWater!==next.prefWater)return execution.recipe;
         // Round 113: a poolish made late keeps the yeast it was made with; the final dough's follows the plan (it kept the
         // whole earlier recipe, so the final dough was dosed for a mix that had moved).
-        if(Math.abs(used.prefYeastGrams-next.prefYeastGrams)>=0.0005)return {...calculated,preferment:withMadeYeast(next,used,execution.method,calculated.yeast)};
+        if(Math.abs(used.prefYeastGrams-next.prefYeastGrams)>=0.0005)return {...calculated,preferment:withMadeYeast(next,used,calculated.yeast)};
       }
       return calculated;
     } catch {
@@ -3829,7 +3829,7 @@ export default function Home() {
    *  (the rule `recipe` follows before the mix). */
   const freshDoughFor=(fact:BakeExecution,plan:ScheduleResult,mix:number):NonNullable<typeof recipe>|null=>{
     const next=formulaRecipeFor(fact,plan,fact.method==='none'?0:(mix-fact.actualAt)/3600000),made=fact.recipe.preferment;
-    return next&&!next.protocolIssue?{...next,...(next.preferment&&made?{preferment:withMadeYeast(next.preferment,made,fact.method,next.yeast)}:{})}:null;
+    return next&&!next.protocolIssue?{...next,...(next.preferment&&made?{preferment:withMadeYeast(next.preferment,made,next.yeast)}:{})}:null;
   };
   /** A dough mixed at `at`, with what is in the bowl. The shapes tried: the plan's own, then an entered amount's for this
    *  time. Steps ticked since keep their times (R2). */
@@ -9278,7 +9278,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
-                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
+                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined} trayCm={trayGiven}
                   onAddBalls={ballsShaped&&!canReshape?undefined:count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
@@ -9779,9 +9779,9 @@ export default function Home() {
                       })()}
                       {!prefIssue&&prefYeastClearedLine(pref)}
                     </div>;
-                    const shownPct = yeastPctOverride!==undefined ? yeastPctOverride*conversion : planReady ? (pref==='biga'&&recipe&&recipe.flour>0?(recipeYeastTotal(recipe)??0)/recipe.flour*100:recipe?.yeast?.convertedPct) : undefined;
-                    // Round 151: with a biga the amount is the whole dough's, so it is never less than the biga holds.
-                    const leastDough = pref==='biga'&&recipe?.preferment&&recipe.flour>0 ? Math.max(0.02,Math.ceil(recipe.preferment.prefYeastGramsIDY/recipe.flour*1e4*conversion-1e-6)/100/conversion) : 0.02;
+                    const shownPct = yeastPctOverride!==undefined ? yeastPctOverride*conversion : planReady ? (pref&&recipe&&recipe.flour>0?(recipeYeastTotal(recipe)??0)/recipe.flour*100:recipe?.yeast?.convertedPct) : undefined;
+                    // Rounds 151, 153: with a poolish or biga the amount is the whole dough's, so it is never less than that holds.
+                    const leastDough = pref&&recipe?.preferment&&recipe.flour>0 ? Math.max(0.02,Math.ceil(recipe.preferment.prefYeastGramsIDY/recipe.flour*1e4*conversion-1e-6)/100/conversion) : 0.02;
                     const yeastName = (localName(YEAST_TYPES[yeastType]) ?? yeastType).toLowerCase();
                     const entryIssue = yeastEntryIssue && eatTime && yeastEntryIssue.bakeAt===+eatTime ? yeastEntryIssue : null;
                     // Round 7 (owner): the box is empty until the baker types; it reads "Auto", or the
@@ -9820,8 +9820,8 @@ export default function Home() {
                       ? (lessDough?(fr?'Les horaires suivent cette quantité : moins de levure, pousse plus longue.':'Your timing follows this amount: less yeast, longer rise.'):(fr?'Les horaires suivent cette quantité.':'Your timing follows this amount.'))
                       : (fr?'Nous la calculons pour votre planning. Saisissez la vôtre, les horaires suivent.':'We calculate it for your plan. Enter your own and the timing follows.');
                     return <div style={{marginBottom:18}}>{prefRow}<div data-yeast-override>
-                      <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16}}><span data-finetune-label style={{minWidth:0}}>{pref==='biga'?(fr?'Au total':'In all'):pref?(fr?'Dans la pâte finale':'In the final dough'):yeastRowLabel(yeastType,fr)}</span>
-                        <UnitInput decimal suffix="%" width={120} label={pref==='biga'?(fr?`Levure au total, biga comprise, % de farine, ${yeastName}`:`Yeast in all, biga included, % of flour, ${yeastName}`):pref?(fr?`Levure de la pâte finale, % de farine, ${yeastName}`:`Final dough yeast, % of flour, ${yeastName}`):fr?`Levure, % de farine, ${yeastName}`:`Yeast, % of flour, ${yeastName}`} key={`yeast:${locale}`} defaultValue={entryIssue?formatDecimal(entryIssue.shownPct,fr):yeastPctOverride!==undefined&&shownPct!==undefined?formatDecimal(Math.round(shownPct*1000)/1000,fr):''} placeholder={autoPctPlaceholder(autoPct,fr)}
+                      <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16}}><span data-finetune-label style={{minWidth:0}}>{pref?(fr?'Au total':'In all'):yeastRowLabel(yeastType,fr)}</span>
+                        <UnitInput decimal suffix="%" width={120} label={pref?(fr?`Levure au total, ${pref==='biga'?'biga comprise':'poolish compris'}, % de farine, ${yeastName}`:`Yeast in all, ${prefName} included, % of flour, ${yeastName}`):fr?`Levure, % de farine, ${yeastName}`:`Yeast, % of flour, ${yeastName}`} key={`yeast:${locale}`} defaultValue={entryIssue?formatDecimal(entryIssue.shownPct,fr):yeastPctOverride!==undefined&&shownPct!==undefined?formatDecimal(Math.round(shownPct*1000)/1000,fr):''} placeholder={autoPctPlaceholder(autoPct,fr)}
                           aria-describedby={entryIssue?'bh-yeast-entry-note':undefined}
                           onBlur={e=>{
                             // An empty box is the calculated amount again: the statement goes, the recipe follows (round 8, bug 1).
@@ -9845,7 +9845,7 @@ export default function Home() {
                         const calcShown=calcYeast?.idyPct!==undefined?Math.round(calcYeast?.idyPct*conversion*1000)/1000:null;
                         const suggested=check.reason!=='time'&&check.suggestedShownPct!==null&&sameGrams(check.suggestedShownPct,calcShown,recipe?.flour)?null:check.suggestedShownPct;
                         const lim=entryIssue.clampedFrom!==undefined?Math.round((entryIssue.clampedFrom>entryIssue.shownPct?2:leastDough)*conversion*1000)/1000:null;
-                        const clampLine=lim!==null&&entryIssue.clampedFrom!==undefined?pref==='biga'&&entryIssue.clampedFrom<entryIssue.shownPct?(fr?`La biga en contient déjà plus que ${pctText(entryIssue.clampedFrom)}. `:`The biga alone holds more than ${pctText(entryIssue.clampedFrom)}. `):(fr?`${pctText(entryIssue.clampedFrom)} ${entryIssue.clampedFrom>entryIssue.shownPct?'dépasse':'est sous'} ce que ce champ accepte (${pctText(lim)} au ${entryIssue.clampedFrom>entryIssue.shownPct?'plus':'moins'}). `:`${pctText(entryIssue.clampedFrom)} is ${entryIssue.clampedFrom>entryIssue.shownPct?'more':'less'} than this field takes (${pctText(lim)} at ${entryIssue.clampedFrom>entryIssue.shownPct?'most':'least'}). `):'';
+                        const clampLine=lim!==null&&entryIssue.clampedFrom!==undefined?pref&&entryIssue.clampedFrom<entryIssue.shownPct?(fr?`${pref==='biga'?'La biga':'Le poolish'} en contient déjà plus que ${pctText(entryIssue.clampedFrom)}. `:`The ${prefName} alone holds more than ${pctText(entryIssue.clampedFrom)}. `):(fr?`${pctText(entryIssue.clampedFrom)} ${entryIssue.clampedFrom>entryIssue.shownPct?'dépasse':'est sous'} ce que ce champ accepte (${pctText(lim)} au ${entryIssue.clampedFrom>entryIssue.shownPct?'plus':'moins'}). `:`${pctText(entryIssue.clampedFrom)} is ${entryIssue.clampedFrom>entryIssue.shownPct?'more':'less'} than this field takes (${pctText(lim)} at ${entryIssue.clampedFrom>entryIssue.shownPct?'most':'least'}). `):'';
                         const text=clampLine+(check.reason==='max'?(fr?`${pctText(entryIssue.shownPct)} convient.`:`${pctText(entryIssue.shownPct)} fits.`):'')+(check.reason==='max'?'':check.reason==='time'
                           ?(fr?`${pctText(entryIssue.shownPct)} ${check.neededH===null?'demande plus de 96 h':`demande environ ${bakerHours(check.neededH)}`} ; votre cuisson est dans ${countdownHours(check.availableH)}.${suggested!==null?` ${pctText(suggested)} convient.`:''}`
                             :`${pctText(entryIssue.shownPct)} ${check.neededH===null?'needs more than 96 h':`needs about ${bakerHours(check.neededH)}`}; your bake is in ${countdownHours(check.availableH)}.${suggested!==null?` ${pctText(suggested)} fits.`:''}`)
@@ -9871,7 +9871,7 @@ export default function Home() {
                       {helper&&<p data-yeast-helper style={{margin:'6px 0 0',fontSize:14,color:'var(--smoke)',lineHeight:1.45}}>{helper}</p>}
                       {/* One "calculated amount" per field (round 8, S3): none beside a statement that already offers it. */}
                       {pref&&prefEntered!==undefined&&!prefIssue&&!prefIsCalc&&<button type="button" data-pref-yeast-reset onClick={clearPrefYeast} style={{...secondaryButton,marginTop:6,marginRight:8}}>{fr?(pref==='biga'?'Biga : quantité calculée':'Poolish : quantité calculée'):`${pref==='biga'?'Biga':'Poolish'}: use the calculated amount`}</button>}
-                      {yeastPctOverride!==undefined&&!entryIssue&&!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast onClick={clearYeast} style={{...secondaryButton,marginTop:6}}>{pref==='biga'?(fr?'Total : quantité calculée':'In all: use the calculated amount'):pref?(fr?'Pâte finale : quantité calculée':'Final dough: use the calculated amount'):fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
+                      {yeastPctOverride!==undefined&&!entryIssue&&!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast onClick={clearYeast} style={{...secondaryButton,marginTop:6}}>{pref?(fr?'Total : quantité calculée':'In all: use the calculated amount'):fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
                     </div></div>;
                   })()}
                   {/* Round 42 (7): rarer rows on demand. Temperatures holds the dough after mixing, the fridge, the fridge time,
@@ -10166,7 +10166,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
-                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined}
+                  pizzaCm={bakeType==='pizza'&&styleKey&&!isPanPizzaStyle(styleKey)?ballDiameter:undefined} trayCm={trayGiven}
                   onAddBalls={ballsShaped&&!canReshape?undefined:count=>{if(doughIsMixed&&ballsShaped)openQuantityEdit();else chooseNumItems(count);}}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}

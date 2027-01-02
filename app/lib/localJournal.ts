@@ -442,9 +442,9 @@ function mixSecondHalf(entry: JournalEntry, mixAt: number, now: number, locale: 
   const autolyse = time('autolyse'), mix = time('mix'), finish = time('mix-finish', 'end') ?? time('mix-finish') ?? (mix ?? 0) + 3600000;
   if (autolyse === null || mix === null || mix <= autolyse || Math.abs(autolyse - mixAt) > 15 * 60000 || now < mix || now >= finish) return null;
   const fr = locale.startsWith('fr'), sourdough = entry.session?.yeastType === 'sourdough';
-  // Round 151: a large biga can hold all the yeast of its dough.
-  const allInBiga = entry.session?.prefermentType === 'biga' && (entry.session?.computedRecipe as { preferment?: { finalYeastGrams?: number } } | null | undefined)?.preferment?.finalYeastGrams === 0;
-  return { at: mix, label: allInBiga ? (fr ? 'Biga et sel' : 'Add biga and salt') : sourdough ? (fr ? 'Levain et sel' : 'Add starter and salt') : fr ? 'Levure et sel' : 'Add yeast and salt' };
+  // Rounds 151, 153: a large biga or poolish can hold all the yeast of its dough (the poolish went in with the water).
+  const allIn = (entry.session?.computedRecipe as { preferment?: { finalYeastGrams?: number } } | null | undefined)?.preferment?.finalYeastGrams === 0;
+  return { at: mix, label: allIn ? (entry.session?.prefermentType === 'biga' ? (fr ? 'Biga et sel' : 'Add biga and salt') : (fr ? 'Ajouter le sel' : 'Add salt')) : sourdough ? (fr ? 'Levain et sel' : 'Add starter and salt') : fr ? 'Levure et sel' : 'Add yeast and salt' };
 }
 
 /** Round 94 (owner, review of #234: "the brown card opens the named step"): what a bake's home card NAMES and what its
