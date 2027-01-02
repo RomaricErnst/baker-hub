@@ -259,6 +259,10 @@ for(const lang of ['en','fr']){
   await page.locator('[data-home-primary]').first().tap();
   // Round 113 (R2 with A4): no rest of the balls here; the take-out is a row of All steps.
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat/,/Préchauffer/),{timeout:20000});
+  // Round 156 (Giulia): what to do with the last balls is said on the bake's page too, with four pizzas as with a party.
+  await step.locator('[data-all-steps]').tap();
+  await page.locator('[data-all-steps-sheet] [data-sheet-row]').last().tap();
+  await expect(page.locator('[data-balls-hold]:visible')).toHaveText(L('Put the last balls back in the fridge until their turn.','Remettez les derniers pâtons au frigo en attendant leur tour.'),{timeout:20000});
   await step.locator('[data-all-steps]').tap();
   await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/dough out of the fridge/,/Sortir les pâtons/)}).first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});

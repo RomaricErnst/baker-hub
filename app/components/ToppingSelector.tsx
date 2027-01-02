@@ -906,6 +906,10 @@ export function buildShoppingList(
   if (apple || ingredientMap.porcini || ingredientMap.caramelised_onion) ingredientMap.prep_butter = { id: 'prep_butter', category: 'finish', isCommonPantry: true, hardToFind: false, forPizzas: [], pizzaCount: {},
     name: apple ? { en: 'Butter and brown sugar', fr: 'Beurre et cassonade' } : { en: 'Butter', fr: 'Beurre' } } as (typeof ingredientMap)[string];
 
+  // Round 156 (Giulia: "sauté with garlic" on the card, no garlic on the list).
+  if (!ingredientMap.garlic && (ingredientMap.friarielli || ingredientMap.pistachios_pesto || ingredientMap.tomato_sauce_cooked)) ingredientMap.prep_garlic = { id: 'prep_garlic', category: 'finish', isCommonPantry: true, hardToFind: false, forPizzas: [], pizzaCount: {},
+    name: { en: 'Garlic', fr: 'Ail' } } as (typeof ingredientMap)[string];
+
   Object.values(ingredientMap).forEach(item => {
     item.qtyNote = readerText(pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale,l==='en'&&weightUnits(storedUnits())==='imperial') || item.qtyNote, l) || undefined;
     item.forPizzas = Object.entries(item.pizzaCount).map(([name, count]) =>

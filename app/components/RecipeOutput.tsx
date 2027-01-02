@@ -2,7 +2,7 @@
 import Chevron from './Chevron';
 import { YeastTypeButton } from './YeastChoice';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
-import { starterBuild, finalFeedRatio, starterFeedLabelFor } from '../utils/starterBuild';
+import { madeLevain, starterBuild, finalFeedRatio, starterFeedLabelFor } from '../utils/starterBuild';
 import { peakAround } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
 import type { StarterEvent } from './SchedulePicker';
@@ -783,7 +783,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
   // Round 142 (Dev: "Levain build" to make at 1:00pm for a 1:30pm dough): with no feed ahead of the mix the starter is the one the
   // baker already fed, so there is nothing to build.
   const starterFed = sdActive && !!starterEvents && !sharedStarterFeed && !starterEvents.some(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mixingTime || +e.time <= +mixingTime));
-  const stages = staged ? recipeStages(result, buildRatio, starterEvents?.find(e => e.made)?.made).filter(s => !(starterFed && s.key === 'levain')) : [];
+  const stages = staged ? recipeStages(result, buildRatio, madeLevain(starterEvents)).filter(s => !(starterFed && s.key === 'levain')) : [];
   const yeastDoses = pf ? stageYeastDoses([pf.prefYeastGrams, pf.finalYeastGrams ?? 0], locale) : null;
   const custom = mode === 'custom';
   const pctOf = (g: number) => pctView ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
@@ -801,7 +801,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
   const yieldLine = numItems > 0 ? doughYieldLine(bakeType, styleKey, numItems, wStr(Math.round(pieceWeightG(totalDough, numItems, bowlG > 0 ? wastePct : undefined))), locale === 'fr') : null;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, buildRatio) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
-  const fedAgain = starterEvents?.find(e => e.made)?.made;
+  const fedAgain = madeLevain(starterEvents);
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, (fedAgain ? fedAgain.seed + 2 * fedAgain.flour : levainBuild.total) - sourdough.starterGramsMid) : 0;
 
   const wholeDoughRows = <>

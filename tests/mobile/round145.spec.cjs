@@ -32,6 +32,11 @@ test('a focaccia in its tray: dinner three hours later goes through the fridge; 
   await page.locator('[data-remaining-apply]:visible').tap();await expect.poll(eat).toBe(+at('16T21:00'));
   const note=page.locator('[data-dough-back]:visible').first();await expect(note).toContainText('Put the dough in the fridge now, covered, until');
   await page.screenshot({path:test.info().outputPath('back.png')});
+  // Round 156 (Priyanka): on the oven's pages too, where a baker stands next, and no finger test before the dough is out again.
+  if(!await page.locator('[data-sheet-row]:visible').count())await page.locator('[data-all-steps]:visible').first().tap();
+  await page.locator('[data-sheet-row]:visible').filter({hasText:/Preheat/}).first().tap();
+  await expect(page.locator('[data-dough-back]:visible').first()).toContainText('Put the dough in the fridge now, covered, until');
+  await page.screenshot({path:test.info().outputPath('oven.png')});
   await later('16T16:00');await expect(card).toContainText(/6:30pm/);await expect(card).toContainText(/ut of the fridge/);await card.tap();
   await expect(page.locator('[data-chill-out]:visible')).toHaveCount(1,{timeout:20000});await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText('6:30pm');
   await page.screenshot({path:test.info().outputPath('after.png')});

@@ -14,6 +14,7 @@ import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type Starter
 import { formatPlanClock, roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
 import { afterLastTick, rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
+import { finishMinutesPerPizza } from '../utils/partyPacing';
 import { onTimeMs } from '../utils/remainingPlan';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
@@ -238,6 +239,18 @@ export function restoreJournalEntry(entry: JournalEntry): boolean {
   try { return writeJournal([entry, ...listJournal().filter(row => row.id !== entry.id)]).ok; } catch { return false; }
 }
 
+/** When an unrated bake is over without a word from the baker: two hours past its time, or, for pizzas baked one after the
+ *  other, half an hour after the last; an hour more while the count is not finished (round 156, Sam: 4 of 10 baked at 8:05pm,
+ *  the last one out at 8:15pm, and the app opened on "How did it turn out?"). */
+export function bakeOverAt(entry: Pick<JournalEntry, 'eatTime' | 'bakeType' | 'numItems' | 'session'>): number {
+  const eat = entry.eatTime ?? 0, party = entry.bakeType === 'pizza' ? entry.session?.pizzaParty : null;
+  if (entry.bakeType !== 'pizza') return eat + 2 * 3600000;
+  const sum = (q?: Record<string, number> | null) => Object.values(q ?? {}).reduce((n, v) => n + Math.max(0, Number(v) || 0), 0);
+  const baked = sum(party?.bakedQtys), all = Math.max(sum(party?.qtys), Number(entry.numItems) || 0);
+  const service = all * finishMinutesPerPizza((entry.session as { ovenType?: string | null } | undefined)?.ovenType) * 60000 + 1800000;
+  return eat + Math.max(2 * 3600000, service) + (baked > 0 && baked < all ? 3600000 : 0);
+}
+
 /** Resume is offered while the bake time is ahead, or within the day after it. */
 export function journalBakeInProgress(entry: Pick<JournalEntry, 'eatTime'>, now = Date.now()): boolean {
   return entry.eatTime == null || entry.eatTime + 12 * 3600000 > now;
@@ -271,6 +284,8 @@ export interface LiveJournalBake {
   label: string | null;
   /** True when the step is under way now (no time is shown). */
   current: boolean;
+  /** A batch's fold: shown at its own minute, as in the guide (round 156). */
+  exact?: boolean;
   /** Baked and not rated yet: the row offers the rating (20 Nov 2026 round 6). */
   rate?: boolean;
   /** Round 110 (3.1): the dough exists (something recorded or ticked, or a step's time has come): it keeps a row on Home. */
@@ -454,7 +469,7 @@ function mixSecondHalf(entry: JournalEntry, mixAt: number, now: number, locale: 
  *  action due now and not ticked (the guide's Now or held Now on an action, or a due fold: "Now · Fold 2"); else the next
  *  action, a fold included ("11:15am · Preheat"), even while a wait or rise is under way: a wait is never a destination. */
 export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }, now: number, locale: string):
-  { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask']; aside?: LiveJournalBake['aside']; open?: string } | null {
+  { at: number; label: string; current: boolean; exact?: boolean; ask?: LiveJournalBake['ask']; aside?: LiveJournalBake['aside']; open?: string } | null {
   // Round 152 (Tomás: Fold 1 ticked, and at Fold 2's time Home said "Now: Start Dough"): a ticked fold says the dough was mixed.
   const folded = tickedFolds(entry.id).size > 0;
   const steps = folded ? plan.steps.map(s => s.mix && !s.done ? { ...s, done: true, answer: true } : s) : plan.steps;
@@ -506,11 +521,11 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
   // Round 146 (Erik, Wei, Julien: "Next: Fold 1 4:00pm" at 4:02, the guide "Now"): due on the quarter hour it shows, as the guide.
   const onGrid = (at: number) => at <= now || Math.round(at / 900000) * 900000 <= now;
-  const dueFold = folds.find(f => (/batch/.test(String(f.id)) ? f.at <= now : onGrid(f.at)) && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
+  const dueFold = folds.find(f => (/batch/.test(String(f.id)) ? f.at <= now + 60000 : onGrid(f.at)) && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true, ...beside };
   const next = steps.filter(s => isAction(s) && !s.done && s.at > now && afterLastTick(s, steps)).sort((a, b) => a.at - b.at || a.step - b.step)[0];
   const fold = folds.find(f => f.at > now);
-  if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false, ...beside };
+  if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false, ...(/batch/.test(String(fold.id)) ? { exact: true } : {}), ...beside };
   return next ? { at: next.at, label: name(next), current: onGrid(next.at), ...beside } : null;
 }
 
@@ -634,7 +649,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
       rows.push({ entry, at: cooling.until, label: breadCoolTitle(entry.styleKey, !!locale?.startsWith('fr')), current: true, started: true, cooling: { kind: cooling.kind, slice: cooling.slice } });
       continue;
     }
-    const over = breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
+    const over = breadSliceable(entry, now) || journalBakeFinished(entry) || bakeOverAt(entry) <= now || (!!plan && !target && entry.eatTime <= now);
     // Round 155 (Élodie: the bake ticked 25 minutes before its time, and Home was empty as on a first visit): baked early, it is
     // still a bake of today: a bread cools, a pizza is rated.
     const early = journalBakeFinished(entry) && !ratingClosed(entry) && entry.eatTime > now && entry.eatTime - now < 2 * 3600000;
@@ -655,7 +670,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
       continue;
     }
     // Round 94: the card's step and its tap are one answer (`homeTarget`).
-    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(target.aside ? { aside: target.aside } : {}), ...(target.open ? { open: target.open } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
+    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.exact ? { exact: true } : {}), ...(target.ask ? { ask: target.ask } : {}), ...(target.aside ? { aside: target.aside } : {}), ...(target.open ? { open: target.open } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
     if (plan) continue;
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
     const derived = locale ? sessionClockPlan(entry, locale, now) : null;

@@ -1176,7 +1176,7 @@ const ING: Record<string, Ingredient> = {
     id: 'friarielli', category: 'veg', bakeOrder: 'before',
     name: { en: 'Friarielli (Neapolitan broccoli)', fr: 'Friarielli (brocoli napolitain)' },
     prepNote: { en: "Sauté with garlic and olive oil before adding — do not use raw", fr: "Faire revenir avec ail et huile d'olive avant d'ajouter — ne pas utiliser cru", timing: 15 },
-    qtyPerPizza: { amount: 80, unit: 'g', noteEN: 'a small handful · pre-cooked', noteFR: 'une petite poignée · précuit' },
+    qtyPerPizza: { amount: 80, unit: 'g', noteEN: 'a small handful · weighed cooked', noteFR: 'une petite poignée · poids cuit' },
     hardToFind: true,
     goodEnough: { name: { en: 'Cime di rapa (rapini/broccoli rabe)', fr: 'Cime di rapa (brocoli rave)' } },
     compromise: { name: { en: 'Tenderstem broccoli sautéed with chilli and garlic', fr: 'Broccolini sauté avec piment et ail' } },
