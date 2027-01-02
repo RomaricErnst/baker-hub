@@ -64,7 +64,7 @@ test('05: the reserve step leads with the decision', () => {
   // Round 85 (owner A): the Recipe's labels, "Water held back · 50 g" / « Eau gardée de côté · 50 g ».
   a.match(g,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);a.match(g,/`Eau gardée de côté · \$\{waterAmount\(keptWater\)\}`/);
   a.match(g,/'Slack and sticky\?','Leave the reserve out\.'\]/); // round 155: a wet dough has its own words
-  a.match(g,/'Molle et collante\\u00a0\?','N’ajoutez pas la réserve\.'\]/);
+  a.match(g,/'Molle et collante\u00a0\?','N’ajoutez pas la réserve\.'\]/);
 });
 
 test('06: Pizzas: the task in the heading with + Create; style and Filters fixed; the name above the photo', () => {
