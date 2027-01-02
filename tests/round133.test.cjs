@@ -26,7 +26,7 @@ test('a shaping never ticked is asked about through the rise after it, ticks or 
 });
 test('the instructions the first reviews found wrong',()=>{
   const r=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),G=r('app/components/BakeGuide.tsx'),en=r('messages/en.json'),fr=r('messages/fr.json');
-  a.match(G,/const poolishFirst = isPoolish;/);a.match(G,/biga in small pieces/);a.match(G,/la biga en petits morceaux/);a.match(G,/la levure émiettée/);
+  a.match(G,/const poolishFirst = isPoolish;/);a.match(G,/theBiga = .*in small pieces/);a.match(G,/laBiga = .*en petits morceaux/);a.match(G,/la levure émiettée/);
   a.match(en,/Pour it in at the start, with the flour and that water/);a.match(fr,/Versez-le dès le début, avec la farine et cette eau/);
   a.match(G,/with the Dutch oven and its lid inside/);a.doesNotMatch(fr,/gluten est encore chaud/);
   const {GUIDE_FAQ}=require('../app/lib/guideFaq.ts'),stone=GUIDE_FAQ.preheat.find(x=>/stone is truly hot/.test(x.q.en));a.ok(!stone.ovens.includes('electric_pizza'));

@@ -14,12 +14,11 @@ test('a biga dough holds the yeast of the same direct dough, the biga’s includ
     else{a.ok(Math.abs(total-direct)<.003,`${h} h ${T} °C ${pct} %: ${total} against ${direct}`);a.ok(p.finalYeastGrams>0);}
   }
 });
-test('a poolish keeps its rule; a biga already made keeps its yeast and the final dough takes the rest',()=>{
-  const p=recipe(24,22,'poolish',30);a.ok(Math.abs(p.preferment.finalYeastGramsIDY-p.yeast.grams)<1e-9);
+test('a poolish follows the same rule (round 153); a biga already made keeps its yeast and the final dough takes the rest',()=>{
+  const p=recipe(24,22,'poolish',30);a.ok(Math.abs(p.preferment.finalYeastGramsIDY+p.preferment.prefYeastGramsIDY-p.yeast.grams)<1e-9);
   const r=recipe(24,22,'biga',40),made={prefYeastGrams:r.preferment.prefYeastGrams*1.3,prefYeastGramsIDY:r.preferment.prefYeastGramsIDY*1.3};
-  const k=d.withMadeYeast(r.preferment,made,'biga',r.yeast);
+  const k=d.withMadeYeast(r.preferment,made,r.yeast);
   a.equal(k.prefYeastGrams,made.prefYeastGrams);a.ok(Math.abs(k.prefYeastGrams+k.finalYeastGrams-r.yeast.convertedGrams)<1e-9);
-  a.equal(d.withMadeYeast(p.preferment,made,'poolish',p.yeast).finalYeastGrams,p.preferment.finalYeastGrams);
 });
 const at=(day,h)=>new Date(Date.parse('2026-12-11T00:00Z')+day*24*H+h*H);
 const sleep=[{from:at(0,23),to:at(1,7),label:'Friday night'}],clashes=p=>p.availabilityConflicts?.length??0;

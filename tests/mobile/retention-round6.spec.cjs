@@ -77,7 +77,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  const balls=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
  // Round 50 (3): Friday is behind the baker and folds under its header; open it to read the fridge step.
  await openStepTitled(page,'Shaped dough into the fridge');
- await expect(balls).toContainText(/Alarm: .*5:45pm — take the dough out of the fridge/);
+ await expect(balls).toContainText(/Set an alarm: .*5:45pm — take the dough out of the fridge/);
  await shot(page,'a10-alarm');
 });
 

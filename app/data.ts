@@ -1024,20 +1024,20 @@ export function prefermentPath(hours: number, inFridge: boolean, kitchenTemp: nu
   return pathHeq(kitchenTemp, [{ hours: H - chill, envC: kitchenTemp, tauH }, { hours: chill, envC: fridgeTemp, tauH }]);
 }
 
-/** What is weighed into the final dough (round 151, owner, 2 Jan 2027: "biga yeast should be part of the total"). A biga's
- *  yeast is part of the dough's whole need: the final dough gets the rest, and nothing when the rest is inside the 10 %
- *  readiness band. Until 18 Nov 2026 the biga carried all of it; the yeast model of 20 Nov added the whole need on top, a
- *  rule read from poolish doughs. A poolish keeps that rule. */
-export function finalDoughYeast(type: PrefermentType | string, needG: number, prefG: number): number {
-  if (type !== 'biga') return needG;
+/** What is weighed into the final dough (rounds 151 and 153, owner, 2 Jan 2027: "biga yeast should be part of the total",
+ *  then the poolish's). The preferment's yeast is part of the dough's whole need: the final dough gets the rest, and nothing
+ *  when the rest is inside the 10 % readiness band. Both amounts keep their own path (kitchen, fridge, hours), so the split
+ *  follows the style, the climate and the plan. Until 19 Nov 2026 it was so; the yeast model of 20 Nov added the whole need
+ *  on top, read from Modernist's poolish doughs, whose poolish holds only about 3 % of the yeast (docs/YEAST-MODEL.md §6). */
+export function finalDoughYeast(needG: number, prefG: number): number {
   const rest = needG - prefG;
   return rest < needG * 0.1 ? 0 : rest;
 }
 /** A preferment already made: what was weighed stays, and the final dough is dosed beside it. */
-export function withMadeYeast<T extends { prefYeastGrams: number; prefYeastGramsIDY: number; finalYeastGrams?: number; finalYeastGramsIDY?: number }>(next: T, made: { prefYeastGrams: number; prefYeastGramsIDY: number }, type: string, need: { grams: number; convertedGrams: number } | null | undefined): T {
+export function withMadeYeast<T extends { prefYeastGrams: number; prefYeastGramsIDY: number; finalYeastGrams?: number; finalYeastGramsIDY?: number }>(next: T, made: { prefYeastGrams: number; prefYeastGramsIDY: number }, need: { grams: number; convertedGrams: number } | null | undefined): T {
   const kept = { ...next, prefYeastGrams: made.prefYeastGrams, prefYeastGramsIDY: made.prefYeastGramsIDY };
-  return type === 'biga' && need && next.finalYeastGrams !== undefined
-    ? { ...kept, finalYeastGrams: finalDoughYeast(type, need.convertedGrams, made.prefYeastGrams), finalYeastGramsIDY: finalDoughYeast(type, need.grams, made.prefYeastGramsIDY) } : kept;
+  return need && next.finalYeastGrams !== undefined
+    ? { ...kept, finalYeastGrams: finalDoughYeast(need.convertedGrams, made.prefYeastGrams), finalYeastGramsIDY: finalDoughYeast(need.grams, made.prefYeastGramsIDY) } : kept;
 }
 
 export function computePrefermentRecipe(
@@ -1131,12 +1131,12 @@ export function computePrefermentRecipe(
   // Every Modernist poolish dough adds instant yeast to the final dough, and
   // its total is about the direct-dough need of the dough's own schedule
   // (0.4–1.9×, geometric mean 1.16, MP4 pp. 25–71, MB6), as Suas and Hamelman
-  // do. So the preferment holds its peak dose and the final dough the need of
-  // the path from the mix to the bake; it replaced the leavening top-up (a
+  // do. So the preferment holds its peak dose and the final dough the rest of
+  // the need of the path from the mix to the bake (round 153); it replaced the leavening top-up (a
   // seed sized to carry the whole dough, which over-ripened room-temperature
   // poolishes, 18–19 Nov 2026).
   const prefYeastGramsIDY = peakDoseIDY;
-  const finalYeastGramsIDY = nTargetGramsIDY !== undefined && nTargetGramsIDY > 0 ? finalDoughYeast(prefermentType, nTargetGramsIDY, prefYeastGramsIDY) : undefined;
+  const finalYeastGramsIDY = nTargetGramsIDY !== undefined && nTargetGramsIDY > 0 ? finalDoughYeast(nTargetGramsIDY, prefYeastGramsIDY) : undefined;
   // Past its peak at the mix: only when the dose is held at the product floor or
   // the window is longer than the dosed one (the levers in poolishRipeness.ts).
   const pastPeak = prefermentType === 'poolish' && prefFlour > 0

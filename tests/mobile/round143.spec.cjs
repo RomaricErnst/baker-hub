@@ -14,7 +14,7 @@ for(const lang of ['en','fr']){
   await page.clock.setFixedTime(new Date('2027-01-16T10:00:00+08:00'));await quiet(page);await page.goto(root);
   await page.locator('button:visible').filter({hasText:L(/^\s*Bread/,/^\s*Pain/)}).first().tap();await page.locator('button:visible').filter({hasText:/^\s*Brioche(?!s)/}).first().tap();
   const when=page.locator('input[type=datetime-local]:visible').first(),temp=page.locator('input[type=range]:visible').first();
-  for(let i=0;i<6&&!await when.count();i++){if(await temp.count())await temp.evaluate(e=>{const el=/** @type {HTMLInputElement} */(e);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'31');el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('[data-bh-forward]:visible').first().tap();await page.waitForTimeout(900);}
+  for(let i=0;i<6&&!await when.count();i++){if(await temp.count())await temp.evaluate(e=>{const el=/** @type {HTMLInputElement} */(e);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'31');el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('[data-bh-forward]:visible').first().tap();await when.waitFor({timeout:2500}).catch(()=>{});}
   await when.fill('2027-01-17T07:15');await when.blur();
   const clash=page.locator('[data-preview-clashes]').filter({visible:true});await expect(clash).toBeVisible({timeout:40000});
   await expect(clash).not.toContainText(L('clash','conflit'));await expect(clash).toContainText(L(/while you sleep|asleep/,/la nuit/));

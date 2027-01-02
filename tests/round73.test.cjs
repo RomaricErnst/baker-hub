@@ -34,7 +34,7 @@ test('1: "Why this recipe?" reads the recipe\'s own sum and the yeast model\'s i
   const r3=W.recipeWhyRows({locale:'fr',styleKey:'contemporary',ovenType:'home_oven_standard',hydration:72,manualHydration:true,recommended:70,sum,flourMeasured:false,
     yeast:{kind:'commercial',amount:null},planH:27,fridgeH:21,kitchenC:18,doughC:23,preferment:{type:'poolish',pct:30,hours:9.5,place:'room'},temp:tempFr});
   a.equal(r3[0].text,'Votre choix\u00a0; conseillé 70\u202f%.');
-  a.equal(r3[1].lead,'Levure de la pâte finale');
+  a.equal(r3[1].lead,'Levure, poolish compris');
   a.equal(r3[1].text,'Pour 18\u00a0°C et 27 h du pétrissage à la cuisson, dont 21 h au réfrigérateur.');
   a.equal(r3[2].lead,'Poolish 30\u202f%');
   a.equal(r3[2].text,'30\u202f% de la farine fermente 9 h 30 à température ambiante avant le pétrissage.');

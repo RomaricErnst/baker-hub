@@ -217,7 +217,7 @@ const CONTENT: Record<string, LocaleContent> = {
         title: 'Poolish & biga',
         body: (
           <>
-            <P>A poolish (100 % hydration) or a biga (45 %) is part of the flour fermented before the final dough, for flavour and extensibility. Its yeast is dosed so it peaks at the mix on its own path — made at kitchen temperature, with its time in the fridge and its warm-up. The dough’s yeast follows the time from the mix to the bake; a biga’s yeast counts in it.</P>
+            <P>A poolish (100 % hydration) or a biga (45 %) is part of the flour fermented before the final dough, for flavour and extensibility. Its yeast is dosed so it peaks at the mix on its own path — made at kitchen temperature, with its time in the fridge and its warm-up. The dough’s yeast follows the time from the mix to the bake, and the preferment’s yeast counts in it.</P>
             <BulletList items={[
               <><B>Poolish at room temperature</B> — the planner aims at about 11 hours at 22 °C (12 for bread), 9 at 24 °C, 7 at 26 °C, 5 at 28 °C, 4 at 30 °C and 3 from 32 °C, usable from 1½ hours before to 2 hours after that aim in a cool kitchen (narrower when warm): 9½ to 13 hours at 22 °C, 10½ to 14 for bread.</>,
               <><B>Poolish in the fridge</B> — aimed at 22 − 1.5 × the fridge temperature, in hours (13 hours at 6 °C, between 10 and 22), usable from 8 to 24 hours in a fridge at 6 °C or colder.</>,
@@ -495,7 +495,7 @@ const CONTENT: Record<string, LocaleContent> = {
         title: 'Poolish & biga',
         body: (
           <>
-            <P>Un poolish (100 % d’hydratation) ou une biga (45 %) est une partie de la farine fermentée avant la pâte finale, pour la saveur et l’extensibilité. Sa levure est dosée pour qu’il culmine au pétrissage selon son propre parcours — préparé à la température de la cuisine, temps au frigo et remise en température compris. La levure de la pâte suit le temps du pétrissage à la cuisson ; celle d’une biga y est comptée.</P>
+            <P>Un poolish (100 % d’hydratation) ou une biga (45 %) est une partie de la farine fermentée avant la pâte finale, pour la saveur et l’extensibilité. Sa levure est dosée pour qu’il culmine au pétrissage selon son propre parcours — préparé à la température de la cuisine, temps au frigo et remise en température compris. La levure de la pâte suit le temps du pétrissage à la cuisson, et celle du préferment y est comptée.</P>
             <BulletList items={[
               <><B>Poolish à température ambiante</B> — le planificateur vise environ 11 heures à 22 °C (12 pour le pain), 9 à 24 °C, 7 à 26 °C, 5 à 28 °C, 4 à 30 °C et 3 dès 32 °C, utilisable d’1 h 30 avant à 2 heures après cette cible en cuisine fraîche (moins en cuisine chaude) : de 9 h 30 à 13 heures à 22 °C, de 10 h 30 à 14 heures pour le pain.</>,
               <><B>Poolish au frigo</B> — visé à 22 − 1,5 × la température du frigo, en heures (13 heures à 6 °C, entre 10 et 22), utilisable de 8 à 24 heures dans un frigo à 6 °C ou moins.</>,

@@ -89,7 +89,7 @@ test('calculateRecipe shows both entered amounts; blanks stay calculated',()=>{
  assert.ok(Math.abs(pref.yeast.pct-auto.yeast.pct)<1e-9,'the final dough stays calculated');
  const final=recipe(24,10,{final:0.12});
  assert.equal(final.yeast.pct,0.12);
- assert.ok(Math.abs(final.preferment.finalYeastGramsIDY-final.yeast.grams)<1e-9,'the final dough carries the entered amount');
+ assert.ok(Math.abs(final.preferment.finalYeastGramsIDY+final.preferment.prefYeastGramsIDY-final.yeast.grams)<1e-9,'the whole dough carries the entered amount (round 153)');
  assert.ok(Math.abs(final.preferment.prefYeastGramsIDY-auto.preferment.prefYeastGramsIDY)<1e-9,'the preferment stays calculated');
 });
 

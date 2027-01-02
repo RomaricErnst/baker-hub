@@ -158,10 +158,9 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
 
 /** During a long rest the next thing to do is what the bar names (20 Nov 2026 retention round 5, Maya: at
  *  10:00 a 20-hour fridge rest opened as "Now" with an empty "Step done" and read as a missed step). An action
- *  that starts a wait of at least LONG_REST_MS (into the fridge, a poolish made) stays Now for REST_GRACE_MS
+ *  that starts a wait (into the fridge, a poolish made) stays Now for REST_GRACE_MS
  *  after its time; then the step after the rest is "Next". The earlier step is neither ticked nor marked missed. */
 export const REST_GRACE_MS = 2 * 3600000;
-export const LONG_REST_MS = 4 * 3600000;
 const PAIR_MS = 15 * 60000;
 const HAND_STEP_KEEP_MS = 20 * 60000;
 function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): ClockMark | null {
@@ -169,7 +168,9 @@ function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): Clo
   // The step after the rest, whatever its kind (the take-out can be the final rise's own step). Nothing is
   // planned between them, so the rest is one wait, not a sequence of steps the baker may be on.
   const next = sorted.find(o => o.at > s.at && !o.done);
-  if (!next || next.at <= now || next.at - s.at < LONG_REST_MS) return null;
+  // Round 152 (Amélie: dinner an hour earlier made her fridge 3 h, and the bar went from "In the fridge" back to "Now: Dough into
+  // the fridge", two hours and a half after it): two hours after it, the same for any wait.
+  if (!next || next.at <= now) return null;
   return { step: next.step, kind: 'next', held: false };
 }
 

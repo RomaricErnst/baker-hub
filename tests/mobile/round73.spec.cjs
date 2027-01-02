@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
   const box=await oneLine(summary);expect(box.over).toBe(false);
   await summary.tap();
   await expect(page.locator('[data-why-row="preferment"] dt')).toHaveText(L('30% poolish','Poolish 30\u202f%'));
-  await expect(page.locator('[data-why-row="yeast"] dt')).toHaveText(L('Final dough yeast','Levure de la pâte finale'));
+  await expect(page.locator('[data-why-row="yeast"] dt')).toHaveText(L('Yeast, poolish included','Levure, poolish compris'));
   await noOverflow(page);
  });
 

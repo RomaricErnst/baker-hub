@@ -411,6 +411,13 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
   return liveBakeRows(listJournal(), now, locale);
 }
 
+/** The folds ticked in the guide (`:folds`), the stretch-and-folds only (the key holds no other page's tick). */
+function tickedFolds(id: string): Set<string> {
+  let done: unknown = [];
+  try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':folds') ?? '[]'); } catch {}
+  return new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
+}
+
 /** Round 94: the folds of a bake still to do: the guide's fold pages as saved with its plan (`folds`: their time and
  *  title, what a tap opens), else, for a plan saved before them, the plan's hands-on folds (`computedRecipe.handsOn`);
  *  not ticked (`:folds`) and after the last ticked step. */
@@ -420,9 +427,7 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
   const folds: SnapshotFold[] = plan.folds ?? (Array.isArray(handsOn) ? handsOn
     .filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && /^fold-\d+$/.test(a.id) && typeof a.at === 'number' && Number.isFinite(a.at))
     .map(a => ({ id: a.id, at: a.at, title: foldActionLabel(a.id, fr) ?? (fr === 'fr' ? 'Rabat' : 'Fold') })) : []);
-  let done: unknown = [];
-  try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: entry.id }) + ':folds') ?? '[]'); } catch {}
-  const ticked = new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
+  const ticked = tickedFolds(entry.id);
   // Round 110 (1.1): a ticked fold counts as a tick: folds planned before it are behind the baker, as in the guide.
   const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at), ...folds.filter(f => ticked.has(f.id)).map(f => f.at));
   return folds.filter(f => !ticked.has(f.id) && f.at > lastTick).sort((a, b) => a.at - b.at);
@@ -437,9 +442,9 @@ function mixSecondHalf(entry: JournalEntry, mixAt: number, now: number, locale: 
   const autolyse = time('autolyse'), mix = time('mix'), finish = time('mix-finish', 'end') ?? time('mix-finish') ?? (mix ?? 0) + 3600000;
   if (autolyse === null || mix === null || mix <= autolyse || Math.abs(autolyse - mixAt) > 15 * 60000 || now < mix || now >= finish) return null;
   const fr = locale.startsWith('fr'), sourdough = entry.session?.yeastType === 'sourdough';
-  // Round 151: a large biga can hold all the yeast of its dough.
-  const allInBiga = entry.session?.prefermentType === 'biga' && (entry.session?.computedRecipe as { preferment?: { finalYeastGrams?: number } } | null | undefined)?.preferment?.finalYeastGrams === 0;
-  return { at: mix, label: allInBiga ? (fr ? 'Biga et sel' : 'Add biga and salt') : sourdough ? (fr ? 'Levain et sel' : 'Add starter and salt') : fr ? 'Levure et sel' : 'Add yeast and salt' };
+  // Rounds 151, 153: a large biga or poolish can hold all the yeast of its dough (the poolish went in with the water).
+  const allIn = (entry.session?.computedRecipe as { preferment?: { finalYeastGrams?: number } } | null | undefined)?.preferment?.finalYeastGrams === 0;
+  return { at: mix, label: allIn ? (entry.session?.prefermentType === 'biga' ? (fr ? 'Biga et sel' : 'Add biga and salt') : (fr ? 'Ajouter le sel' : 'Add salt')) : sourdough ? (fr ? 'Levain et sel' : 'Add starter and salt') : fr ? 'Levure et sel' : 'Add yeast and salt' };
 }
 
 /** Round 94 (owner, review of #234: "the brown card opens the named step"): what a bake's home card NAMES and what its
@@ -450,7 +455,9 @@ function mixSecondHalf(entry: JournalEntry, mixAt: number, now: number, locale: 
  *  action, a fold included ("11:15am · Preheat"), even while a wait or rise is under way: a wait is never a destination. */
 export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }, now: number, locale: string):
   { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask']; aside?: LiveJournalBake['aside']; open?: string } | null {
-  const steps = plan.steps;
+  // Round 152 (Tomás: Fold 1 ticked, and at Fold 2's time Home said "Now: Start Dough"): a ticked fold says the dough was mixed.
+  const folded = tickedFolds(entry.id).size > 0;
+  const steps = folded ? plan.steps.map(s => s.mix && !s.done ? { ...s, done: true, answer: true } : s) : plan.steps;
   // Round 122 (p1, p6): with one half of a page done ("Shape and refrigerate", shaped), the card names what is left.
   const name = (s: { step: number; title: string; page?: string }) =>
     s.page && !steps.some(o => o.step !== s.step && o.page === s.page && o.done) ? s.page : s.title;

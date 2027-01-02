@@ -90,7 +90,7 @@ for(const fr of [false,true]){
    await page.locator('[data-late-done]:visible').getByRole('button',{name:L('Different time?','À une autre heure ?')}).tap();
    // The box's local time in the page's time zone (Asia/Singapore), never the test runner's (CI runs in UTC).
    const local=await page.evaluate(ms=>{const d=new Date(ms);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);},mixAt+15*60000);
-   await page.getByLabel(L(/Started at|Finished mixing at|Done at|Actual time|Mixing time/,/Commencé à|Pétrissage terminé à|Fait à|Heure réelle|Heure du pétrissage/)).first().fill(local);
+   await page.getByLabel(L(/Started at|Finished mixing at|Done at|Actual time|Mixing time|Kneading finished at/,/Commencé à|Pétrissage terminé à|Fait à|Heure réelle|Heure du pétrissage|Fin du pétrissage/)).first().fill(local);
    await page.locator('[data-late-done]:visible, [data-done-time]:visible, .bh-start-status:visible').getByRole('button',{name:L('Set time','Enregistrer'),exact:true}).first().tap();
    await expect.poll(async()=>(await stored(page))?.execution?.actualAt,{timeout:10000}).toBe(mixAt+15*60000);
    expect((await stored(page)).executionClash).toBe(false);

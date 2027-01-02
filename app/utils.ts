@@ -3178,9 +3178,9 @@ export function calculateRecipe(
       // ultimately deliver, and drives fraction-independent preferment dosing.
       directNeedIDY = yeast ? yeast.grams : undefined;
 
-      // The need of the dough's path from the mix to the bake. With a poolish the
-      // final dough gets all of it (docs/YEAST-MODEL.md §6); with a biga it is the
-      // whole dough's yeast, the biga's included (`finalDoughYeast`, round 151).
+      // The need of the dough's path from the mix to the bake. With a poolish or
+      // biga it is the whole dough's yeast, the preferment's included (`finalDoughYeast`,
+      // rounds 151 and 153; docs/YEAST-MODEL.md §6).
     }
 
     // Compute preferment recipe — climate-aware

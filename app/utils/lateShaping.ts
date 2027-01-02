@@ -41,19 +41,22 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   // Round 125 (Marc: shaped at 11:25pm, "midnight into the fridge · out at 9:45am", then 9:00am again once the fridge was
   // ticked): "Shaping done" is tapped when it is done, so a late one goes into the fridge then.
   const chilled = facts.chilled ?? (facts.shaped !== undefined && facts.shaped > planIn ? Math.ceil(facts.shaped / Q) * Q /* round 146 (Claire: "9:05pm shape", then "9:00pm into the fridge"): on the grid after it */ : Math.max(shaped, shaped + planIn - planShape));
-  const at = (out: number): ScheduleResult => { const d = out - planOut, cold = (out - chilled - (planOut - planIn)) / H;
+  // Round 152 (Tomás, twice: shaped at 9:23pm, "out at 4:45pm instead of 4:30pm", and the fridge ticked a minute later put 4:30pm
+  // back): the dough is judged from the tap itself, the quarter hour after it is only what the steps show.
+  const judged = facts.chilled ?? (facts.shaped !== undefined && facts.shaped > planIn ? facts.shaped : chilled);
+  const at = (out: number, chilledAt = chilled): ScheduleResult => { const d = out - planOut, cold = (out - chilledAt - (planOut - planIn)) / H;
     const proof = Math.min(bake, +plan.finalProofStart + d);
     // Round 121 (p7: shaped at 8:10 for 7:00, « Ambiante · 1 h 15 »): a chilled bulk comes out to be shaped, so its take-out
     // moves with the shaping (the fermentation already reads it so).
     const outToShape = (time: number) => planShape - time >= 0 && planShape - time <= 300000;
     const act = (id: string, time: number) => { const base = id.replace(/-batch-\d+$/, '');
-      return base === 'cold-out' && outToShape(time) ? shaped - (planShape - time) : base === 'divide' ? shaped : base === 'cold-in-2' ? chilled : base === 'cold-out-2' ? out : time; };
-    return { ...plan, recorded: { shapedAt: new Date(shaped), chilledAt: new Date(chilled), plannedOut: new Date(planOut) },
+      return base === 'cold-out' && outToShape(time) ? shaped - (planShape - time) : base === 'divide' ? shaped : base === 'cold-in-2' ? chilledAt : base === 'cold-out-2' ? out : time; };
+    return { ...plan, recorded: { shapedAt: new Date(shaped), chilledAt: new Date(chilledAt), plannedOut: new Date(planOut) },
       coldRetard2End: new Date(out), ...(plan.coldRetardEnd && +plan.coldRetardEnd === planOut ? { coldRetardEnd: new Date(out) } : {}),
       ...(plan.rtWarmupStart ? { rtWarmupStart: new Date(+plan.rtWarmupStart + d) } : {}), ...(plan.rtWarmupEnd ? { rtWarmupEnd: new Date(Math.min(bake, +plan.rtWarmupEnd + d)) } : {}),
       finalProofStart: new Date(proof), finalProofHours: (bake - proof) / H, totalColdHours: plan.totalColdHours + cold, totalRTHours: plan.totalRTHours - cold,
       availabilityActions: plan.availabilityActions?.map(a => { const time = act(a.id, +a.at); return time === +a.at ? a : { ...a, at: new Date(time), ...(a.end ? { end: new Date(+a.end + time - +a.at) } : {}) }; }) }; };
-  const need = o.heq(plan), share = (out: number) => o.heq(at(out)) / need, inBand = (r: number) => r >= RECORDED_YEAST_BAND.min - 1e-9 && r <= RECORDED_YEAST_BAND.max + 1e-9;
+  const need = o.heq(plan), share = (out: number) => o.heq(at(out, judged)) / need, inBand = (r: number) => r >= RECORDED_YEAST_BAND.min - 1e-9 && r <= RECORDED_YEAST_BAND.max + 1e-9;
   let out = planOut, r = share(planOut);
   const more = r > 1, ok = inBand(r);
   if (!ok && !o.keepOut) {
@@ -68,6 +71,23 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   }
   const cause = facts.shaped !== undefined ? 'shaped' as const : 'chilled' as const;
   return { plan: at(out), note: ok ? null : { cause, late: cause === 'shaped' ? shaped > planShape : chilled > planIn, from: planOut, to: out, inBand: inBand(r), planned: [planShape, planIn] } };
+}
+
+/** Round 152: the fridge as the baker ticked it, more than 15 minutes off the plan, for the lines that draw the plan: one reader
+ *  for the guide's list and the strip (Oliver, twice: in the fridge at 8:14pm, the strip still « Fridge 12¼ h »). Rounds 121 and
+ *  150 had it in the guide only. Display only: the plan's own record (`recorded`) comes first. */
+export function ownFridgeTimes(plan: ScheduleResult, ticks: Record<string, number> | null | undefined): { out: number | null; chilled: Map<number, number> } {
+  const t = ticks ?? {}, exit = plan.coldRetard2Start && plan.coldRetard2End ? +plan.coldRetard2End : 0, at = exit ? t[String(exit)] : undefined, chilled = new Map<number, number>();
+  for (const [from, to] of [[plan.coldRetard1Start, plan.coldRetard1End], ...(plan.recorded ? [] : [[plan.coldRetard2Start, plan.coldRetard2End]])]) {
+    if (!from || !to) continue; const was = t[String(+from)];
+    if (was !== undefined && Math.abs(was - +from) > RECORDED_ON_PLAN_MS && was < +to && was > +plan.bulkFermStart) chilled.set(+from, was);
+  }
+  return { out: at !== undefined && at - exit > RECORDED_ON_PLAN_MS && at < +plan.bakeStart ? at : null, chilled };
+}
+export function actionsAsTicked(plan: ScheduleResult, own: ReturnType<typeof ownFridgeTimes>): NonNullable<ScheduleResult['availabilityActions']> | null {
+  if (!own.out && !own.chilled.size) return null;
+  return (plan.availabilityActions ?? []).map(a => own.out && a.id.startsWith('cold-out') && Math.abs(+a.at - +plan.coldRetard2End!) <= 60000 ? { ...a, at: new Date(own.out) }
+    : a.id.startsWith('cold-in') && own.chilled.has(+a.at) ? { ...a, at: new Date(own.chilled.get(+a.at)!) } : a);
 }
 
 /** Round 118 (2): the fermentation of a dough that never went into the fridge at `spell`, up to `now`, as a share of the

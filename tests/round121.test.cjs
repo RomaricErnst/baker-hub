@@ -51,7 +51,7 @@ test('6: a chilled bulk shaped late came out when it was shaped',()=>{
 test('7: late take-outs and overnight levain: what the pages say',()=>{
   const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),guide=read('app/components/BakeGuide.tsx');
   a.match(guide,/data-balls-out onClick=\{\(\) => yes\(\)\}/);a.match(guide,/yes\(true\); if \(onMoveBake/);
-  a.match(guide,/at - out > RECORDED_ON_PLAN_MS && at < \+schedule\.bakeStart \? at : null/);
+  a.match(read('app/utils/lateShaping.ts'),/at - exit > RECORDED_ON_PLAN_MS && at < \+plan\.bakeStart \? at : null/); // round 152: one reader, the strip's too
   a.match(read('app/components/SchedulePicker.tsx'),/levers\.pct!==null&&kitchenTemp>OVERNIGHT_RISE_MAX_C/);
 });
 

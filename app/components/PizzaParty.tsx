@@ -76,6 +76,7 @@ interface PizzaPartyProps extends CompletionActions {
   onAddBalls?:(count:number)=>void;
   /** Round 128: the size a round pizza opens to; toppings follow its area. */
   pizzaCm?:number;
+  trayCm?:readonly [number,number]|null;
 }
 
 function tabToPill(tab: Tab): Pill {
@@ -89,7 +90,7 @@ function pillToTab(pill: Pill): Tab {
   return 'pick';
 }
 
-export default function PizzaParty({ calmForward, bakeLine, doughMixed,forward, prepBar, onCookBack, cookBackLabel, cookCards, countKnown=true, tallyInBar=false, pizzaCm, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, preheatLeadMin, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
+export default function PizzaParty({ trayCm, calmForward, bakeLine, doughMixed,forward, prepBar, onCookBack, cookBackLabel, cookCards, countKnown=true, tallyInBar=false, pizzaCm, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, preheatLeadMin, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
   // initialQtys ne sert qu'au tout premier montage : un useState ne relit pas
   // sa valeur initiale. A la reprise d'une session, les pizzas etaient bien
   // dans l'etat de la page — donc dans le resume — mais le selecteur gardait
@@ -104,7 +105,7 @@ export default function PizzaParty({ calmForward, bakeLine, doughMixed,forward, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoreToken]);
   const [styleKey, setStyleKey] = useState<string | undefined>(initialStyleKey);
-  setPizzaSizeFactor(toppingSizeFactor(pizzaCm, styleKey)); // before its screens read an amount
+  setPizzaSizeFactor(toppingSizeFactor(pizzaCm, styleKey, trayCm)); // before its screens read an amount
   const [pickStyleKey, setPickStyleKey] = useState<string | undefined>(initialStyleKey);
 
   useEffect(() => {

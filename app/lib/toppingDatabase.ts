@@ -4813,6 +4813,8 @@ export const DESSERT_PIZZAS: Pizza[] = [
 // Materialized, reviewed ingredient data; existing pizza IDs and callbacks remain stable.
 import { AUDITED_PIZZA_RECIPES } from './auditedPizzaRecipes';
 import { withDrainedCheeseWeight, withCookedChickenWeight } from './ingredientWeights';
+import { withPanAmounts } from './panToppings';
+import { TRAY_REFERENCE } from '../utils/panPizza';
 for (const pizza of [...PIZZAS, ...DESSERT_PIZZAS]) {
  const reviewed = AUDITED_PIZZA_RECIPES[pizza.id];
  if (reviewed) Object.assign(pizza, reviewed);
@@ -4822,6 +4824,7 @@ for (const pizza of [...PIZZAS, ...DESSERT_PIZZAS]) {
  if (pizza.id === 'ny_margherita_bufala') pizza.ingredients = pizza.ingredients.map(ingredient =>
    ingredient.id === 'buffalo_mozzarella' ? {...ingredient, qtyPerPizza:{amount:100,unit:'g'}} : ingredient);
  pizza.ingredients = pizza.ingredients.map(withDrainedCheeseWeight).map(withCookedChickenWeight);
+ if (pizza.compatibleStyles?.includes('pan')) pizza.ingredients = withPanAmounts(pizza.ingredients);
 }
 
 // Keep retired variants resolvable for existing bakes, but offer one clear choice.
@@ -4875,9 +4878,11 @@ export function getPizzaById(id: string): Pizza | undefined {
 /** A New York pie is 35 cm across, the toppings' amounts are for about 30 cm (round 28: 100 g of mozzarella on a 35 cm
  *  pie, 133 g on a 30 cm Neapolitan): the amounts scale with the area, (35/30)², rounded to the twentieth. */
 /** Round 128 (Dan: 2.4 oz of pepperoni at 14, 12 and 11 in): the amounts are for the style's usual size (30 cm, New York 35);
- *  a smaller or larger round pizza takes them by its area. One screen holds one bake: Pizza Party sets it as it renders. */
+ *  a smaller or larger round pizza takes them by its area, and a tray or pan by its own (round 153). One screen holds one bake: Pizza Party sets it as it renders. */
 let pizzaSizeFactor = 1;
-export function toppingSizeFactor(cm: number | undefined, styleKey: string | null | undefined): number {
+export function toppingSizeFactor(cm: number | undefined, styleKey: string | null | undefined, tray?: readonly [number, number] | null): number {
+  const ref = styleKey ? TRAY_REFERENCE[styleKey]?.cm : undefined;
+  if (ref) return tray ? Math.round(Math.max(0.3, Math.min(3, tray[0] * tray[1] / (ref[0] * ref[1]))) * 20) / 20 : 1;
   const usual = styleKey === 'newyork' ? 35 : 30;
   if (!cm || !Number.isFinite(cm) || Math.abs(cm - usual) < 1) return 1;
   return Math.round(Math.max(0.5, Math.min(2, (cm / usual) ** 2)) * 20) / 20;
