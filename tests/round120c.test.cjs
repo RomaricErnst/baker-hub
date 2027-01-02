@@ -17,7 +17,7 @@ test('C1: a recipe just made is never "changed" until the baker touches the page
 
 test('C2: the button after the flour and water is the starter and salt; its page leaves out what is done',()=>{
   a.ok(guide.indexOf("'data-step-mix-add'")<guide.indexOf("'data-step-next': String(nextPage)"));
-  a.match(guide,/\(kneadingNow \? \[\] : addingNow \? mixSequence\.slice\(mixAddFrom\) : mixSequence\)/);
+  a.match(guide,/\(kneadingNow \? \[\] : addingNow \? mixSequence\.slice\(mixAddFrom \+ \(preMixAutolyse > 0 \? 0 : 1\)\) : mixSequence\)/);
   a.match(guide,/Math\.max\(Date\.now\(\), mixAdd\.at\)/,'a tap before its time is that step at the plan\'s time');
 });
 

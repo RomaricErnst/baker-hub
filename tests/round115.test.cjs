@@ -74,7 +74,7 @@ test('A4: a poolish goes in before the rest, a biga after it', () => {
   a.equal(p.text.match(STIR)?.length,1);
   a.match(guide('neapolitan','fr',{pref:'poolish',numItems:8}).text,/Mélangez la farine, l’eau et le poolish préparé\./);
   const b=guide('neapolitan','en',{pref:'biga',numItems:8});
-  a.match(b.text,/Add the biga in small pieces\. Stir the yeast into a spoonful of the water kept aside, then add it with the salt\./);
+  a.match(b.text,/Add the biga (?:straight from the fridge, )?in small pieces\. Stir the yeast into a spoonful of the water kept aside, then add it with the salt\./);
   a.doesNotMatch(b.text,/water and prepared/);
   // Round 133 (Claire): the poolish goes in with the water on every mixer, rest or not.
   a.match(guide('neapolitan','en',{pref:'poolish',mixer:'stand',numItems:8}).text,/Mix the flour and prepared poolish with the batch’s starting water[\s\S]*Add the yeast and salt\./);

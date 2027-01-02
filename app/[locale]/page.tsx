@@ -74,7 +74,7 @@ import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
-import { leftOutShare, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
+import { actionsAsTicked, leftOutShare, ownFridgeTimes, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
 import { bakeMoveChoices, doughAdvice, exitMove, firstRiseKept, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
 import { chillBack, chillOutTitle, withChillActions } from '../utils/chillBack';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
@@ -4074,6 +4074,15 @@ export default function Home() {
     const found=bakeMoveAt(bake,done.filter(t=>t!==exit),plainLevainFactor,Math.round((+bake-again)/60000));
     return found?.move.ok&&(found.move.plan.availabilityActions??[]).some(a=>a.id.startsWith('cold-out-2')&&+a.at===again)?{...found,long:false,exit,again,lead:Math.round((+bake-again)/60000),usedH:out/3600000}:null;
   };
+  /** Round 152 (Ken: dinner moved at noon, the tray then taken out 45 minutes later with it, and at 6:00pm a quarter hour more read
+   *  "put the dough back in the fridge now"): how far the take-out already stands from the plan the mix was recorded on. A later
+   *  move read only a held plan's own `out`, so an earlier one made by the engine counted as dough left out. */
+  const outMovedBy=(base:NonNullable<RemainingPlan['base']>):number=>{
+    if(!remainingNow||moveMixAt===undefined||!schedule?.coldRetardEnd)return 0;
+    if(typeof remainingNow.shape==='object'&&remainingNow.shape.held)return remainingNow.shape.held.out??0;
+    const outOf=(p:ScheduleResult)=>+(p.recorded?.plannedOut??p.coldRetardEnd??NaN);
+    try{const by=outOf(schedule)-outOf(buildPlan(new Date(moveMixAt),new Date(base.bake),base.shape,base.extra,yeastType==='sourdough'&&base.long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor));return Number.isFinite(by)?by:0;}catch{return 0;}
+  };
   // Round 145 (owner, 1 Jan 2027: "a filled tray whose dinner moves far later is refused"): a shaped loaf or tray goes back in
   // the fridge now, out again in time to finish rising, while its whole rise stays under 115 % of the one it needs (chillBack.ts).
   // Already in there for this, it stays in longer; once out, it does not go back.
@@ -4087,9 +4096,9 @@ export default function Home() {
     const at2=schedule.coldRetard2Start,end2=schedule.coldRetard2End,out2=end2?guideClock?.tickedAt?.[String(+end2)]??+end2:0;
     const planned=at2&&end2&&out2>+at2&&!cur?[{from:+(schedule.recorded?.chilledAt??at2),to:out2}]:at2&&end2?[{from:+at2,to:+end2}]:[];
     const cold=!!schedule.coldRetard1End&&Math.abs(+schedule.divideBallTime-+schedule.coldRetard1End)<=30*60000;
-    const back=chillBack({now:cur?.from??Math.round(now/300000)*300000,from:shaped,startC:cold?fridgeTemp:kitchenTemp,plannedBake:base.bake,planned,bake:+bake,...(cur?{earliestOut:now+60000}:{}),busy:at=>blocks.some(b=>busyHit({id:'cold-out-2',at:new Date(at)},+b.from,+b.to)),kitchenTemp,fridgeTemp,massG:recipe.totalDough/Math.max(1,numItems),hydrationPct:recipe.hydration});
+    const back=chillBack({now:cur?.from??Math.round(now/300000)*300000,from:shaped,startC:cold?fridgeTemp:kitchenTemp,plannedBake:base.bake+outMovedBy(base),planned,bake:+bake,...(cur?{earliestOut:now+60000}:{}),busy:at=>blocks.some(b=>busyHit({id:'cold-out-2',at:new Date(at)},+b.from,+b.to)),kitchenTemp,fridgeTemp,massG:recipe.totalDough/Math.max(1,numItems),hydrationPct:recipe.hydration});
     if(!back)return null;
-    const from={...(typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})}),...(held?.held?.out?{out:held.held.out}:{})};
+    const from={...(typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})}),...(outMovedBy(base)?{out:outMovedBy(base)}:{})};
     const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk),factor=long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor;
     const shape:PlanShape={rtScale:1,held:from,chill:back.chill};
     try{const plan=buildPlan(new Date(moveMixAt),bake,shape,base.extra,factor);
@@ -4135,7 +4144,7 @@ export default function Home() {
     const from=typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})},by=+bake-from.bake;
     // Round 149: a take-out still to come moves with the bake, to the nearest free quarter hour up to it: the dough keeps the
     // rise it was weighed for, the fridge takes the difference. One done, or gone by, stays where it is.
-    const now0=typeof remainingNow?.shape==='object'?remainingNow.shape.held?.out??0:0,ahead=exit0&&!done.includes(+exit0)&&+exit0>now;
+    const now0=outMovedBy(base),ahead=exit0&&!done.includes(+exit0)&&+exit0>now;
     const out=ahead?exitMove({exit:+exit0!-now0,by,bake:+bake,now,busy:busyAt}):now0;
     const limit=Math.max(1,schedule.totalRTHours/2)*3600000;
     if(by-out<-45*60000||by-out>limit)return null;
@@ -5419,6 +5428,14 @@ export default function Home() {
       return !!found && +found.bake === +bake;
     } catch { return false; }
   }
+  // Round 151 (Lina: a rye on a stone changed to a tin loaf, which cannot use it: the oven was emptied, and Simple, which never
+  // asks it, left "Bake time" grey with no reason): a quick bake always has an oven and a way to knead.
+  useEffect(() => {
+    if (tab !== 'simple' || !modeChosen || !styleKey) return;
+    const profile = getBreadProtocol(styleKey), oven = bakeType === 'bread' ? 'standard_bread' : 'home_oven_standard';
+    if (!ovenType) { setSimpleOvenChanged(false); setOvenType(profile && !profile.equipment.includes(oven) ? profile.equipment[0] as AnyOvenType : oven); }
+    if (!mixerType) setMixerType(profile && !profile.supportedMixers.includes('hand') ? profile.supportedMixers[0] as MixerType : 'hand');
+  }, [tab, modeChosen, styleKey, bakeType, ovenType, mixerType]);
   function chooseMode(key: 'simple' | 'custom') {
     setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
@@ -7573,6 +7590,7 @@ export default function Home() {
     const batched=(schedule?.mixingBatches??1)>1&&acts.some(a=>/-batch-/.test(a.id));
     return acts.filter(a=>batched||/^fold-\d+$/.test(a.id)).map(a=>({id:a.id,at:batched?new Date(a.at):roundToQuarter(a.at)})).sort((a,b)=>+a.at-+b.at);
   })();
+  const ownTicked=recipeGenerated&&schedule?ownFridgeTimes(schedule,guideClock?.tickedAt):null;
   const recipePlanSteps = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return [];
     // Round 117 (W1): the whole plan, as the bake line of Preparation reads it (barLineModel), never from the clock: during
@@ -7583,7 +7601,9 @@ export default function Home() {
     // Round 70 (5): a levain dough's autolyse row says when the starter goes in, the time the ready band is judged at.
     const levainMixLabel=(e:{key?:string;label:string;at:Date|number})=>yeastType==='sourdough'&&e.key==='mix'&&/autolyse/i.test(e.label)&&+startTime>+e.at
       ?(fr?`Farine + eau · levain à ${formatClock(roundToQuarter(startTime),locale)}`:`Flour + water · ${formatClock(roundToQuarter(startTime),locale)} starter`):e.label;
-    const steps=events.filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:levainMixLabel(e),busy:e.key!==BALLS_REST_ID&&planRowBusy(e.key??'',e.at)}));
+    const steps=events.filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:levainMixLabel(e),busy:e.key!==BALLS_REST_ID&&planRowBusy(e.key??'',e.at)}))
+      // Round 152 (Amélie): a fridge step ticked at another time reads that time here too, as in the guide and on the strip.
+      .map(row=>{const was=ownTicked?.chilled.get(+row.at);return was===undefined?row:{...row,at:new Date(was),busy:false};}).sort((a,b)=>+a.at-+b.at);
     // Round 13 (item 7): a night step is named once, in the night line (entryNightView), not again on its row.
     return steps;
   })();
@@ -7717,6 +7737,9 @@ export default function Home() {
       const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,plannedExit:schedule.recorded?+schedule.recorded.plannedOut:undefined,bake:+eatTime,bakeEnd:null,maxH:ballsMaxH()}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
+      // Round 152 (Tomás, twice: dinner moved to 9:00pm, accepted, then "no longer fit before the bake: move the bake later" with
+      // only the oven left; Amélie, 1 h earlier, the mix answered on the way): the editor judged that move and said what it does.
+      if(remainingNow&&remaining?.mixed&&(recordedMixAt===undefined||verdict==='none'&&base!==undefined&&base!==+eatTime))return null;
       if(shapingNote)return null; // round 118: the shaping's own line says it
       // Round 148 (Maya: "ready before the bake time" over "freshly shaped, they stretch from 8:45pm"): balls formed just now follow their own line.
       if(bakeType==='pizza'&&Object.keys(guideClock?.tickedAt??{}).some(key=>key.startsWith('shapednow:')))return null;
@@ -7921,7 +7944,7 @@ export default function Home() {
   // Round 43: the Bake Line beside Your plan reads the scheduler's actions (where the dough is), the busy times, the
   // preferment and, for a levain, the starter's ready band (the solver's green band the strip showed; the strip is gone).
   const planLine = {
-    actions: withChillActions(schedule),
+    actions: (schedule&&ownTicked?actionsAsTicked(schedule,ownTicked):null)??withChillActions(schedule),
     blocks,
     preferment: prefStartTime && yeastType!=='sourdough' && (prefermentType==='poolish'||prefermentType==='biga') ? {at:prefStartTime,name:prefermentType==='biga'?'Biga':'Poolish'} : null,
     starterBand: yeastType==='sourdough' && recipeGenerated ? starterStripModel(guideStarterEvents,startTime)?.band ?? null : null,
@@ -7964,7 +7987,10 @@ export default function Home() {
     // Round 110 (2.2): the row's own step, on the quarter grid (within 15 minutes the shaping's tick, a quarter hour
     // before, read as the fridge step's: "In the fridge since 9:45am" for balls that went in at 10:00, and before they did).
     const OWN=8*60000;
-    const ticked=(r:{at:Date})=>!!guideClock?.done?.some(t=>Math.abs(t-+r.at)<OWN);
+    // Round 151 (Sven: shaped at 8:46am, back in the fridge at 9:02am, the bar still said "since 10:52pm"): a row the recorded
+    // shaping moved stands at its tick's own time.
+    const own=(r:{at:Date})=>Object.entries(guideClock?.tickedAt??{}).some(([k,v])=>/^\d+$/.test(k)&&Math.abs(v-+r.at)<60000);
+    const ticked=(r:{at:Date})=>!!guideClock?.done?.some(t=>Math.abs(t-+r.at)<OWN)||own(r);
     // Round 82 (coordinator): the fridge step ticked once its time has passed reads "since" its recorded time too
     // ("In the fridge since 10:45pm · out 5:15pm"); before its time, the plain rest state (below).
     const ahead=barLineModel.rows.find(r=>+r.at>now&&cold(r));
@@ -7976,7 +8002,7 @@ export default function Home() {
     // (owner's rule), as the step's own control says ("In fridge at 10:45pm"); a tap further off reads its own clock.
     // Never "since" a time still ahead: until the recorded time has passed, the plain rest state ("In the fridge · out …").
     if(tapped!==undefined&&planned!==undefined&&Math.abs(tapped-planned)<=RECORDED_ON_PLAN_MS){const at=Math.round(planned/900000)*900000;return {at:+row.at,since:at<=now?at:undefined};}
-    return {at:+row.at,since:tapped!==undefined&&tapped<=now?tapped:undefined};
+    return {at:+row.at,since:tapped!==undefined&&tapped<=now?tapped:tapped===undefined&&own(row)&&+row.at<=now?+row.at:undefined};
   })();
   /** The plan has not begun: nothing due, nothing recorded, its first step still ahead. */
   const planPreviewNow=!!recipeGenerated&&!!eatTime&&!execution&&!mixExecution&&!guideClock?.done?.length&&Date.now()<+firstRecipeAction-60000;

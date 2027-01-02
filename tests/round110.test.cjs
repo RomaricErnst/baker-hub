@@ -133,7 +133,7 @@ test('2.1 a mix the baker timed shows one time on its step: when it was finished
  assert.match(guide,/done && doneAt && doneStated && finishLeadH \? <span data-done-one-time/);
  assert.match(guide,/`\$\{fr \? 'Terminé à' : 'Done at'\} \$\{formatClock\(new Date\(doneAt \+ Math\.round\(finishLeadH \* 3600000\)\), locale\)\}`/);
  // "Change time" speaks in the same time; the record keeps its start.
- assert.match(guide,/<DoneTimeEditor at=\{doneAt \+ lead\} fr=\{fr\} stated=\{doneStated\} onChange=\{t => onDoneTimeChange\(t - lead\)\}\/>/);
+ assert.match(guide,/<DoneTimeEditor at=\{doneAt \+ lead\} fr=\{fr\} stated=\{doneStated\}.* onChange=\{t => onDoneTimeChange\(t - lead\)\}\/>/);
  // The editor's sentence states no time.
  assert.match(page,/'Dough mixed: only the steps still to come move\.'/);
  assert.doesNotMatch(page,/Dough started at \$\{/);
@@ -160,7 +160,7 @@ test('2.2 the clock stays on an unmixed dough while Home asks; the bar reads the
  const state=L.nowState(model,NOW+70*MIN,{key:'cold-out-2',label:'Take the dough out of the fridge',at:NOW+10*H},'en',{early:{at:NOW+15*MIN,since:NOW+70*MIN}});
  assert.match(state.full,/^Now: in the fridge since /);
  assert.doesNotMatch(state.full,/room temperature/);
- assert.match(page,/const ticked=\(r:\{at:Date\}\)=>!!guideClock\?\.done\?\.some\(t=>Math\.abs\(t-\+r\.at\)<OWN\);/);
+ assert.match(page,/const ticked=\(r:\{at:Date\}\)=>!!guideClock\?\.done\?\.some\(t=>Math\.abs\(t-\+r\.at\)<OWN\)\|\|own\(r\);/);
 });
 
 test('2.3 the mix of a poolish or biga dough asks once about a preferment never recorded',()=>{

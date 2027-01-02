@@ -250,5 +250,5 @@ test('Guide Done records planned mixing immediately with optional time correctio
  await expect(page.locator('[data-done-place="undo"]:visible')).toContainText('Done');
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await step.getByRole('button',{name:'Different time?',exact:true}).tap();
- await expect(step.getByLabel('Actual time',{exact:true})).toBeVisible();
+ await expect(step.getByLabel('Kneading finished at',{exact:true})).toBeVisible();
 });
