@@ -23,9 +23,9 @@ async function open(page,fr){
 }
 async function pick(page,query,name){
  const search=page.locator('input[type="search"]:visible').first();
- await search.fill(query);
  const card=page.locator('button[aria-pressed]:visible').filter({hasText:name}).first();
- await expect(card).toBeVisible({timeout:20000});
+ // Typed the instant the page opens, the text can be lost while the saved bake is being read: type it again then.
+ await expect(async()=>{if(await search.inputValue()!==query)await search.fill(query);await expect(card).toBeVisible({timeout:3000});}).toPass({timeout:30000});
  await card.tap();
  await expect(page.locator('[data-flour-card][data-selected="true"]').filter({hasText:name}).first()).toBeVisible({timeout:20000});
 }
