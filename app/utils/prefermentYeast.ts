@@ -17,14 +17,18 @@ export interface PrefermentYeastContext {
   warmupH?: number;
   /** Chill before the mix (room-temperature poolish in a warm kitchen), h. */
   cooldownH?: number;
+  /** Round 159: the shortest the automatic plan gives this poolish here (commercialPrefermentWindow), when under the usual floor. */
+  planMinH?: number;
 }
 
 /** The windows a preferment may take (CLAUDE.md Preferments): poolish 6–14 h at room temperature,
  * 12–24 h in the fridge (the planner's own fridge minimum); biga 24–58 h in the fridge, 12–20 h in a
  * cool spot (data.ts BIGA_WINDOWS, one window per storage everywhere, 21 Nov 2026). */
-export function prefermentYeastBounds(type: FlourPreferment, inFridge: boolean): { min: number; max: number } {
+export function prefermentYeastBounds(type: FlourPreferment, inFridge: boolean, planMinH = Infinity): { min: number; max: number } {
   if (type === 'biga') { const w = bigaWindow(inFridge); return { min: w.min, max: w.max }; }
-  return inFridge ? { min: 12, max: 24 } : { min: 6, max: 14 };
+  // Round 159 (owner): an entered amount is never refused a window the automatic plan itself uses (3½ h at 30 °C, 8 h in
+  // the fridge): only the floor moves, down.
+  return inFridge ? { min: Math.min(12, planMinH), max: 24 } : { min: Math.min(6, planMinH), max: 14 };
 }
 
 /** Entry limits, IDY % of the preferment flour (same product range as the direct override, 0.02–2 %). */
@@ -66,7 +70,7 @@ export interface PrefermentYeastTiming {
 
 /** The timing of an entered dose in one storage, or null when its window falls outside the bounds. */
 export function prefermentYeastTiming(type: FlourPreferment, idyPct: number, inFridge: boolean, ctx: PrefermentYeastContext): PrefermentYeastTiming | null {
-  const bounds = prefermentYeastBounds(type, inFridge);
+  const bounds = prefermentYeastBounds(type, inFridge, ctx.planMinH);
   if (type === 'biga' && !inFridge) return coolBigaYeastTiming(idyPct, bounds, ctx);
   const exact = prefermentHoursForYeast(type, idyPct, inFridge, ctx);
   if (!Number.isFinite(exact)) return null;
@@ -105,7 +109,7 @@ function coolBigaYeastTiming(idyPct: number, bounds: { min: number; max: number 
  * needs `hours` (the band's early edge). Null when that storage's window holds it. */
 export function prefermentWindowMiss(type: FlourPreferment, idyPct: number, inFridge: boolean, ctx: PrefermentYeastContext): { fast: boolean; hours: number } | null {
   if (prefermentYeastTiming(type, idyPct, inFridge, ctx)) return null;
-  const bounds = prefermentYeastBounds(type, inFridge);
+  const bounds = prefermentYeastBounds(type, inFridge, ctx.planMinH);
   const coolBiga = type === 'biga' && !inFridge;
   const late = prefermentHoursForYeast(type, idyPct / (coolBiga ? BIGA_COOL_HOLD : 1.1), inFridge, ctx);
   const early = prefermentHoursForYeast(type, coolBiga ? idyPct : idyPct / 0.9, inFridge, ctx);

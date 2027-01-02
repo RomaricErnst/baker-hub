@@ -632,6 +632,10 @@ const ROOM_SHAPED_PROOF_H24: Readonly<Record<string, number>> = {
 /** Round 131: a brioche's full rise is wanted, not demanded: where it puts the take-out in a busy time, buildSchedule tries
  *  the shorter ones (1 outside that search). */
 let shorterProof = 1;
+/** Round 159 (owner): the baker's own fridge for the overnight rise of an evening-shaped brioche (it was always 6 °C: a third
+ *  less rise at 4 °C). Colder than 6 °C only: at 8 °C the sweep lost clear evening plans for a morning with half the rise. Set by the page and the automatic search from the fridge the baker entered; part of the schedule memo's key. */
+let briocheFridgeC = 6;
+export function setBriocheFridge(c: number): void { briocheFridgeC = Number.isFinite(c) ? Math.min(c, BALL_OUT_FRIDGE_C) : BALL_OUT_FRIDGE_C; }
 /** TRIAL: the first rise (hours) and the shaping search of the blocker-shaped plan being built (selectBlockerShape). */
 /** TRIAL (30 Dec 2026, owner): the evening shaping being built (eveningBrioche): shaped, into the fridge, out again. */
 let eveningShape: { divide: number; back: number | null; out: number } | null = null;
@@ -1886,7 +1890,7 @@ export function buildSchedule(
   if (memo) {
     let id = memo.blocks.get(availabilityBlocks); if (id === undefined) { id = memo.blocks.size; memo.blocks.set(availabilityBlocks, id); }
     const key = [+startTime, +eatTime, id, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, JSON.stringify(exitLeadMin), planLadder,
-      shorterProof, cutBulkH, shapeFirstFree, riseFloorH, usualShaping, mainEdgesActive(), eveningShape ? JSON.stringify(eveningShape) : ''].join('|');
+      shorterProof, cutBulkH, shapeFirstFree, riseFloorH, usualShaping, mainEdgesActive(), styleKey === 'brioche' ? briocheFridgeC : '', eveningShape ? JSON.stringify(eveningShape) : ''].join('|');
     const known = memo.plans.get(key); if (known) return { ...known };
     scheduleMemo = null;
     try { const built = buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder); memo.plans.set(key, built); return { ...built }; } finally { scheduleMemo = memo; }
@@ -1962,7 +1966,7 @@ export const EVENING_BRIOCHE = { reachH: 22,
 } as const;
 const BRIOCHE_LOAF_TAU_H = 2;
 const briocheHeq = (kitchenTemp: number, eveningH: number, fridgeH: number, morningH: number): number =>
-  pathHeq(BALL_OUT_FRIDGE_C, [{ hours: eveningH, envC: kitchenTemp, tauH: BRIOCHE_LOAF_TAU_H }, { hours: fridgeH, envC: BALL_OUT_FRIDGE_C, tauH: BRIOCHE_LOAF_TAU_H },
+  pathHeq(briocheFridgeC, [{ hours: eveningH, envC: kitchenTemp, tauH: BRIOCHE_LOAF_TAU_H }, { hours: fridgeH, envC: briocheFridgeC, tauH: BRIOCHE_LOAF_TAU_H },
     { hours: morningH, envC: kitchenTemp, tauH: BRIOCHE_LOAF_TAU_H }].filter(x => x.hours > 0)).heq;
 /** The full rise out of the fridge, hours: the plan with nothing in the way, at most the style's own rise and its hour of
  *  rest (a long window without busy times takes the dough out earlier than it needs). */

@@ -1,6 +1,6 @@
 'use client';
 import { coolKitchenLine, overnightRiseLine } from '../utils/readinessSigns';
-import { busyRowTag, busyKind } from '../utils/busyWords';
+import { busyRowTag, busyKind, busyWhen } from '../utils/busyWords';
 import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { minutesPerPizza, finishMinutesPerPizza, trayBakeMinutes } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
@@ -37,7 +37,7 @@ import BakeNavigator, {type BakeStepLink, type BarLine} from '../components/Bake
 import StepCta from '../components/StepCta';
 import { bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, fiveUp, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
+import {getServingTimeEstimate, fiveUp, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadOutAt, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
 import FitLine from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy, fixedYeastAdvice } from '../utils/bakeAgain';
@@ -81,7 +81,7 @@ import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog'
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, laterBedtime, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, foldActionLabel, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, newNightHandsOn, isDeepNight, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
+import { busyHit, foldActionLabel, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, newNightHandsOn, isDeepNight, blocksForLaterBake, customBlocksForBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -140,13 +140,13 @@ import { localIngredientName, flourKindFor, yeastItemFor } from '../lib/countryI
 import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
-  PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
+  PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor, maxPrefermentPct,
   isLevainStyle, STYLE_DEFAULT_BLENDS, isStyleDefaultBlend, recipeFlourStrength, recipeFlourBlend, bigaCoolOffered, BIGA_WINDOWS, type BigaStorage,
   type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType, poolishPeakHours, poolishPastPeakToleranceH,
   withMadeYeast,
 } from '../data';
 import {
-  buildSchedule, bedShape, fixedYeastDough, ballTimeOut, doughThermalPath, TARGET_FDT, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
+  buildSchedule, setBriocheFridge, bedShape, fixedYeastDough, ballTimeOut, doughThermalPath, TARGET_FDT, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
   starterBulkFactor, coolBulkStretch, COOL_BULK_FROM_C, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
@@ -1384,6 +1384,8 @@ export default function Home() {
   const [simpleOvenChoiceOpen, setSimpleOvenChoiceOpen] = useState(false);
   const [humidity, setHumidity] = useState('normal');
   const [fridgeTemp, setFridgeTemp] = useState(6);
+  // Round 159: before any schedule of this render is built (an evening-shaped brioche rises in the baker's own fridge).
+  setBriocheFridge(fridgeTemp);
   const [units, setUnits] = useState<UnitSystem>(() => {
     if (typeof window !== 'undefined') {
       // Round 27 (H5): before a choice, en-US starts in imperial.
@@ -1487,9 +1489,7 @@ export default function Home() {
   const commercialPrefermentPlanReady = yeastType === 'sourdough' || !['poolish','biga'].includes(prefermentType)
     || (prefermentValidity.type === prefermentType && prefermentValidity.valid);
 
-  const [prefermentFlourPct, setPrefermentFlourPct] = useState<number | undefined>(undefined);
-  // Round 59: the style's own default share (the contemporary Neapolitan's poolish 30 %, else 20 %).
-  const prefPctRange = prefermentFlourPctFor(styleKey, prefermentType), prefPctDefault = prefPctRange.suggested;
+  const [chosenFlourPct, setPrefermentFlourPct] = useState<number | undefined>(undefined);
   const [prefOffsetH, setPrefOffsetH] = useState<number>(0);
   // Driven by SchedulePicker algo result — single source of truth for fridge/RT decision
   const [prefGoesInFridgeState, setPrefGoesInFridgeState] = useState<boolean>(true);
@@ -1498,6 +1498,11 @@ export default function Home() {
   const [bigaStorage, setBigaStorage] = useState<BigaStorage>('auto');
 
   const [manualHydration, setManualHydration] = useState<number | undefined>(undefined);
+  // Round 59: the style's own default share (the contemporary Neapolitan's poolish 30 %, else 20 %). Round 159: never so much
+  // that the final mix is left without water, whatever was chosen before the dough's water changed.
+  const styleShare = prefermentFlourPctFor(styleKey, prefermentType), shareCap = prefermentType === 'poolish' || prefermentType === 'biga' ? maxPrefermentPct(prefermentType, manualHydration ?? (styleKey ? recommendedHydration(styleKey, ovenType as OvenType, kitchenTemp, humidity, recipeFlourBlend(styleKey, 'custom', flourChosen ? flourBlend : undefined), mixerType ?? 'hand').total : 65)) : 100;
+  const prefPctRange = { suggested: Math.min(styleShare.suggested, shareCap), min: Math.min(styleShare.min, shareCap), max: Math.min(styleShare.max, shareCap) }, prefPctDefault = prefPctRange.suggested;
+  const prefermentFlourPct = chosenFlourPct === undefined ? undefined : Math.min(chosenFlourPct, shareCap);
   const [manualOil, setManualOil]             = useState<number | undefined>(undefined);
   const [manualSugar, setManualSugar]         = useState<number | undefined>(undefined);
   const [manualSalt, setManualSalt]           = useState<number | undefined>(undefined);
@@ -2641,7 +2646,7 @@ export default function Home() {
     const thermal = { prefermentType: type, prefInFridge: inFridge, styleKey: styleKey ?? 'neapolitan', kitchenTemp, fridgeTemp, mixerType: (mixerType ?? 'hand') as MixerType, targetDoughTemp,
       prefermentFlourPct: prefermentFlourPct ?? prefPctDefault, doughMassG: numItems * itemWeight, hydrationPct: manualHydration ?? (styleKey ? ALL_STYLES[styleKey].hydration : undefined),
       flourTempC: measuredFlourTemp ?? (flourInFridge ? fridgeTemp : kitchenTemp) };
-    return { kitchenTemp, fridgeTemp, massG: prefermentMassG(type, thermal.doughMassG, thermal.hydrationPct, thermal.prefermentFlourPct),
+    return { kitchenTemp, fridgeTemp, planMinH: type === 'poolish' ? commercialPrefermentWindow(type, inFridge, kitchenTemp, styleKey ?? 'neapolitan', fridgeTemp)?.min : undefined, massG: prefermentMassG(type, thermal.doughMassG, thermal.hydrationPct, thermal.prefermentFlourPct),
       warmupH: requiredPrefWarmupH(thermal), cooldownH: requiredPrefCooldownH(thermal) };
   };
   const prefYeastFit = (type: FlourPreferment, pct: number, availableH = Infinity) => {
@@ -4487,6 +4492,36 @@ export default function Home() {
     } catch { return null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution, blocks]);
+  /** Round 159 (owner): a bread must come out of the oven: when that minute falls in a busy time the bake time says so, with the
+   *  nearest earlier bake that is out before it and whose plan is clear. Said, never a gate; no plan is changed by it. */
+  const breadOutBusy = useMemo(() => {
+    try {
+      if (!eatTime || bakeType !== 'bread' || !styleKey || mixExecution || execution) return null;
+      const loads = (breadOvenLoads(styleKey, ovenType, numItems) - 1) * (nextLoadMinutes(styleKey, itemWeight, ovenType, numItems) ?? 0) * 60000;
+      const outAt = (bake: Date) => { const out = breadOutAt(styleKey, itemWeight, bake); return out && new Date(+out + loads); };
+      const out = outAt(eatTime);
+      if (!out) return null;
+      // The busy times up to the bake, and those that start while it bakes.
+      const nowAt = new Date(), ahead = [...blocksForLaterBake(blocks, nowAt, out, loadProfile()?.blockers ?? DEFAULT_BLOCKERS), ...customBlocksForBake(nowAt, out, loadCustomBusy()).filter(b => +b.from >= +eatTime)];
+      const hit = ahead.find(b => busyHit({ id: 'cold-out', at: out }, +b.from, +b.to));
+      if (!hit) return null;
+      let bake: Date | null = null;
+      if (yeastType !== 'sourdough' && mixerType && (prefermentType === 'none' || !prefermentType)) {
+        const planner = { now: +nowAt, styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, planLadder, mixerType: mixerType as MixerType, numItems,
+          mixingBatches: selectedMixingBatches, prefermentType: 'none' as const, poolishStorage: 'auto' as const, bigaStorage: 'auto' as const, prefOffsetH: 0, prefInFridge: false, targetDoughTemp: poolishInputs.targetDoughTemp };
+        for (let at = +eatTime - 900000; at >= +eatTime - 3 * 3600000 && !bake; at -= 900000) {
+          const o = outAt(new Date(at));
+          if (!o || ahead.some(b => busyHit({ id: 'cold-out', at: o }, +b.from, +b.to))) continue;
+          const planned = automaticCommercialPlan(planner, uncovered(blocks), new Date(at), {});
+          if (!planned.times) continue;
+          const s = buildSchedule(planned.times.start, new Date(at), blocks, kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder);
+          if (!s.availabilityConflicts?.length && !s.preparationInvalid) bake = new Date(at);
+        }
+      }
+      return { out, labels: [hit.label ?? ''], bake };
+    } catch { return null; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eatTime, bakeType, styleKey, itemWeight, numItems, ovenType, mixerType, yeastType, prefermentType, kitchenTemp, fridgeTemp, flourStrength, planPreheatMin, planLadder, selectedMixingBatches, blocks, !!mixExecution, !!execution]);
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -6014,7 +6049,7 @@ export default function Home() {
   // TRIAL (owner, 29 Dec 2026): a biga or poolish short of time at this bake, its dough under the style's least useful cold
   // (minColdH), says so and offers what does fit, best first: a poolish, then direct dough, a later bake last. Read from the
   // planner itself with the baker's busy times; the Neapolitan doughs only.
-  const prefShortKey=tab==='custom'&&advancedStep===8&&BLOCKER_SHAPED.has(styleKey??'')&&eatTime&&!execution&&!mixExecution&&mixerType&&yeastType&&yeastType!=='sourdough'&&(prefermentType==='biga'||prefermentType==='poolish')
+  const prefShortKey=tab==='custom'&&advancedStep===8&&(BLOCKER_SHAPED.has(styleKey??'')||(bakeType==='pizza'&&(STYLE_FERM_DEFAULTS[styleKey??'']?.minColdH??0)>0))&&eatTime&&!execution&&!mixExecution&&mixerType&&yeastType&&yeastType!=='sourdough'&&(prefermentType==='biga'||prefermentType==='poolish')
     ?JSON.stringify([prefermentType,+eatTime,kitchenTemp,fridgeTemp,styleKey,planPreheatMin,exitLeadOnly,mixerType,numItems,selectedMixingBatches,bigaStorage,poolishStorage,flourStrength,prefermentFlourPct,blocks.map(b=>[+b.from,+b.to,b.label]),Math.floor(Date.now()/900000)]):null;
   const prefShort=React.useMemo(()=>{
     if(!prefShortKey||!eatTime||!styleKey||!mixerType)return null;
@@ -6029,6 +6064,8 @@ export default function Home() {
       return s.availabilityConflicts?.length||s.preparationInvalid||first<now?null:{mix:plan.times.start,first:new Date(first),coldH:s.totalColdHours};
     }catch{return null;}};
     const own=at(prefermentType,eatTime);
+    // Round 159 (owner): the other pizza doughs say it too, when their own plan exists and is short of cold.
+    if(!BLOCKER_SHAPED.has(styleKey)&&(!own||own.coldH<1))return {short:false as const};
     // A cool spot the baker chose is the short, classic biga: its plan stands.
     if(own&&(own.coldH>=least||(prefermentType==='biga'&&bigaStorage==='cool')))return {short:false as const};
     const enough=(p:ReturnType<typeof at>)=>p&&p.coldH>=least?p:null;
@@ -9106,6 +9143,8 @@ export default function Home() {
                   {handsOn&&previewLine&&stripShown(previewLine)&&<div data-plan-preview><BakeLineStrip model={previewLine} now={0} locale={locale}/></div>}
                   {/* Round 146 (Helen, Ana: 1 h out at 9:00 without a word, "3 h; 4 h 30 is ideal" at 11:00): an evening-shaped brioche says why. */}
                   {eveningOutH!==null&&!simpleDecisionPending&&<p data-evening-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`Elle lève aussi le soir et la nuit, au frigo ; ${bakerHours(eveningOutH)} dehors terminent la pousse.`:`It also rises in the evening and overnight in the fridge; ${bakerHours(eveningOutH)} out finishes it.`}</p>}
+                  {breadOutBusy&&!simpleDecisionPending&&!planSearching&&<p data-bread-out-busy style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`À sortir du four à ${formatClock(breadOutBusy.out,locale)}, ${busyWhen({labels:breadOutBusy.labels,fr})}.`:`It comes out of the oven at ${formatClock(breadOutBusy.out,locale)}, ${busyWhen({labels:breadOutBusy.labels,fr})}.`}
+                    {breadOutBusy.bake&&<button type="button" data-bread-out-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+breadOutBusy.bake!);}}>{fr?`Cuire à ${formatClock(breadOutBusy.bake,locale)}`:`Bake at ${formatClock(breadOutBusy.bake,locale)}`}</button>}</p>}
                   {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{`${softRiseWords(shortRise.outH,shortRise.freeH,fr,bakerHours)}.`}{' '}
                     {shortRise.bed&&<button type="button" data-short-rise-bed className="bh-act" style={{display:'block'}} onClick={()=>setAskBed(true)}>{fr?`Vous coucher à ${formatClock(shortRise.bed,locale)}`:`Go to bed at ${formatClock(shortRise.bed,locale)}`}</button>}
                     {shortRise.bake&&<button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake!);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button>}</p>}
@@ -9572,6 +9611,7 @@ export default function Home() {
                   suggestedFlourPct={prefPctDefault}
                   flourPctMin={prefPctRange.min}
                   flourPctMax={prefPctRange.max}
+                  flourPctCap={prefPctRange.max<styleShare.max?(fr?`Au plus ${prefPctRange.max} % : il faut garder de l’eau pour pétrir la pâte.`:`At most ${prefPctRange.max}%: the dough needs some water left for its own mix.`):undefined}
                   flourPctGuide={styleKey==='contemporary'&&prefermentType==='poolish'?(fr?'Moins de poolish : goût plus doux, pâte plus tolérante. Plus : plus d’arômes et d’extensibilité, mais une pâte plus relâchée qui lève plus vite ensuite.':'Less poolish: milder, more forgiving. More: more aroma and stretch, but a slacker dough that rises faster after mixing.'):undefined}
                   totalFlourGrams={advancedRecipe?.flour ?? (styleKey ? numItems * itemWeight / (1 + (ALL_STYLES[styleKey].hydration + ALL_STYLES[styleKey].salt + ALL_STYLES[styleKey].oil + ALL_STYLES[styleKey].sugar) / 100) : undefined)}
                   onFlourPctChange={setPrefermentFlourPct}
@@ -9810,7 +9850,7 @@ export default function Home() {
                         const inPref=fr?(pref==='biga'?'dans la biga':'dans le poolish'):`in the ${prefName}`;
                         // Round 15 (item 3): one storage per statement, the one its hours were read for (the plan's), and its window only.
                         const place=prefIssue.inFridge?(fr?'au frigo':'in the fridge'):pref==='biga'?(fr?'dans un endroit frais':'in a cool spot'):(fr?'à température ambiante':'at room temperature');
-                        const bounds=prefermentYeastBounds(pref,prefIssue.inFridge);
+                        const bounds=prefermentYeastBounds(pref,prefIssue.inFridge,prefYeastCtx(pref,prefIssue.inFridge).planMinH);
                         const takes=fr?`${pref==='biga'?'une biga':'un poolish'} y demande ${bounds.min} à ${bounds.max} h`:`a ${prefName} takes ${bounds.min}–${bounds.max} h there`;
                         const needs=Number.isFinite(prefIssue.hours)?(fr?`demande environ ${bakerHours(prefIssue.hours)} ${place}`:`needs about ${bakerHours(prefIssue.hours)} ${place}`):(fr?`demande plus de 72 h ${place}`:`needs more than 72 h ${place}`);
                         const past=fr?`est ${pref==='biga'?'passée':'passé'} après environ ${bakerHours(prefIssue.hours)} ${place}`:`is past its best after about ${bakerHours(prefIssue.hours)} ${place}`;
@@ -9867,11 +9907,14 @@ export default function Home() {
                     const nightUseIsCalc = !!entryNight&&!entryNight.kept&&!!entryNight.offer&&!entryNight.offer.pref&&calcYeast?.idyPct!==undefined
                       &&sameGrams(entryNight.offer.shown,Math.round(calcYeast.idyPct*conversion*1000)/1000,recipe?.flour);
                     const prefIsCalc = prefEntered!==undefined&&calcYeast?.pref?.type===pref&&Math.round(prefEntered*conversion*1000)===Math.round(calcYeast.pref.pct*conversion*1000);
+                    // Round 159 (owner: "if the time for the poolish is low, highlight it with a better option"): a typed amount ripe well before the
+                    // calculated one works, and says what it costs; the calculated amount's own button is under it.
+                    const shortPrefH = prefEntered!==undefined&&calcYeast?.pref?.type===pref&&prefEntered>calcYeast.pref.pct+1e-9&&autoPlan&&!planReplanPending&&autoPlan.times.prefHours-prefOffsetH>=2 ? autoPlan.times.prefHours : null;
                     const helper = entryIssue||prefIssue||entryNight||(pref&&prefYeastClearedLine(pref)) ? null : pref
                       ? (prefEntered!==undefined&&yeastPctOverride!==undefined
                         ? (lessDough&&lessPref?(fr?'Horaires recalculés pour ces doses : moins de levure, pousse plus longue.':'Times recalculated for these amounts: less yeast, a longer rise.'):(fr?'Horaires recalculés pour ces doses.':'Times recalculated for these amounts.'))
                         : prefEntered!==undefined
-                        ? (lessPref?(fr?`Horaires recalculés pour cette dose : moins de levure, ${pref==='biga'?'biga':'poolish'} plus long${pref==='biga'?'ue':''}.`:`Times recalculated for this amount: less yeast, a longer ${prefName}.`):(fr?'Horaires recalculés pour cette dose.':'Times recalculated for this amount.'))
+                        ? shortPrefH!==null?(fr?`${pref==='biga'?'Cette biga est prête':'Ce poolish est prêt'} en ${bakerHours(prefOffsetH)} : ça marche, avec moins de goût. La quantité calculée lui laisse ${bakerHours(shortPrefH)}.`:`This ${prefName} is ready in ${bakerHours(prefOffsetH)}: it works, with less flavour. The calculated amount gives it ${bakerHours(shortPrefH)}.`):(lessPref?(fr?`Horaires recalculés pour cette dose : moins de levure, ${pref==='biga'?'biga':'poolish'} plus long${pref==='biga'?'ue':''}.`:`Times recalculated for this amount: less yeast, a longer ${prefName}.`):(fr?'Horaires recalculés pour cette dose.':'Times recalculated for this amount.'))
                         : yeastPctOverride!==undefined
                         ? (lessDough?(fr?'Horaires recalculés pour cette dose : moins de levure, pousse plus longue.':'Times recalculated for this amount: less yeast, a longer rise.'):(fr?'Horaires recalculés pour cette dose.':'Times recalculated for this amount.'))
                         : (fr?`Nous les calculons pour votre planning. Saisissez les vôtres, les horaires suivent ; ${pref==='biga'?'celle de la biga':'celle du poolish'} est en % de sa propre farine.`:`We calculate both for your plan. Enter your own and the timing follows; the ${prefName} amount is a % of its own flour.`))
