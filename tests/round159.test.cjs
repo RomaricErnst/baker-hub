@@ -28,3 +28,7 @@ test('an evening-shaped brioche rises in the baker’s own fridge: a colder one 
     const s=U.buildSchedule(p.times.start,et,nights,22,45,'hand','brioche',2,1,false,1,undefined,'all');a.ok(s.eveningShaped);a.equal(s.availabilityConflicts.length,0);return (et-s.coldRetard2End)/36e5;};
   const h=[3,6,8].map(warm);a.ok(h[0]>h[1]);a.equal(h[1],h[2],'a warmer fridge keeps its plan');U.setBriocheFridge(6);
 });
+test('a bake saved without a share keeps its style’s own (it read as 0 %: no poolish at all)',()=>{
+  const p=require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/[locale]/page.tsx'),'utf8');
+  require('node:assert/strict').match(p,/prefermentFlourPct = chosenFlourPct == null \? undefined/);
+});

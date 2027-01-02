@@ -1502,7 +1502,7 @@ export default function Home() {
   // that the final mix is left without water, whatever was chosen before the dough's water changed.
   const styleShare = prefermentFlourPctFor(styleKey, prefermentType), shareCap = prefermentType === 'poolish' || prefermentType === 'biga' ? maxPrefermentPct(prefermentType, manualHydration ?? (styleKey ? recommendedHydration(styleKey, ovenType as OvenType, kitchenTemp, humidity, recipeFlourBlend(styleKey, 'custom', flourChosen ? flourBlend : undefined), mixerType ?? 'hand').total : 65)) : 100;
   const prefPctRange = { suggested: Math.min(styleShare.suggested, shareCap), min: Math.min(styleShare.min, shareCap), max: Math.min(styleShare.max, shareCap) }, prefPctDefault = prefPctRange.suggested;
-  const prefermentFlourPct = chosenFlourPct === undefined ? undefined : Math.min(chosenFlourPct, shareCap);
+  const prefermentFlourPct = chosenFlourPct == null ? undefined : Math.min(chosenFlourPct, shareCap);
   const [manualOil, setManualOil]             = useState<number | undefined>(undefined);
   const [manualSugar, setManualSugar]         = useState<number | undefined>(undefined);
   const [manualSalt, setManualSalt]           = useState<number | undefined>(undefined);
