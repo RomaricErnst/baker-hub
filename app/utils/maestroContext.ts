@@ -227,7 +227,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     const g = recipe.yeast.convertedGrams;
     const pct = g / totalFlour * 100;
     const yp = pct >= 1 ? pct.toFixed(1) : pct > 0 ? pct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(pct)))) : '0';
-    leaven.push(`final-dough yeast ${maestroGrams(g)}g ${recipe.yeast.yeastType ?? 'IDY'} (${yp}% of total flour)`);
+    leaven.push(`${prefermentType === 'biga' ? 'yeast in all, the biga’s included,' : 'final-dough yeast'} ${maestroGrams(g)}g ${recipe.yeast.yeastType ?? 'IDY'} (${yp}% of total flour)`);
   }
   if (recipe.preferment && prefermentType && prefermentType !== 'none' && totalFlour > 0) {
     const p = recipe.preferment;

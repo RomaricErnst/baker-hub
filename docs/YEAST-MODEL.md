@@ -179,6 +179,7 @@ Phase 1 asked whether the engine's cooling trajectory counted warm hours twice. 
 
 - **Dose.** A poolish or biga holds `A · M · Heq_pref^(−b)` of its own flour, Heq over its own path (`prefermentPath`), with the 0.05–1.5 % limits. This replaced Craig's laws × 1/3.1 (RT poolish), × 1.65 (fridge poolish) and × 2.2 (biga), and folds in the ÷1.4 proposed from MP4 KM p. 2 / MB6 KM p. 20 (M_p 0.83 relative to the new dough law).
 - **Final dough.** It gets its own yeast: the direct-dough need of the path from the mix to the bake (`finalYeastGrams`), with no credit for the preferment's yeast.
+  - **Biga (round 151, owner, 2 Jan 2027).** A biga's yeast is part of that need: the final dough gets need − biga's yeast, and none when what is left is under 10 % of the need (the readiness band). The evidence below is from poolish doughs only; on a 50 % biga the sum was 1.6–2× the need. Bigas in print: Ooni's 100 % biga and ricettechepassione's 70 % biga add no yeast to the final dough (about 0.3–0.4 % fresh in all); Zaghini's 20 % biga has 0.2 % fresh in the biga and 0.016 % in the dough. Before 18 Nov 2026 the biga carried all the yeast.
   - Every Modernist poolish dough adds yeast to the final dough, and their totals sit at 1.16× that need (§5.4); Suas and Hamelman do the same.
   - This replaced the leavening top-up (a seed sized to carry the whole dough, which over-ripened room-temperature poolishes; Thomas's 11 h poolish peaked about 4.5 h in).
   - Preferments above ~35 % of the flour (MB6 p. 19 gives 10–35 %) are outside this evidence.

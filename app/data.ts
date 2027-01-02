@@ -1024,6 +1024,22 @@ export function prefermentPath(hours: number, inFridge: boolean, kitchenTemp: nu
   return pathHeq(kitchenTemp, [{ hours: H - chill, envC: kitchenTemp, tauH }, { hours: chill, envC: fridgeTemp, tauH }]);
 }
 
+/** What is weighed into the final dough (round 151, owner, 2 Jan 2027: "biga yeast should be part of the total"). A biga's
+ *  yeast is part of the dough's whole need: the final dough gets the rest, and nothing when the rest is inside the 10 %
+ *  readiness band. Until 18 Nov 2026 the biga carried all of it; the yeast model of 20 Nov added the whole need on top, a
+ *  rule read from poolish doughs. A poolish keeps that rule. */
+export function finalDoughYeast(type: PrefermentType | string, needG: number, prefG: number): number {
+  if (type !== 'biga') return needG;
+  const rest = needG - prefG;
+  return rest < needG * 0.1 ? 0 : rest;
+}
+/** A preferment already made: what was weighed stays, and the final dough is dosed beside it. */
+export function withMadeYeast<T extends { prefYeastGrams: number; prefYeastGramsIDY: number; finalYeastGrams?: number; finalYeastGramsIDY?: number }>(next: T, made: { prefYeastGrams: number; prefYeastGramsIDY: number }, type: string, need: { grams: number; convertedGrams: number } | null | undefined): T {
+  const kept = { ...next, prefYeastGrams: made.prefYeastGrams, prefYeastGramsIDY: made.prefYeastGramsIDY };
+  return type === 'biga' && need && next.finalYeastGrams !== undefined
+    ? { ...kept, finalYeastGrams: finalDoughYeast(type, need.convertedGrams, made.prefYeastGrams), finalYeastGramsIDY: finalDoughYeast(type, need.grams, made.prefYeastGramsIDY) } : kept;
+}
+
 export function computePrefermentRecipe(
   prefermentType: PrefermentType,
   totalFlourGrams: number,
@@ -1120,7 +1136,7 @@ export function computePrefermentRecipe(
   // seed sized to carry the whole dough, which over-ripened room-temperature
   // poolishes, 18–19 Nov 2026).
   const prefYeastGramsIDY = peakDoseIDY;
-  const finalYeastGramsIDY = nTargetGramsIDY !== undefined && nTargetGramsIDY > 0 ? nTargetGramsIDY : undefined;
+  const finalYeastGramsIDY = nTargetGramsIDY !== undefined && nTargetGramsIDY > 0 ? finalDoughYeast(prefermentType, nTargetGramsIDY, prefYeastGramsIDY) : undefined;
   // Past its peak at the mix: only when the dose is held at the product floor or
   // the window is longer than the dosed one (the levers in poolishRipeness.ts).
   const pastPeak = prefermentType === 'poolish' && prefFlour > 0

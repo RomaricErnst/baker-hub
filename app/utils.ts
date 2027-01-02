@@ -635,6 +635,7 @@ let shorterProof = 1;
 /** TRIAL: the first rise (hours) and the shaping search of the blocker-shaped plan being built (selectBlockerShape). */
 /** TRIAL (30 Dec 2026, owner): the evening shaping being built (eveningBrioche): shaped, into the fridge, out again. */
 let eveningShape: { divide: number; back: number | null; out: number } | null = null;
+let anyBusyIsBed = false; // round 151: a late dough's first rise may end at any busy time, not only a bedtime (`bedShape`)
 let cutBulkH: number | null = null, shapeFirstFree = false, riseFloorH = 0.5;
 /** TRIAL: plans built inside keep at least this first rise (hours; Infinity: the whole one). */
 export function withFirstRiseFloor<T>(hours: number, run: () => T): T { const was = riseFloorH; riseFloorH = Math.max(0.5, hours); try { return run(); } finally { riseFloorH = was; } }
@@ -1000,7 +1001,16 @@ export type PlanShape = number | { rtScale: number; room?: boolean; proof?: bool
    *  rise takes the difference (`holdForBake`). `rtScale` is 1 and unread. */
   held?: { bake: number; shape?: PlanShape; /** Round 149: ms the take-out still ahead, and what follows it, moves with the bake. */ out?: number };
   /** Round 145: with `held`, the shaped dough's spell back in the fridge (`chillBack`). */
-  chill?: { from: number; to: number } };
+  chill?: { from: number; to: number };
+  /** Round 151: `shape`'s plan with its first rise ended in the fridge where a busy time starts (`earlyFridge`). */
+  bed?: boolean; shape?: PlanShape };
+/** Round 151 (owner, 2 Jan 2027; Amélie: a brioche 30 minutes late had "no plan", its dough due in the fridge 5 minutes
+ *  after her bedtime; Camille: a sourdough mixed 50 minutes early was to be shaped at 0:45): a dough whose times moved
+ *  keeps its bake when its first rise can end in the fridge as the busy time starts, once half of it has run
+ *  (`BULK_RETARD_MIN_SHARE`: The Perfect Loaf, bulk fermentation retard; Hamelman, retarding during bulk); it is shaped
+ *  after the busy time. Only the busy times decide, and only a dough already late or early asks for it: no plan made
+ *  ahead is built so. */
+export const bedShape = (shape: PlanShape | undefined): PlanShape => typeof shape === 'object' && shape.bed ? shape : { rtScale: 1, bed: true, ...(shape !== undefined ? { shape } : {}) };
 /** Round 131 (Dan, Omar, Nadia: a dough already shaped, its bake moved 15 to 90 minutes, refused because the engine would
  *  have shaped it at another time): the same plan with its bake moved; no step before the oven changes. */
 export function holdForBake(schedule: ScheduleResult, bake: Date, blocks: AvailabilityBlock[], out = 0): ScheduleResult {
@@ -1652,7 +1662,7 @@ function buildSchedulePhases(
   const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
     const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
     // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
-    const bed = relevantBlocks.filter(bedtimeBlock).map(b => +b.from)
+    const bed = relevantBlocks.filter(b => anyBusyIsBed || bedtimeBlock(b)).map(b => +b.from)
       .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];
     return bed === undefined ? null : (bed - +fermStart) / 3600000;
   })() : null;
@@ -1883,6 +1893,26 @@ export function buildSchedule(
   }
   if (typeof exitLeadMin === 'object' && exitLeadMin?.held) return withChillBack(exitLeadMin.chill, holdForBake(buildSchedule(startTime, new Date(exitLeadMin.held.bake), availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.held.shape, planLadder), eatTime, availabilityBlocks, exitLeadMin.held.out));
+  if (typeof exitLeadMin === 'object' && exitLeadMin?.bed) {
+    const plain = () => buildSchedule(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin.shape, planLadder);
+    const was = plain(), clashes = (p: ScheduleResult) => p.availabilityConflicts?.length ?? 0;
+    if (!clashes(was) || !(STYLE_FERM_DEFAULTS[styleKey]?.coldH > 0)) return was;
+    const better = (p: ScheduleResult) => !p.preparationInvalid && p.totalColdHours > 0 && clashes(p) < clashes(was) && fridgeSpellCount(p) <= Math.max(1, fridgeSpellCount(was));
+    if (isSourdough) {
+      anyBusyIsBed = true;
+      let one: ScheduleResult;
+      try { one = buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems, requestedMixingBatches, true, starterFactor, undefined, 'style', 'bulkRetard', true, divisionMinutesFor(numItems)); } finally { anyBusyIsBed = false; }
+      return better(one) ? one : was;
+    }
+    let best = was;
+    const full = commercialFirstRiseH(kitchenTemp);
+    for (let h = full - 0.25; h >= full * BULK_RETARD_MIN_SHARE - 1e-9; h -= 0.25) {
+      cutBulkH = h;
+      try { const cut = plain(); if (better(cut) && clashes(cut) < clashes(best)) best = cut; } finally { cutBulkH = null; }
+      if (!clashes(best)) break;
+    }
+    return best;
+  }
   const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
     mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
   const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);
@@ -3148,10 +3178,9 @@ export function calculateRecipe(
       // ultimately deliver, and drives fraction-independent preferment dosing.
       directNeedIDY = yeast ? yeast.grams : undefined;
 
-      // With a preferment this is the final dough's own yeast: the need of the
-      // dough's path from the mix to the bake. Modernist's poolish doughs add
-      // that much (total yeast 0.4–1.9× the direct need, geometric mean 1.16,
-      // docs/YEAST-MODEL.md), so the preferment is not credited against it.
+      // The need of the dough's path from the mix to the bake. With a poolish the
+      // final dough gets all of it (docs/YEAST-MODEL.md §6); with a biga it is the
+      // whole dough's yeast, the biga's included (`finalDoughYeast`, round 151).
     }
 
     // Compute preferment recipe — climate-aware
