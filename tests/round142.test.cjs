@@ -46,7 +46,7 @@ test('a small biga dose: one scale everywhere, and 5 g to dilute only where the 
   const {doughShoppingItems}=require('../app/lib/doughShopping.ts'),{prefermentDilution}=require('../app/utils/prefermentDose.ts');
   assert.equal(prefermentDilution(.67,57,1),null);assert.ok(prefermentDilution(.3,200,1));
   const list=(yeast,water)=>JSON.stringify(doughShoppingItems({recipe:{flour:628,salt:18,yeast:{convertedGrams:1.7,yeastType:'instant'},preferment:{prefYeastGrams:yeast,prefWater:water,finalYeastGrams:1.07,prefYeastType:'instant'}},yeastType:'instant',yeastGrams:1.7,locale:'en',units:'metric',flourName:'Flour'}));
-  assert.doesNotMatch(list(.67,57),/to dilute/);assert.match(list(.3,200),/to dilute/);
+  assert.doesNotMatch(list(.67,57),/with the dilution|to dilute/);assert.match(list(.3,200),/with the dilution|to dilute/);
   const guide=fs.readFileSync(require('node:path').join(__dirname,'../app/components/BakeGuide.tsx'),'utf8');
   assert.doesNotMatch(guide,/0\.01 g scale|balance au 0,01 g/);
 });

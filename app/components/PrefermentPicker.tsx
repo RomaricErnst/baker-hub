@@ -85,7 +85,7 @@ export default function PrefermentPicker({
       const pData = PREFERMENT_TYPES[o.id as PrefermentType] as { bestFor?: string[] };
       // A yeasted style chosen by the baker is not steered towards a starter.
       const isRecommended = o.id !== 'none' && (o.id !== 'levain' || isLevainStyle(styleKey)) && styleKey && pData?.bestFor?.includes(styleKey);
-      return { ...o, badge: isRecommended ? t('recommended') : undefined };
+      return { ...o, badge: isRecommended && !(shown && o.id === selected) ? t('recommended') : undefined };
     });
 
   // Collapsing to a summary made sense when this picker shared a card with

@@ -20,10 +20,14 @@ export function syncCover() {
   const root = document.documentElement;
   const el = [...document.querySelectorAll<HTMLElement>('.bh-cover')].find(shown);
   const header = document.querySelector<HTMLElement>('.bh-header-stack');
-  if (!el || !header || window.innerWidth >= 768 || covered(el)) { if (el) el.style.marginTop = ''; delete root.dataset.cover; return; }
+  if (!el || !header || window.innerWidth >= 768 || covered(el)) { if (el) { el.style.marginTop = ''; el.style.removeProperty('--bh-cover-head'); } delete root.dataset.cover; return; }
   const top = el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).marginTop) || 0);
   const margin = `${-Math.round(top)}px`;
   if (el.style.marginTop !== margin) el.style.marginTop = margin;
+  // Round 158 (the owner's iPhone): an installed app's header is taller than 92 px with the status bar above it, and covered the
+  // title's first line. The words start under the header's own height, whatever it is.
+  const room = `${header.offsetHeight}px`;
+  if (el.style.getPropertyValue('--bh-cover-head') !== room) el.style.setProperty('--bh-cover-head', room);
   const title = (el.querySelector('.bh-page-title') ?? el).getBoundingClientRect().top;
   root.dataset.cover = el.hasAttribute('data-cover-plain') ? 'plain' : title < header.offsetHeight + 4 ? 'past' : 'top';
 }

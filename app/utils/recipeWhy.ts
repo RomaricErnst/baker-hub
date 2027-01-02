@@ -42,6 +42,8 @@ export type WhyInput = {
   flourMeasured: boolean;
   /** Direct commercial dough: the grams the recipe shows. With a preferment: the final dough's timing only. */
   yeast: { kind: 'commercial'; amount: string | null } | { kind: 'levain'; pct: number; source: 'kitchen' | 'raised' | 'lowered' | 'baker' } | null;
+  /** A rich dough: its yeast is a set share of the flour, not worked out from the plan. */
+  fixedYeast?: boolean;
   /** Hours from Start Dough to the bake, and the plan's hours in the fridge. */
   planH: number | null;
   fridgeH: number;
@@ -70,7 +72,7 @@ export function recipeWhyRows(i: WhyInput): WhyRow[] {
     : null;
   if (i.yeast?.kind === 'commercial' && timing) {
     const lead = i.yeast.amount ? (fr ? `Levure ${i.yeast.amount}` : `Yeast ${i.yeast.amount}`) : (i.preferment?.type === 'biga' ? (fr ? 'Levure, biga comprise' : 'Yeast, biga included') : fr ? 'Levure, poolish compris' : 'Yeast, poolish included');
-    rows.push({ key: 'yeast', lead, text: fr ? `Pour ${timing}.` : `For ${timing}.` });
+    rows.push({ key: 'yeast', lead, text: i.fixedYeast ? (fr ? 'Une dose fixe pour une pâte riche, quel que soit l’horaire\u00a0: fiez-vous à la pousse.' : 'A set amount for a rich dough, whatever the schedule: go by the rise.') : fr ? `Pour ${timing}.` : `For ${timing}.` });
   } else if (i.yeast?.kind === 'levain' && timing) {
     const why = i.yeast.source === 'baker' ? (fr ? 'Votre choix' : 'Your choice')
       : i.yeast.source === 'raised' ? (fr ? 'Augmenté pour tenir vos horaires' : 'Raised to fit your times')
