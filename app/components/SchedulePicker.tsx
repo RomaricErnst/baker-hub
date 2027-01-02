@@ -17,7 +17,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { divisionMinutesFor, withFirstRiseFloor, withScheduleMemo, briocheRiseShare, EVENING_BRIOCHE, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { setBriocheFridge, divisionMinutesFor, withFirstRiseFloor, withScheduleMemo, briocheRiseShare, EVENING_BRIOCHE, commercialFirstRiseH, withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, OVERNIGHT_RISE_MAX_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -1101,6 +1101,7 @@ export type AutomaticCommercialPlan =
  * instead unless the E1 plan has no more of them and no more wake-ups (23:00–06:00): E1 never adds a night step. A plan
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
+  setBriocheFridge(c.fridgeTemp);
   return withScheduleMemo(() => wholeShaping(automaticCommercialPlanSearch(c, currentBlocks, et, overrides), c, currentBlocks, et, overrides));
 }
 /** TRIAL (30 Dec 2026, owner): a brioche whose morning is too short for its rise starts early enough the day before to be chilled
@@ -2719,7 +2720,7 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, jarHolds, askBake = 
   // model read backwards with the preferment's medium and the same path the recipe doses it on.
   function prefYeastTimingFor(method:string,inFridge:boolean){
     if(prefYeastPctOverride===undefined||isSourdough||method!==prefermentType||(method!=='poolish'&&method!=='biga'))return null;
-    return prefermentYeastTiming(method as FlourPreferment,prefYeastPctOverride,inFridge,{kitchenTemp,fridgeTemp,
+    return prefermentYeastTiming(method as FlourPreferment,prefYeastPctOverride,inFridge,{kitchenTemp,fridgeTemp,planMinH:commercialPrefermentWindow(method,inFridge,kitchenTemp,styleKey,fridgeTemp)?.min,
       massG:prefermentMassG(method as FlourPreferment,doughMassG,hydrationPct,prefermentFlourPct),warmupH:warmupFor(method,inFridge),cooldownH:cooldownFor(method,inFridge)});
   }
   /** The preferment's target window: the entered yeast's when there is one, else the planner's optimum. */

@@ -965,6 +965,16 @@ export function prefermentFlourPctFor(styleKey: string | null | undefined, type:
   return { suggested: 20, min: 10, max: 60 };
 }
 
+/** Round 159 (owner, 3 Jan 2027; the 2 Jan audit: 60 % poolish in a 55 % dough left −5 % water for the final mix): a poolish
+ *  holds its flour's weight in water and a biga 45 %, out of the dough's own water. At least this much (% of the whole flour)
+ *  stays for the final mix, so that its salt dissolves: water takes about 36 g of salt per 100 g, so 2.5–3 % salt needs 7–8 %. */
+export const FINAL_MIX_WATER_PCT = 8;
+/** The largest share of the flour a poolish or biga can take in a dough of this hydration, in whole points. */
+export function maxPrefermentPct(type: PrefermentType, hydrationPct: number): number {
+  const own = PREFERMENT_TYPES[type].hydration;
+  return own > 0 && Number.isFinite(hydrationPct) ? Math.max(0, Math.min(100, Math.floor((hydrationPct - FINAL_MIX_WATER_PCT) / own * 100 + 1e-6))) : 100;
+}
+
 // ── Preferment yeast (the engine's one yeast model, app/utils/yeastModel.ts) ─────
 const YEAST_MIN_PCT_PREF = 0.05;
 /** Same product ceiling as a direct dough (utils.ts): a short fridge biga would otherwise ask for 2–3 %. */
@@ -1073,7 +1083,7 @@ export function computePrefermentRecipe(
   if (prefermentType === 'none') return null;
   const p = PREFERMENT_TYPES[prefermentType];
 
-  const flourPct = flourPctOverride ?? p.flourPct;
+  const flourPct = Math.min(flourPctOverride ?? p.flourPct, prefermentType === 'levain' || totalFlourGrams <= 0 ? 100 : maxPrefermentPct(prefermentType, totalWaterGrams / totalFlourGrams * 100));
   const prefFlour = Math.round(totalFlourGrams * flourPct / 100);
   const prefWater = Math.round(prefFlour * p.hydration / 100);
   const finalFlour = totalFlourGrams - prefFlour;

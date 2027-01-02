@@ -19,6 +19,8 @@ interface PrefermentPickerProps {
   flourPctMin?: number;
   flourPctMax?: number;
   flourPctGuide?: string;
+  /** Round 159: why the share stops under the style's own range. */
+  flourPctCap?: string;
   totalFlourGrams?: number;
   styleKey?: string;
   hideTypes?: PrefermentType[];
@@ -39,7 +41,7 @@ interface PrefermentPickerProps {
 }
 
 export default function PrefermentPicker({
-  selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, flourPctMin = 10, flourPctMax = 60, flourPctGuide, directOnly = false,
+  selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, flourPctMin = 10, flourPctMax = 60, flourPctGuide, flourPctCap, directOnly = false,
   styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag, bigaNote, tooClose,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
@@ -114,6 +116,7 @@ export default function PrefermentPicker({
                     <span><input type="number" min={flourPctMin} max={flourPctMax} step={1} value={pctDraft} onChange={e => setPctDraft(e.target.value)} onBlur={commitPct} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} style={{ width: 72, minHeight: 44, border: '1px solid var(--border)', borderRadius: 8, padding: 8 }} /> %</span>
                   </label>
                   <input type="range" aria-label={fr ? 'Part de farine en préferment' : 'Prefermented flour share'} min={flourPctMin} max={flourPctMax} step={1} value={flourPct ?? suggestedFlourPct} onChange={e => { setPctDraft(e.target.value); onFlourPctChange(Number(e.target.value)); }} style={{ width: '100%', minHeight: 44, accentColor: 'var(--terra)' }} />
+                  {flourPctCap && <p data-pref-cap style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--ash)' }}>{flourPctCap}</p>}
                   <details style={{ marginTop: 8, fontSize: 13 }}>
                     <summary style={{ minHeight: 44, cursor: 'pointer' }}>{fr ? 'M’aider à choisir' : 'Help me choose'}</summary>
                     {/* Round 59: a style with its own guidance (the contemporary poolish) says it in one line. */}
