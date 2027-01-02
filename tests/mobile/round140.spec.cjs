@@ -37,7 +37,8 @@ for(const lang of ['en','fr'])test(`${lang}: a focaccia shaped 1 h 35 late is of
  await expect(line).toHaveCount(1,{timeout:8000});await expect(line).toContainText(L('only at','seulement à'));
  await page.screenshot({path:test.info().outputPath('late-shape.png')});
  await line.locator('[data-late-out-move]').tap();
- await expect.poll(eat).toBeGreaterThan(+at('16T16:30'));const moved=await eat();await expect(line).toHaveCount(0);
+ // Round 154: the whole dough's fermentation counts, the longer rise in the bowl included: half an hour more here.
+ await expect.poll(eat).toBeGreaterThanOrEqual(+at('16T16:30'));const moved=await eat();await expect(line).toHaveCount(0);
  await page.goto('about:blank');await page.clock.setFixedTime(at('16T15:20'));await page.goto(home);
  await expect(card).toBeVisible({timeout:20000});await card.tap();await page.waitForTimeout(2500);
  await expect(line).toHaveCount(0);expect(await eat()).toBe(moved);
