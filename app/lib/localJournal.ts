@@ -471,15 +471,18 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const mixStep = steps.find(s => s.mix), waiting = entry.session?.yeastType === 'sourdough' && !!mixStep && starterWaiting(guideTickTimes(entry.id), mixStep.at, now);
   const open = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null
     : openMixQuestion(steps, now, { closesAt: plan.mixClosesAt ?? mixClosesAt(savedHandsOn(entry.session)), prefRecorded: !!entry.session?.execution && entry.session.execution.method !== 'none', foldTimes: pendingFolds.filter(f => f.until === undefined).map(f => f.at), waiting });
-  const hand = open ? null : openHandStep(steps, now, undefined, s => isShapingTitle((s as { title?: string }).title)), handStep = hand ? steps.find(s => s.step === hand.step && !steps.some(o => o.step !== s.step && o.phase === 'cooking' && !!s.page && o.page === s.page)) : undefined, handTitle = handStep?.page ?? handStep?.title;
+  const hand = open && !open.aside ? null : openHandStep(steps, now, undefined, s => isShapingTitle((s as { title?: string }).title)), handStep = hand ? steps.find(s => s.step === hand.step && !steps.some(o => o.step !== s.step && o.phase === 'cooking' && !!s.page && o.page === s.page)) : undefined, handTitle = handStep?.page ?? handStep?.title;
   // Round 130 (Linh twice, Somchai: dinner moved, the balls to put back, Home said only "Next: Take the dough out").
   const out = [...steps].filter(s => s.phase !== 'cooking' && /^(?:Take the dough out|Sortir)/.test(s.title)).pop();
   const ballsBack = (entry.session?.remaining as { backLead?: unknown } | null | undefined)?.backLead !== undefined && !!out && !out.done && out.at > now;
+  // Round 155 (Pierre: dinner moved, "fridge now, out at 12:30pm" in the editor, and nothing on Home): the same for a shaped loaf or tray.
+  const shapeNow = (entry.session?.remaining as { shape?: { chill?: { from?: unknown; to?: unknown } } } | null | undefined)?.shape, chill = shapeNow && typeof shapeNow === 'object' ? shapeNow.chill : undefined;
+  const chilled = typeof chill?.from === 'number' && typeof chill.to === 'number' && now < chill.to ? (now < chill.from + 3600000 ? (locale.startsWith('fr') ? 'La pâte au frigo maintenant.' : 'Put the dough in the fridge now.') : locale.startsWith('fr') ? 'En attendant, la pâte au frigo.' : 'Until then, the dough stays in the fridge.') : null;
   // Round 150 (Oliver, three times: the dough four hours on the bench and Home said only "Next: Shape"): the fridge step a
   // ticking baker never ticked, two hours after it, is asked about here too; its question waits on the page the card opens.
   const leftOut = open || handTitle || !steps.some(s => s.done || s.started) ? undefined : steps.find(s => !s.done && s.phase !== 'cooking' && /(?:into the fridge|in the fridge|au réfrigérateur|au frigo)/i.test(s.title) && !/^(?:Take|Sortir)/.test(s.title) && !/starter|levain/i.test(s.title)
     && now - s.at >= 2 * 3600000 && !steps.some(o => o.done && o.at > s.at) && !steps.some(o => o.at > s.at + 60000 && o.at <= now && (o.action || o.phase === 'cooking')) && !(`nofridge:${s.at}` in (guideTickTimes(entry.id) ?? {})));
-  const beside = leftOut ? { open: locale.startsWith('fr') ? `Au frigo à ${formatPlanClock(new Date(leftOut.at), 'fr')}\u00a0?` : `In the fridge at ${formatPlanClock(new Date(leftOut.at), 'en')}?` } : open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
+  const beside = chilled ? { open: chilled } : leftOut ? { open: locale.startsWith('fr') ? `Au frigo à ${formatPlanClock(new Date(leftOut.at), 'fr')}\u00a0?` : `In the fridge at ${formatPlanClock(new Date(leftOut.at), 'en')}?` } : handTitle /* round 155 (Hannah, nothing ticked, 45 min late to shape: "Next: Preheat the oven · Did you mix the dough?"): the later step is the one to ask about */ ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : open?.aside ? { aside: open.ask } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
   if (open && openStep) return { ...(open.ask === 'mix' && !waiting && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
   // Round 148 (Maya): after "In the fridge at 10:45pm? No", Home still sent her to tomorrow's take-out. The dough left out comes
@@ -632,6 +635,14 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
       continue;
     }
     const over = breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
+    // Round 155 (Élodie: the bake ticked 25 minutes before its time, and Home was empty as on a first visit): baked early, it is
+    // still a bake of today: a bread cools, a pizza is rated.
+    const early = journalBakeFinished(entry) && !ratingClosed(entry) && entry.eatTime > now && entry.eatTime - now < 2 * 3600000;
+    if (early) {
+      if (entry.bakeType === 'bread' && entry.styleKey && locale && breadOutAt(entry.styleKey, entry.itemWeight, new Date(entry.eatTime))) rows.push({ entry, at: now, label: breadCoolTitle(entry.styleKey, locale.startsWith('fr')), current: true, started: true, cooling: { kind: 'whenCool', slice: null } });
+      else rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
+      continue;
+    }
     if (over) {
       if (!ratingClosed(entry) && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
       continue;

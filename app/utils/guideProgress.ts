@@ -150,7 +150,7 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
   // follows a hands-on step a quarter hour later takes its place 20 minutes after it begins, not at once.
   if (s.at <= now && !s.action && s.phase !== 'cooking') {
     const late = [...due].reverse().find(d => d.action && d.phase !== 'cooking' && !d.mix && !d.asks);
-    if (late && now - s.at < HAND_STEP_KEEP_MS && sorted.some(d => d.action && d.at < late.at) /* the mix has its own question; round 129 (Aisha): answered late, it still counts */ && !due.some(d => d.action && d.at > late.at)) return { step: late.step, kind: 'now', held: false };
+    if (late && now - s.at < handStepKeep(s.at, sorted.find(d => d.at > s.at && (d.action || d.phase === 'cooking'))?.at) && sorted.some(d => d.action && d.at < late.at) /* the mix has its own question; round 129 (Aisha): answered late, it still counts */ && !due.some(d => d.action && d.at > late.at)) return { step: late.step, kind: 'now', held: false };
   }
   if (s.at <= now && s.action && s.phase !== 'cooking') { const rest = restOrNow(sorted, s, now); if (rest) return rest; }
   return { step: s.step, kind: s.at <= now ? 'now' : 'next', held: false };
@@ -163,6 +163,9 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
 export const REST_GRACE_MS = 2 * 3600000;
 const PAIR_MS = 15 * 60000;
 const HAND_STEP_KEEP_MS = 20 * 60000;
+/** Round 155 (Hannah, 36 minutes late to shape for a rise of 3 h: "Next: Preheat the oven", the dough still one lump): a long rise
+ *  leaves the step before it in place a little longer, a quarter of the rise and 45 minutes at most. */
+const handStepKeep = (from: number, next: number | undefined): number => (next ?? from) - from < 2 * 3600000 ? HAND_STEP_KEEP_MS : Math.min(45 * 60000, (next! - from) / 4);
 function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): ClockMark | null {
   if (now - s.at < REST_GRACE_MS) return null;
   // The step after the rest, whatever its kind (the take-out can be the final rise's own step). Nothing is

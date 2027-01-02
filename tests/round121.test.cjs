@@ -67,3 +67,8 @@ test('9: the list holds the ice of the water line and the peel\'s semolina; Home
   a.match(page,/ovenType === 'home_oven_steel' \|\| ovenType === 'pizza_oven'\) && styleKey !== 'pan'/);
   a.match(page,/if \(baked > 0 && baked < of && row\.entry\.eatTime != null && row\.entry\.eatTime <= now\) count = bakedCountLabel/);
 });
+
+test('round 155 (Sam): no "Shaped 3 min" stretch on the bake line',()=>{
+  const row=(k,at)=>({keys:[k],at:+t(at),label:k}),model={mixEnd:+t('11:20'),shapeEnd:+t('13:27'),spells:[{kind:'room',from:+t('11:00'),to:+t('13:30')},{kind:'fridge',from:+t('13:30'),to:+t('18:00')},{kind:'out',from:+t('18:00'),to:+t('20:00')}],rows:[row('divide','13:00'),{...row('bake','20:00'),bake:true}]};
+  a.ok(!stripSegments(model,'en').some(s=>/^Shaped/.test(s.label)));
+});

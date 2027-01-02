@@ -53,7 +53,7 @@ test('2: mixer batches take their kneading and a changeover each; one batch is u
   // The Recipe asks the baker to check the mixer, per batch; the guide gives the dough's cue before the minutes.
   a.equal(en.recipeOutput.largeBatchTotal,'Check your mixer’s limit · {n} × {weight}');
   a.equal(fr.recipeOutput.largeBatchTotal,'Vérifiez la limite de votre robot · {n} × {weight}');
-  a.match(read('app/components/BakeGuide.tsx'),/until smooth and stretchy, about \$\{kneadMinFor\('stand',styleKey\)\} min/);
+  a.match(read('app/components/BakeGuide.tsx'),/until \$\{kneadGoal\}, about \$\{kneadMinFor\('stand',styleKey\)\} min/);
 });
 
 test('3: several pizzas from one oven read first and last out', () => {

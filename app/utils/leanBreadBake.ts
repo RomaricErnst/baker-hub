@@ -152,7 +152,11 @@ export function leanBreadBake(styleKey: string, pieceWeightG: number, ovenType: 
   const fromFridge = !!takeOut && 'fromFridge' in takeOut;
   const roundsStep = (lang: Lang) => {
     const fr = lang === 'fr';
-    const wait = lead != null
+    // Round 155 (Pierre, at the oven's door: "take each round out 2 h 30 before", 1 h 45 too late): when the second round leaves the
+    // fridge is said at the take-out; here, only where the rest waits.
+    const wait = lead != null && !oneByOne
+      ? (fr ? 'gardez le reste couvert, au frais, jusqu’à son tour' : 'keep the rest covered, somewhere cool, until its turn')
+      : lead != null
       ? (fr ? `gardez le reste couvert au frais et sortez chaque fournée ${formatPlanDuration(lead / 60, 'fr')} avant de l’enfourner` : `keep the rest covered in the fridge and take each round out ${formatPlanDuration(lead / 60, 'en')} before it goes in`)
       : fromFridge
         ? (fr ? 'gardez le reste couvert au frais et enfournez chaque fournée à la sortie du réfrigérateur' : 'keep the rest covered in the fridge and bake each round straight from it')

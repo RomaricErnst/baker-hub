@@ -121,8 +121,8 @@ test('several pieces get a conditional rounds step with a relative take-out',()=
  assert.match(leanBreadBake('pain_campagne',800,'home_oven_stone_bread',2).bake.en[1].bold,/Slide both loaves together onto the hot stone/);
  assert.doesNotMatch(leanBreadBake('baguette',320,'home_oven_standard',2).bake.en[0].bold,/rounds/);
  assert.equal(warm.bake.en[0].bold,'If they don’t all fit in the oven, bake in rounds');
- assert.match(warm.bake.en[0].note,/take each round out 1 h before it goes in/);
- assert.match(warm.bake.fr[0].note,/sortez chaque fournée 1 h avant de l’enfourner/);
+ assert.match(warm.bake.en[0].note,/covered, somewhere cool, until its turn/);// round 155: the take-out page says when
+ assert.match(warm.bake.fr[0].note,/couvert, au frais, jusqu’à son tour/);
  assert.match(leanBreadBake('baguette',320,'home_oven_standard',20,{fromFridge:true}).bake.en[0].note,/bake each round straight from it/);
  assert.match(leanBreadBake('baguette',320,'home_oven_standard',20).bake.en[0].note,/until its turn/);
  for(const card of [warm,leanBreadBake('baguette',320,'home_oven_standard',20)])
