@@ -2254,6 +2254,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // The oven is its own moment after Preparation: at the preheat time the bar says "Now: Preheat the oven"
   // and Preparation leads on to Baking & serving. Once the bake is three hours past, nothing is marked.
   const coolStep = Math.max(0, ...Object.entries(stepRefs.current).filter(([, el]) => /^(Cool |Laisser refroidir )/.test(el?.dataset.guideTitle ?? '')).map(([n]) => +n));
+  // Round 156 (Marco: "Only turning it on now?", Bake at 7:45pm, and the page then said "Next: Preheat · 7:00pm"): his answer says the
+  // oven is on: its step is done, at that minute, once the plan has moved.
+  const ovenJustOn = useRef<{ step: number; at: number; bake: number } | null>(null), preheatAt = schedule?.preheatStart ? +schedule.preheatStart : 0;
+  useEffect(() => { const on = ovenJustOn.current; if (!on || !preheatAt || +schedule.bakeStart === on.bake) return; ovenJustOn.current = null;
+    if (preheatAt - on.at > 30 * 60000) return; // a loaf still in the fridge sets the time: the oven waits too
+    const next = new Set(doneSteps).add(on.step); setDoneSteps(next); saveProgress(next); keepTicks({ ...tickedAt, [String(preheatAt)]: on.at });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preheatAt, +(schedule?.bakeStart ?? 0)]);
   const clockSteps = (): ClockStep[] => {
     if (!stepTimesCtx) return [];
     const timed = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n]);
@@ -3118,20 +3126,20 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Rounds 125 and 128 (Mei, Dan): the oven on late. Before its tick, on the preheat's page, what turning it on now gives; after
   // a late tick, on the bake's. Its own time is offered in one tap once the mix is recorded; nothing moves by itself.
   const lateOven = (atBake: boolean, onPreheat = false): ReactNode => {
-    const from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = ovenHeatMin ? Math.min(bake - from, ovenHeatMin * 60000) : bake - from, now = Date.now(); // round 129 (Mei): the oven's own heating, never the longer wait of a moved bake
+    const ovenStep = lastStep, from = schedule?.preheatStart ? +schedule.preheatStart : NaN, bake = +(schedule?.bakeStart ?? NaN), ticked = tickedAt[String(from)], full = ovenHeatMin ? Math.min(bake - from, ovenHeatMin * 60000) : bake - from, now = Math.floor(Date.now() / 60000) * 60000; // round 129 (Mei): the oven's own heating, never the longer wait of a moved bake
     if (!(full >= 20 * 60000) || guidePreview || (atBake ? !Number.isFinite(ticked) || !onPreheat && stepIsDone(lastStep) : ticked !== undefined || now >= bake + 3600000)) return null;
     const on = atBake ? ticked : now;
     // Round 148 (Helen): an oven ticked 35 min late lost its warning at the tick, and the loaf was sent into a cold oven.
     if (on - from < 10 * 60000 || on + full <= bake + 300000 /* round 155 (Jonas): "Bake at 11:45am" accepted, then "hot enough at 12:00pm" for one minute */ || atBake && now > on + full) return null;
     const five = (t: number) => formatClock(new Date(Math.ceil(t / 300000) * 300000), _fmtLocale), exit = +(schedule?.coldRetard2End ?? NaN),
       // Round 142 (Manon: "Bake at 8:30am", then 8:45, then 9:15 for one loaf): a loaf still to come out waits its own time too.
-      rest = !atBake && isBread && exit <= now && !(String(exit) in tickedAt) ? tickedAt[`outfor:${exit}`] ?? bake - exit : 0, next = Math.ceil((on + full) / 900000) * 900000 > on + rest - 450000 ? Math.ceil((on + full) / 900000) * 900000 : Math.round((on + rest) / 900000) * 900000, fr = l === 'fr';
+      rest = !atBake && isBread && exit <= now && !(String(exit) in tickedAt) ? tickedAt[`outfor:${exit}`] ?? bake - exit : 0, ready = Math.ceil((on + full - 300000 /* round 156 (Marco): 7:31 is 7:30, as above */) / 900000) * 900000, next = ready > on + rest - 450000 ? ready : Math.round((on + rest) / 900000) * 900000, fr = l === 'fr';
     // Round 150 (Camille: "hot enough at about 11:35", a button for 11:45, then "better baked at about 12:15"): one time, the button's.
     const offer = !!onMoveBake && next > bake && (!canMoveBake || canMoveBake(new Date(next))), hot = offer && !rest ? next : on + full;
     return <div data-late-oven role="status" style={{ margin: '0 0 12px', fontSize: 15, color: D.char }}><p style={{ margin: 0 }}>{atBake
       ? fr ? `Four allumé seulement vers ${five(on - 299999)} ? Il sera assez chaud vers ${five(hot)} : enfournez à ce moment-là.` : `Oven only on since about ${five(on - 299999)}? It is hot enough at about ${five(hot)}: bake then.`
       : fr ? `Vous l’allumez seulement maintenant ? Il sera assez chaud pour cuire vers ${five(hot)}.` : `Only turning it on now? It is hot enough to bake at about ${five(hot)}.`}</p>
-      {offer && <button type="button" data-late-oven-move className="bh-act" onClick={() => { keepTicks({ ...tickedAt, ...(rest ? { [`outfor:${exit}`]: rest } : {}), ...(Number.isFinite(exit) ? { [`late:${exit}`]: next } : {}) }); onMoveBake!(new Date(next)); }}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}
+      {offer && <button type="button" data-late-oven-move className="bh-act" onClick={() => { keepTicks({ ...tickedAt, ...(rest ? { [`outfor:${exit}`]: rest } : {}), ...(Number.isFinite(exit) ? { [`late:${exit}`]: next } : {}) }); if (!atBake) ovenJustOn.current = { step: ovenStep, at: now, bake }; onMoveBake!(new Date(next)); }}>{fr ? `Cuire à ${formatClock(new Date(next), _fmtLocale)}` : `Bake at ${formatClock(new Date(next), _fmtLocale)}`}</button>}
       {/* Round 152 (Oliver): a late tick may be only a late tick, as for the dough out of the fridge. */}
       {atBake && <button type="button" data-late-oven-on-time className="bh-act" style={offer ? { marginLeft: 20 } : undefined} onClick={() => keepTicks({ ...tickedAt, [String(from)]: from })}>{fr ? 'C’était à l’heure' : 'It was on time'}</button>}</div>;
   };

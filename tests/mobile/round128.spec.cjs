@@ -22,9 +22,11 @@ for(const lang of ['en','fr'])test(`${lang}: the oven 20 minutes late, the bake 
   await expect(line).toBeVisible();
   await page.screenshot({path:test.info().outputPath('late-oven.png')});
   await line.locator('[data-late-oven-move]').tap();
-  const want=Math.ceil((preheat+20*60000+(bake-preheat))/900000)*900000;
+  const want=Math.ceil((preheat+15*60000+(bake-preheat))/900000)*900000; // round 156: 5 minutes over the quarter are the quarter
   await expect.poll(()=>page.evaluate(()=>+new Date(JSON.parse(localStorage.getItem('bh_session_v1')||'{}').eatTime))).toBe(want);
   await expect(line).toHaveCount(0);
+  // Round 156 (Marco): the oven is on, he said so: its step is done.
+  await expect.poll(()=>page.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.endsWith(':plan')){const p=JSON.parse(localStorage.getItem(k)||'{}').steps?.filter(x=>x.phase==='cooking').sort((a,b)=>a.at-b.at)[0];if(p)return !!p.done;}return null;})).toBe(true);
 });
 for(const lang of ['en','fr'])test(`${lang}: the dough out of the fridge 75 minutes late, a later bake in one tap`,async({page})=>{
   const pizza=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',`r114-pizza-${lang}.json`),'utf8')),root=lang==='fr'?'/fr':'/',card=page.locator('[data-home-primary]').first();
