@@ -79,7 +79,7 @@ import { bakeMoveChoices, doughAdvice, exitMove, firstRiseKept, moveBake, normal
 import { chillBack, chillOutTitle, overFermented, withChillActions } from '../utils/chillBack';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
-import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
+import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, laterBedtime, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
 import { busyHit, foldActionLabel, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, newNightHandsOn, isDeepNight, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
@@ -131,7 +131,7 @@ import type { PlanShape } from '../utils';
 import { waitingBalls, ballsRestAt, ballsRestKey, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
 import { type AcceptedEntry, acceptedEntryKey, normalizeAcceptedEntry, resolveEntryShape, sameShape } from '../utils/acceptedEntry';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
-import { REFEED_SHARE, starterActionLabelFor, starterBuild } from '../utils/starterBuild';
+import { REFEED_SHARE, feedBuild, feedLeft, jarHolds, starterActionLabelFor, starterBuild } from '../utils/starterBuild';
 import { levainSplit } from '../utils/recipeStages';
 import { bakedCountLabel } from '../utils/bakeCards';
 import { waterSplit } from '../components/WaterPreparation';
@@ -3188,6 +3188,14 @@ export default function Home() {
 
   // The flour the plan's starter feeds take, as each feed card measures it (starterBuild at the feed's ratio): the
   // list buys it too (20 Nov 2026 round 6, Priya: the feeds' flour was missing from the shopping list).
+  /** Round 157 (owner): each feed of this bake's own chain in grams (feedBuild): an earlier feed makes only what the next one
+   *  takes and a little to keep. Two bakes on one jar keep their full feeds. */
+  const feedGrams = useCallback((at: number) => {
+    const sd = (tab === 'custom' ? advancedRecipe : recipe)?.sourdough;
+    if (!sd || sharedStarter || jarHandover) return undefined;
+    const done = starterFeedRecords.filter(r => r.seed && r.flour && r.actualAt < at).sort((a, b) => a.actualAt - b.actualAt).at(-1);
+    return feedBuild(guideStarterEvents, at, startTime, sd.starterGramsMid, sd.starterGramsMax ?? sd.starterGramsMid, nextFeedRatio, done ? feedLeft({ seed: done.seed!, flour: done.flour! }) : undefined);
+  }, [tab, advancedRecipe, recipe, sharedStarter, jarHandover, starterFeedRecords, guideStarterEvents, startTime, nextFeedRatio]);
   const starterFeedFlour = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
     if (yeastType !== 'sourdough' || !cr?.sourdough) return 0;
@@ -3195,14 +3203,14 @@ export default function Home() {
     // One jar, two bakes (round 8, S6): the feeds this bake shows. The jar's earlier steps, which the bake that leads
     // plans and buys for, are not counted again; the shared feed is this dough's share of it, at the shared ratio.
     return guideStarterEvents.filter(event => !event.isPast && !(event as {jar?:boolean}).jar && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind))
-      .reduce((sum, event) => sum + starterBuild(mid, max, (sharedStarter&&+event.time===sharedStarter.at?sharedStarter.ratio:undefined) ?? event.feedingRatio ?? nextFeedRatio).flour, 0);
-  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+      .reduce((sum, event) => sum + (feedGrams(+event.time) ?? starterBuild(mid, max, (sharedStarter&&+event.time===sharedStarter.at?sharedStarter.ratio:undefined) ?? event.feedingRatio ?? nextFeedRatio)).flour, 0);
+  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio, feedGrams]);
   /** Round 146 (Erik: 114 g asked of the jar at feeding time, never before): what the first feed takes from the baker's jar. */
   const jarSeed = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe, first = guideStarterEvents.find(event => !event.isPast && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind)) as {time: Date; kind: string; feedingRatio?: number; jar?: boolean} | undefined;
     if (yeastType !== 'sourdough' || !cr?.sourdough || !first || first.jar || sharedStarter) return 0;
-    return starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, first.feedingRatio ?? nextFeedRatio).seed;
-  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+    return (feedGrams(+first.time) ?? starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, first.feedingRatio ?? nextFeedRatio)).seed;
+  }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio, feedGrams]);
   const jarSeedHint = jarSeed > 0 ? (locale === 'fr' ? `plus ${displayWeight(Math.round(jarSeed), units, locale)} de levain de votre bocal` : `plus ${displayWeight(Math.round(jarSeed), units, locale)} of starter from your jar`) : null;
   const sharedFeedFlourKey = sharedStarter ? `${sharedStarter.ratio}:${sharedStarter.build.flour}` : '';
   const sharedFeedFlour = useMemo(() => sharedFeedFlourKey ? { ratio: Number(sharedFeedFlourKey.split(':')[0]), flour: Number(sharedFeedFlourKey.split(':')[1]) } : null, [sharedFeedFlourKey]);
@@ -3599,6 +3607,9 @@ export default function Home() {
   // it was built for (18 Nov 2026 retention, Priya's late feed).
   /** Round 149: the peak of the last feed, when it was the levain fed a second time (`secondFeedPeak`); undefined otherwise. */
   const secondFeedPeakAt=yeastType==='sourdough'&&lastFedTime?starterFeedRecords.find(record=>record.peakAt!==undefined&&record.actualAt===+lastFedTime)?.peakAt:undefined;
+  // Round 157: after a feed that only fed the next one, a new plan never builds the dough's levain straight from it.
+  const jarLeft=yeastType==='sourdough'&&lastFedTime?starterFeedRecords.filter(r=>r.seed&&r.flour&&r.actualAt===+lastFedTime).map(r=>feedLeft({seed:r.seed!,flour:r.flour!})).at(-1):undefined;
+  const jarHoldsPlan=jarLeft!==undefined&&recipe?.sourdough?(events:StarterEvent[],mix:Date)=>jarHolds(events,+lastFedTime!,mix,recipe.sourdough!.starterGramsMid,recipe.sourdough!.starterGramsMax??recipe.sourdough!.starterGramsMid,nextFeedRatio,jarLeft):undefined;
   const starterFactsKept=yeastType==='sourdough'&&!!recipeGenerated&&starterFeedRecords.length>0&&!starterRecoveryPending&&!mixExecution;
   const missedStarterFeed=yeastType==='sourdough'&&recipeGenerated&&!mixExecution&&!starterRecoveryPending?overdueStarterFeed(guideStarterEvents,shownFeedRecords,executionClock,+startTime):undefined;
   // A replan after recorded feeds starts from the latest one (the plan itself is kept while feeds are
@@ -3666,8 +3677,9 @@ export default function Home() {
       setStarterFeedRecords(records);saveSession(buildSessionPayload({starterFeedRecords:records}));return;
     }
     if(!['refresh','intermediate_refresh','pre_mix'].includes(feedEvent.kind))return;
+    const grams=done?feedGrams(plannedAt):undefined; // round 157: as done, so the feed after it knows what the jar holds
     const records=done
-      ?(starterFeedRecords.some(record=>record.plannedAt===plannedAt||record.actualAt===plannedAt)?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt,actualAt:plannedAt,recordedAt:Math.max(Date.now(),plannedAt),ratio:feedEvent.feedingRatio??nextFeedRatio,stated:false}])
+      ?(starterFeedRecords.some(record=>record.plannedAt===plannedAt||record.actualAt===plannedAt)?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt,actualAt:plannedAt,recordedAt:Math.max(Date.now(),plannedAt),ratio:feedEvent.feedingRatio??nextFeedRatio,stated:false,...(grams?{seed:grams.seed,flour:grams.flour}:{})}])
       :starterFeedRecords.filter(record=>record.stated||record.plannedAt!==plannedAt);
     if(records===starterFeedRecords||records.length===starterFeedRecords.length&&!done)return;
     setStarterFeedRecords(records);
@@ -3687,7 +3699,7 @@ export default function Home() {
     const observations=starterEvents.filter(event=>event.kind==='last_fed'||event.kind==='known_peak');
     const usedRatio=feedEvent.feedingRatio??nextFeedRatio;
     // Round 53: the feed's amounts as done (the levain build at its ratio), shown on the done step as they were.
-    const share=again?REFEED_SHARE:1,doneBuild=recipe?.sourdough?starterBuild(recipe.sourdough.starterGramsMid*share,(recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid)*share,usedRatio):null; // round 148 (Erik): fed again, the grams its step asked for
+    const share=again?REFEED_SHARE:1,doneBuild=recipe?.sourdough?(!again&&feedGrams(+feedEvent.time))||starterBuild(recipe.sourdough.starterGramsMid*share,(recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid)*share,usedRatio):null; // round 148 (Erik): fed again, the grams its step asked for
     // Round 149: a levain fed a second time keeps the peak its step shows, so the planner puts it in the dough by that peak.
     const peakOf=(events:StarterEvent[])=>again&&actualAt!==undefined?events.find(e=>e.kind==='pre_mix'&&+e.time===actualAt)?.bellPeakTime:undefined;
     let records=actualAt===undefined?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt:+feedEvent.time,actualAt,recordedAt:Date.now(),ratio:usedRatio,stated:actualAt!==+feedEvent.time,previousFedAt:lastFedTime?+lastFedTime:undefined,previousPeakAt:knownPeakTime?+knownPeakTime:undefined,before:(payload=>Object.fromEntries(FEED_PLAN_FIELDS.map(key=>[key,payload[key]??null])))(buildSessionPayload() as Record<string,unknown>),...(doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:{})}];
@@ -4456,16 +4468,20 @@ export default function Home() {
       if (!exit || !cut) return null;
       const { outH, freeH } = cut;
       const bake = new Date(Math.round((+exit + freeH * 3600000) / 900000) * 900000);
+      const planner = { now: Date.now(), styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, planLadder, mixerType: mixerType as MixerType, numItems,
+        mixingBatches: selectedMixingBatches, prefermentType: 'none' as const, poolishStorage: 'auto' as const, bigaStorage: 'auto' as const, prefOffsetH: 0, prefInFridge: false, targetDoughTemp: poolishInputs.targetDoughTemp };
+      const said = { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4 };
+      // Round 157 (owner): the same bake with its whole rise, for a bedtime up to an hour later that night.
+      const bed = laterBedtime(planner, uncovered(blocks), eatTime)?.bed ?? null;
       // Round 133 (Sofia: "5 h is ideal. Bake at 1:00pm" put the fridge at midnight, in the sleep she had entered): only a bake
       // whose own plan is clear of her busy times and gives the rise more time; the nearest to the ideal one, else nothing.
       for (let at = +bake; at - +eatTime >= 1800000; at -= 900000) {
-        const planned = automaticCommercialPlan({ now: Date.now(), styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, planLadder, mixerType: mixerType as MixerType, numItems,
-          mixingBatches: selectedMixingBatches, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: poolishInputs.targetDoughTemp }, uncovered(blocks), new Date(at), {});
+        const planned = automaticCommercialPlan(planner, uncovered(blocks), new Date(at), {});
         if (!planned.times) continue;
         const s = buildSchedule(planned.times.start, new Date(at), blocks, kitchenTemp, planPreheatMin, mixerType, styleKey, numItems, selectedMixingBatches, false, 1, undefined, planLadder), out = s.coldRetard2End ?? s.coldRetardEnd;
-        if (!s.availabilityConflicts?.length && !s.preparationInvalid && out && (at - +out) / 3600000 >= outH + .5) return { outH: Math.round(outH * 4) / 4, freeH: Math.round(freeH * 4) / 4, bake: new Date(at) };
+        if (!s.availabilityConflicts?.length && !s.preparationInvalid && out && (at - +out) / 3600000 >= outH + .5) return { ...said, bake: new Date(at) as Date | null, bed };
       }
-      return null;
+      return bed ? { ...said, bake: null, bed } : null;
     } catch { return null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedule, eatTime, startTime, yeastType, styleKey, mixerType, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, planLadder, !!mixExecution, !!execution, blocks]);
@@ -4822,7 +4838,7 @@ export default function Home() {
   const [bakeTimeOpen,setBakeTimeOpen]=useState(false);
   const [redivideOpen,setRedivideOpen]=useState(false);
   /** Round 127: the bake time asked for with the mix late and unconfirmed. */
-  const [askBake,setAskBake]=useState<number|null>(null);
+  const [askBake,setAskBake]=useState<number|null>(null),[askBed,setAskBed]=useState(false);
   const [mixAsk,setMixAsk]=useState<false|'bake'|'count'>(false);
   /** The mix's time well past, nothing recorded: what can change depends on the answer (rounds 127, 130). */
   const mixUnanswered=()=>!replanRequested&&!mixExecution&&!(execution?.method==='none')&&recipeGenerated&&!protocolStale&&(commercialMethod||yeastType==='sourdough')&&!isUnleavened&&Date.now()>+startTime+mixOnTimeMs+RECORDED_ON_PLAN_MS&&!!eatTime&&Date.now()<+eatTime;
@@ -8259,7 +8275,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                askBake={askBake} onBakeAsked={()=>setAskBake(null)} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                askBake={askBake} askBed={askBed} onBakeAsked={()=>{setAskBake(null);setAskBed(false);}} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -8282,7 +8298,7 @@ export default function Home() {
                 starterLocation={starterLocation}
                 planningMode={planningMode}
                 lastFedTime={lastFedTime}
-                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt}
+                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt} jarHolds={jarHoldsPlan}
                 onStarterLocationChange={loc=>{setStarterLocation(loc);confirmSetting('starterLocation',loc);}} starterLocationAnswered={starterLocationAnswered} starterMatureAnswered={starterMatureAnswered}
                 onPlanningModeChange={setPlanningMode}
                 onLastFedTimeChange={setLastFedTime}
@@ -8346,7 +8362,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                askBake={askBake} onBakeAsked={()=>setAskBake(null)} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                askBake={askBake} askBed={askBed} onBakeAsked={()=>{setAskBake(null);setAskBed(false);}} preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -8369,7 +8385,7 @@ export default function Home() {
                 starterLocation={starterLocation}
                 planningMode={planningMode}
                 lastFedTime={lastFedTime}
-                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt}
+                knownPeakTime={knownPeakTime} secondFeedPeakAt={secondFeedPeakAt} jarHolds={jarHoldsPlan}
                 onStarterLocationChange={loc=>{setStarterLocation(loc);confirmSetting('starterLocation',loc);}} starterLocationAnswered={starterLocationAnswered} starterMatureAnswered={starterMatureAnswered}
                 onPlanningModeChange={setPlanningMode}
                 onLastFedTimeChange={setLastFedTime}
@@ -9089,7 +9105,8 @@ export default function Home() {
                   {/* Round 146 (Helen, Ana: 1 h out at 9:00 without a word, "3 h; 4 h 30 is ideal" at 11:00): an evening-shaped brioche says why. */}
                   {eveningOutH!==null&&!simpleDecisionPending&&<p data-evening-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{fr?`Elle lève aussi le soir et la nuit, au frigo ; ${bakerHours(eveningOutH)} dehors terminent la pousse.`:`It also rises in the evening and overnight in the fridge; ${bakerHours(eveningOutH)} out finishes it.`}</p>}
                   {shortRise&&!simpleDecisionPending&&<p data-short-rise style={{margin:0,fontSize:14,lineHeight:1.4,color:'var(--ash)'}}>{`${softRiseWords(shortRise.outH,shortRise.freeH,fr,bakerHours)}.`}{' '}
-                    <button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button></p>}
+                    {shortRise.bed&&<button type="button" data-short-rise-bed className="bh-act" style={{display:'block'}} onClick={()=>setAskBed(true)}>{fr?`Vous coucher à ${formatClock(shortRise.bed,locale)}`:`Go to bed at ${formatClock(shortRise.bed,locale)}`}</button>}
+                    {shortRise.bake&&<button type="button" data-short-rise-move className="bh-act" style={{display:'block'}} onClick={()=>{setAskBake(+shortRise.bake!);}}>{fr?`Cuire à ${formatClock(shortRise.bake,locale)}`:`Bake at ${formatClock(shortRise.bake,locale)}`}</button>}</p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   {inBar(<button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:48}} onClick={()=>{if(simpleDecisionPending||!scheduleCandidateValid){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>)}
@@ -9144,7 +9161,7 @@ export default function Home() {
                           <RecipeOutput
                             coolNote={coolNote} overnightNote={overnightNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
-                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
+                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} feedGrams={feedGrams} mixingTime={startTime}
                             
                             styleKey={styleKey ?? undefined}
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
@@ -9275,7 +9292,7 @@ export default function Home() {
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
                   onNavigateToPreparation={step=>{setProtocolView('dough');openDestination('protocol',step?{step}:{});}}
-                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote} jarOut={jarOut}
+                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote} feedGrams={feedGrams} jarOut={jarOut}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
                   schedule={schedule}
@@ -10032,7 +10049,7 @@ export default function Home() {
                           <RecipeOutput
                             coolNote={coolNote} overnightNote={overnightNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
-                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
+                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} feedGrams={feedGrams} mixingTime={startTime}
                             
                             styleKey={styleKey ?? undefined}
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
@@ -10163,7 +10180,7 @@ export default function Home() {
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
                   onNavigateToPreparation={step=>{setProtocolView('dough');openDestination('protocol',step?{step}:{});}}
-                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote} jarOut={jarOut}
+                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote} feedGrams={feedGrams} jarOut={jarOut}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
                   schedule={schedule}
