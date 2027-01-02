@@ -97,10 +97,10 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
 test('round pizza bake: target diameter for the style, one pizza at a time in a home oven',()=>{
  const en=guide('neapolitan','en',{numItems:4,weight:260,extra:{pizzaDiameterCm:30}}).text;
  assert.match(en,/About 30 cm across; press from the centre, pushing the air to the edge/); // Round 57 (6): the rim note replaced "keep the shape"
- assert.match(en,/Bake 8–10 min, turning it halfway[\s\S]*Stretch and top the next one while it bakes/);
+ assert.match(en,/Bake 8–10 min, turning it halfway[\s\S]*Stretch the next one while it bakes/);
  const fr=guide('newyork','fr',{numItems:3,weight:320,oven:'home_oven_steel',extra:{pizzaDiameterCm:40}}).text;
  assert.match(fr,/Environ 40 cm de diamètre/);
- assert.match(fr,/Étalez et garnissez la suivante pendant la cuisson/);
+ assert.match(fr,/Étalez la suivante pendant la cuisson/);
  const imperial=guide('neapolitan','en',{numItems:4,weight:260,oven:'pizza_oven',units:'imperial',extra:{pizzaDiameterCm:30}}).text;
  assert.match(imperial,/About 12 in across/);
  assert.doesNotMatch(imperial,/next one while it bakes/,'a wood-fired oven already bakes one at a time in 60–90 s');

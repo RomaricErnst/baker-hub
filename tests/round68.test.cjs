@@ -42,7 +42,7 @@ test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet;
   // Round 77 (B): a row asking about a missed step fits its question with FitLine.
   // Round 94 (owner design): the time first, then the step ("Wed 8:00am · Start Dough"), on the card's first line; a plain
   // row takes the short question.
-  a.match(page,/: `\$\{row\.current && row\.at <= now \? \(fr \? 'Maintenant' : 'Now'\) : whenOf\(row\.at\)\} · \$\{stepOf\(row\)\}`;/);
+  a.match(page,/: `\$\{row\.current && row\.at <= now \+ 60000 \? \(fr \? 'Maintenant' : 'Now'\) : whenOf\(row\.at, row\.exact\)\} · \$\{stepOf\(row\)\}`;/);
 });
 
 test('03: clash options lead with the day and time; the keep option says it in words', () => {

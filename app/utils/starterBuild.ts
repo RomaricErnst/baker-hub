@@ -26,6 +26,14 @@ export function starterFeedRoleLabel(kind: string, isFr: boolean): string | unde
   }
 }
 
+/** Round 156 (Priyanka: a new 1:10:10 feed on the page, and the levain build still her earlier 14 + 56 + 56 g): the amounts of a
+ *  feed given a second time are the levain's only while no later feed is planned before the mix. */
+export function madeLevain<M>(events: ReadonlyArray<{ kind: string; time: Date; made?: M }> | null | undefined, mix?: Date | null): M | undefined {
+  const made = (events ?? []).find(e => e.made);
+  if (!made) return undefined;
+  return (events ?? []).some(e => e !== made && ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && +e.time > +made.time && (!mix || +e.time <= +mix)) ? undefined : made.made;
+}
+
 type TimedFeed = { kind: string; time: Date | number };
 const isFeed = (kind: string) => kind === 'refresh' || kind === 'intermediate_refresh';
 /** A feed is "intermediate" only between two feeds of this plan; the first one is simply a feed. */
