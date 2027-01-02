@@ -1,20 +1,25 @@
 // Round 145 (owner, 1 Jan 2027, "yes" to the limits below): dinner moves later once a loaf or a tray is shaped. The dough may
-// go back in the fridge only while its whole rise stays under 115 % of the one it needs: a big piece cools slowly and goes on
-// rising. Read with the yeast model along the piece's own temperature. Sources: King Arthur's hotline (a loaf just shaped or
+// go back in the fridge only while it stays under 115 % of what it needs: a big piece cools slowly and goes on rising.
+// Round 154 (owner, 2 Jan 2027, "Yes. Go ahead"): the same limit on the counter, where a tray could wait 3 h 20 more at 22 °C,
+// and both read the whole dough's fermentation, from the mix (`beforeHeq`), not only what follows the shaping. The 15 % is a
+// judgement, not a published number; the hours it gives follow the kitchen and the plan (about 1 h 30 more at 20 °C, 1 h at 30). Read with the yeast model along the piece's own temperature. Sources: King Arthur's hotline (a loaf just shaped or
 // only partly risen can wait in the fridge), its guide to refrigerating dough (up to about 16 hours; above 27 °C the fridge may
 // not cool it before it over-rises: the model's own path says the same), Nigella.com (an already risen loaf over-proofs).
 // Pizza balls keep their own rule (`ballTimeOut`). Beyond the limit the words are: bake it as planned, warm it for dinner.
 import { pathHeq, thermalTauH, type ThermalPhase } from './yeastModel';
 import type { AvailabilityAction } from './scheduleAvailability';
 
-export const CHILL_BACK_MAX_SHARE = 1.15;
+export const MOVE_MAX_SHARE = 1.15, CHILL_BACK_MAX_SHARE = MOVE_MAX_SHARE;
+/** Equivalent hours of a moved plan against those of the plan the dough was weighed for. */
+export const overFermented = (heq: number, planned: number): boolean => Number.isFinite(heq) && planned > 0 && heq / planned > MOVE_MAX_SHARE + 1e-9;
 /** Hours in the fridge: under one it does not cool, over sixteen King Arthur does not vouch for it. */
 export const CHILL_BACK_MIN_H = 1, CHILL_BACK_MAX_H = 16;
 const H = 3600000;
 export interface ChillSpell { from: number; to: number }
 
-/** The share of its rise the dough gets, from its shaping (or its way out of the fridge, when it was shaped cold). */
-export function shapedRiseShare(o: { from: number; startC: number; plannedBake: number; planned: readonly ChillSpell[]; bake: number; chill: ChillSpell; kitchenTemp: number; fridgeTemp: number; massG: number; hydrationPct: number }): number {
+/** The share of its fermentation the dough gets: what it had before `beforeHeq`, then from its shaping (or its way out of the
+ *  fridge, when it was shaped cold). */
+export function shapedRiseShare(o: { from: number; startC: number; plannedBake: number; planned: readonly ChillSpell[]; bake: number; chill: ChillSpell; kitchenTemp: number; fridgeTemp: number; massG: number; hydrationPct: number; /** Equivalent hours before `from`: both sides count them. */ beforeHeq?: number }): number {
   const tauH = thermalTauH(o.massG, o.hydrationPct);
   const heq = (end: number, cold: readonly ChillSpell[]) => {
     const cuts = [...new Set([o.from, end, ...cold.flatMap(c => [c.from, c.to])])].filter(t => t >= o.from && t <= end).sort((a, b) => a - b);
@@ -22,8 +27,8 @@ export function shapedRiseShare(o: { from: number; startC: number; plannedBake: 
       envC: cold.some(c => (to + cuts[i]) / 2 > c.from && (to + cuts[i]) / 2 < c.to) ? o.fridgeTemp : o.kitchenTemp }));
     return pathHeq(o.startC, phases).heq;
   };
-  const need = heq(o.plannedBake, o.planned);
-  return need > 0 ? heq(o.bake, [...o.planned, o.chill]) / need : Infinity;
+  const before = o.beforeHeq ?? 0, need = before + heq(o.plannedBake, o.planned);
+  return need > 0 ? (before + heq(o.bake, [...o.planned, o.chill])) / need : Infinity;
 }
 
 /** The fridge from now, and the time out that brings the rise nearest to the one it needs: a quarter hour before the bake or

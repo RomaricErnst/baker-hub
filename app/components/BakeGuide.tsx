@@ -47,7 +47,7 @@ import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol, ROLL_LATE_BREADS, rollTitle } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { LOAF_RECOVERY_MIN, leanBreadMinutes, leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
-import { loafTin, withLoafTin } from '../utils/loafTin';
+import { loafTin, withLoafTin, smallLoafRim, atTheOven } from '../utils/loafTin';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -1792,7 +1792,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     .replace('Divisez en {count} pâtons de {weight} g', 'Gardez la pâte en un seul pâton de {weight} g')
     .replace('Cut {count} rectangles of about', 'Cut one rectangle of about')
     .replace('Découpez {count} rectangles d’environ', 'Découpez un rectangle d’environ');
-  const profileSteps = (lines: readonly string[]) => lines.map(line => briocheSize(line, styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0)).map(line => ({ bold: guideUnitText(withLoafTin(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0, u === 'imperial').replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
+  const profileSteps = (lines: readonly string[]) => lines.map(line => briocheSize(line, styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0)).map(line => ({ bold: guideUnitText(withLoafTin(smallLoafRim(singlePiece(line), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0), styleKey, recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : 0, u === 'imperial').replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round(recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) /* round 127: the bowl's extra is not in the pieces */ : breadProtocol?.portions.weight ?? 100))), u, l), note: '' }));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
@@ -3094,7 +3094,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 148 (Helen): the rise a shaped dough takes on the counter before its fridge was in the plan and said nowhere.
   const shapedAt = schedule.divideBallTime ? +schedule.divideBallTime + divideMin * 60000 : NaN, chilledAt = schedule.coldRetard2Start ? +schedule.coldRetard2Start : NaN;
   const counterWait: StepItem[] = isTwoPhase && chilledAt - shapedAt >= 14 * 60000 ? [{ bold: l === 'fr' ? `Couvrez et laissez hors du frigo jusqu’à ${formatClock(new Date(chilledAt), _fmtLocale)}.` : `Cover and leave it out of the fridge until ${formatClock(new Date(chilledAt), _fmtLocale)}.`, note: '' }] : [];
-  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke, ...readyEarly];
+  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l].map(atTheOven)) : [finalRisePoke, ...readyEarly];
   /** Round 114: what ready balls look like, small beside the sign they are judged by (several balls in the photo). */
   const ballsReadyPhoto = !isBread && !panGuide && stepPhoto('fridgeBalls', photoFacts) ? <img data-balls-ready className="bh-ready-photo" src="/step-photos/balls-ready-v1.webp" loading="lazy" decoding="async" width={132} height={132}
     alt={l === 'fr' ? 'Pâtons prêts : larges, lisses et bombés, presque collés.' : 'Balls ready to use: wide, smooth and domed, almost touching.'}/> : null;

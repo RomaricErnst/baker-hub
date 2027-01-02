@@ -47,7 +47,9 @@ test('dinner moved twice: the second answer reads the dough as it stands (Ken)',
   await page.locator('[data-remaining-apply]:visible').tap();await wait(page,1200);
   await done(page,'23T15:47');await change(page,'23T18:00');
   await expect(await ask(page,'23T20:30')).toContainText('15 min more out of the fridge; the dough is fine.');
-  await expect(await ask(page,'23T21:45')).toContainText('1 h 30 more out of the fridge; watch it');
+  await expect(await ask(page,'23T21:15')).toContainText('1 h more out of the fridge; watch it');
+  // Round 154: past 15 % more fermentation than planned, the counter gives way to the fridge.
+  await expect(await ask(page,'23T21:45')).toContainText('put the dough back in the fridge now, and take it out at');
 });
 test('dinner an hour earlier, accepted: no line refuses it, and the dough stays in the fridge (Amélie)',async({page})=>{
   test.setTimeout(150000);

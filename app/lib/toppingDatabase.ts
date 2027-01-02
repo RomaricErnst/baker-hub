@@ -1094,7 +1094,7 @@ const ING: Record<string, Ingredient> = {
   mixedPeppers: {
     id: 'mixed_peppers', category: 'veg', bakeOrder: 'before',
     name: { en: 'Mixed peppers (roasted)', fr: 'Poivrons mélangés (rôtis)' },
-    prepNote: { en: 'Slice and roast at 200°C until soft — or use jarred roasted peppers', fr: "Couper et rôtir à 200 °C jusqu’à ce que ce soit tendre — ou utiliser des poivrons en bocal", timing: 25 },
+    prepNote: { en: 'Slice and roast at 200°C until soft, before the oven heats for the pizza — or use jarred roasted peppers', fr: "Couper et rôtir à 200 °C jusqu’à ce que ce soit tendre, avant de chauffer le four pour la pizza — ou utiliser des poivrons en bocal", timing: 25 },
     qtyPerPizza: { amount: 80, unit: 'g', noteEN: '1 pepper · strips', noteFR: '1 poivron · en lanières' },
     goodEnough: { name: { en: 'Jarred roasted red peppers — excellent substitute', fr: 'Poivrons rouges rôtis en bocal — excellent substitut' } },
   },

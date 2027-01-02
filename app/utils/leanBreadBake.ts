@@ -432,8 +432,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
       rack(lang),
     ] : dutch ? [
       score(lang),
-      lang === 'fr' ? s(`Déposez ${it(lang)} dans la cocotte à l’aide d’un papier cuisson et remettez le couvercle`, 'la cocotte est brûlante : utilisez des gants épais')
-        : s(`Lower ${it(lang)} into the Dutch oven on baking paper and put the lid back on`, 'the pot is very hot: use thick oven gloves'),
+      lang === 'fr' ? s(`Déposez ${it(lang)} dans la cocotte à l’aide d’un papier cuisson et remettez le couvercle`, 'un papier qui supporte cette chaleur ; la cocotte est brûlante : gants épais')
+        : s(`Lower ${it(lang)} into the Dutch oven on baking paper and put the lid back on`, 'paper rated for this heat; the pot is very hot: thick oven gloves'),
       lang === 'fr' ? s(`Cuisez ${steam} min à couvert`, 'la vapeur retenue sous le couvercle laisse le pain se développer') : s(`Bake ${steam} min with the lid on`, 'the steam held under the lid lets the loaf spring'),
       lang === 'fr' ? s(`Retirez le couvercle et le papier, baissez à ${setting(lang, 230, 210)} et poursuivez ${fr(low - steam, high - steam)}`, `${total(lang)} ; ${done(lang)}`)
         : s(`Remove the lid and the paper, lower the oven to ${setting(lang, 230, 210)} and bake ${en(low - steam, high - steam)} more`, `${total(lang)}; ${done(lang)}`),

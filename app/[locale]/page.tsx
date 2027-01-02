@@ -76,7 +76,7 @@ import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
 import { actionsAsTicked, leftOutShare, ownFridgeTimes, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
 import { bakeMoveChoices, doughAdvice, exitMove, firstRiseKept, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
-import { chillBack, chillOutTitle, withChillActions } from '../utils/chillBack';
+import { chillBack, chillOutTitle, overFermented, withChillActions } from '../utils/chillBack';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
@@ -4084,7 +4084,8 @@ export default function Home() {
     try{const by=outOf(schedule)-outOf(buildPlan(new Date(moveMixAt),new Date(base.bake),base.shape,base.extra,yeastType==='sourdough'&&base.long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor));return Number.isFinite(by)?by:0;}catch{return 0;}
   };
   // Round 145 (owner, 1 Jan 2027: "a filled tray whose dinner moves far later is refused"): a shaped loaf or tray goes back in
-  // the fridge now, out again in time to finish rising, while its whole rise stays under 115 % of the one it needs (chillBack.ts).
+  // the fridge now, out again in time to finish rising, while its whole fermentation, from the mix, stays under 115 % of the one
+  // it was weighed for (round 154: the same limit as on the counter; chillBack.ts).
   // Already in there for this, it stays in longer; once out, it does not go back.
   const doughBackFor=(bake:Date,done:number[],now=Date.now())=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!recipe||!styleKey||isUnleavened||bakeType==='pizza'&&ballTimeOut(styleKey,kitchenTemp,yeastType==='sourdough'))return null;
@@ -4096,7 +4097,8 @@ export default function Home() {
     const at2=schedule.coldRetard2Start,end2=schedule.coldRetard2End,out2=end2?guideClock?.tickedAt?.[String(+end2)]??+end2:0;
     const planned=at2&&end2&&out2>+at2&&!cur?[{from:+(schedule.recorded?.chilledAt??at2),to:out2}]:at2&&end2?[{from:+at2,to:+end2}]:[];
     const cold=!!schedule.coldRetard1End&&Math.abs(+schedule.divideBallTime-+schedule.coldRetard1End)<=30*60000;
-    const back=chillBack({now:cur?.from??Math.round(now/300000)*300000,from:shaped,startC:cold?fridgeTemp:kitchenTemp,plannedBake:base.bake+outMovedBy(base),planned,bake:+bake,...(cur?{earliestOut:now+60000}:{}),busy:at=>blocks.some(b=>busyHit({id:'cold-out-2',at:new Date(at)},+b.from,+b.to)),kitchenTemp,fridgeTemp,massG:recipe.totalDough/Math.max(1,numItems),hydrationPct:recipe.hydration});
+    const before=doughHeq({...schedule,chill:undefined,bakeStart:new Date(shaped)});
+    const back=chillBack({beforeHeq:Number.isFinite(before)?before:0,now:cur?.from??Math.round(now/300000)*300000,from:shaped,startC:cold?fridgeTemp:kitchenTemp,plannedBake:base.bake+outMovedBy(base),planned,bake:+bake,...(cur?{earliestOut:now+60000}:{}),busy:at=>blocks.some(b=>busyHit({id:'cold-out-2',at:new Date(at)},+b.from,+b.to)),kitchenTemp,fridgeTemp,massG:recipe.totalDough/Math.max(1,numItems),hydrationPct:recipe.hydration});
     if(!back)return null;
     const from={...(typeof base.shape==='object'&&base.shape?.held?base.shape.held:{bake:base.bake,...(base.shape!==undefined?{shape:base.shape}:{})}),...(outMovedBy(base)?{out:outMovedBy(base)}:{})};
     const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk),factor=long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor;
@@ -4115,16 +4117,33 @@ export default function Home() {
     }
     const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk);
     const factor=long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor;
-    let own=bakeMoveAt(bake,done,factor);
+    const kept=<T extends NonNullable<ReturnType<typeof bakeMoveAt>>|null>(m:T):T=>m&&m.move.ok&&overRisen(m.move.plan,bake,m.base,factor)?{...m,move:{ok:false as const,why:'past' as const}}:m;
+    let own=kept(bakeMoveAt(bake,done,factor));
     if(!own)return null;
     // Round 130 (Omar: his focaccia in the tray since 3:30, nothing ticked, 9:00pm refused with "a step would fall in the
     // past"): when no plan has the steps gone by still to come, they were done as planned.
-    if(!own.move.ok&&own.move.why==='past'){const gone=(schedule?.availabilityActions??[]).filter(a=>a.id!=='bake'&&a.id!=='preheat'&&+a.at<Date.now()).map(a=>+a.at),kept=gone.length?bakeMoveAt(bake,[...done,...gone],factor):null;if(kept?.move.ok)own=kept;}
-    const plain=long&&!(own.move.ok&&own.move.fine)?bakeMoveAt(bake,done,plainLevainFactor):null;
+    if(!own.move.ok&&own.move.why==='past'){const gone=(schedule?.availabilityActions??[]).filter(a=>a.id!=='bake'&&a.id!=='preheat'&&+a.at<Date.now()).map(a=>+a.at),lived=gone.length?kept(bakeMoveAt(bake,[...done,...gone],factor)):null;if(lived?.move.ok)own=lived;}
+    const plain=long&&!(own.move.ok&&own.move.fine)?kept(bakeMoveAt(bake,done,plainLevainFactor)):null;
     const short=!!plain&&plain.move.ok&&(plain.move.fine||!own.move.ok);
     if(!own.move.ok&&!short){const held=heldMove(bake,done,factor);if(held)return {...held,base:{...held.base,...(long?{long:true as const}:{})},long};}
     return {...(short?plain!:own),base:{...own.base,...(long?{long:true as const}:{})},long:long&&!short};
   };
+  /** Round 154 (owner, 2 Jan 2027, "Yes. Go ahead"): one limit for a shaped dough whose bake moves later, on the counter as in
+   *  the fridge: its whole fermentation, from the mix, stays within MOVE_MAX_SHARE of the plan it was weighed for. Balls out of
+   *  the fridge keep their own rule (`ballTimeOut`). The take-out counts at the time it was really done. */
+  const overRisen=(plan:ScheduleResult,bake:Date,base:NonNullable<RemainingPlan['base']>,factor:number):boolean=>{
+    if(moveMixAt===undefined||!schedule||!eatTime||+bake<=+eatTime||!shapedNow())return false;
+    if(ballsOwnRule())return false;
+    const exit=schedule.coldRetardEnd?+schedule.coldRetardEnd:null,at=exit===null?undefined:guideClock?.tickedAt?.[String(exit)];
+    const real=exit!==null&&at!==undefined&&Math.abs(at-exit)>=900000&&+(plan.coldRetardEnd??0)===exit?new Date(at):null,was=(d?:Date|null)=>real&&d&&+d===exit?real:d;
+    const lived:ScheduleResult={...plan,...(schedule.recorded&&!plan.recorded?{recorded:schedule.recorded}:{}),
+      ...(real?{coldRetard1End:was(plan.coldRetard1End)??null,coldRetard2End:was(plan.coldRetard2End)??null,
+        ...(plan.coldRetard1End&&+plan.coldRetard1End===exit&&+plan.divideBallTime-exit!<=30*60000?{divideBallTime:new Date(+plan.divideBallTime+(+real-exit!))}:{})}:{})};
+    try{return overFermented(doughHeq(lived),doughHeq(buildPlan(new Date(moveMixAt),new Date(base.bake),base.shape,base.extra,factor)));}catch{return false;}
+  };
+  const shapedNow=():boolean=>!!schedule&&(schedule.recorded?.shapedAt!==undefined||+schedule.divideBallTime<=Date.now()||doneStepTimes().includes(+schedule.divideBallTime));
+  /** Round balls with a fridge keep the limit of their time out; a tray, a pan, a loaf and balls never chilled do not. */
+  const ballsOwnRule=():boolean=>bakeType==='pizza'&&!!schedule?.coldRetard2End&&styleKey!=='roman'&&styleKey!=='pan';
   /** Round 131: no plan the engine makes leaves the steps gone by where they are: the plan on screen keeps them, and its last
    *  rise takes the difference, up to half the dough's room time (an hour at least) later or 45 minutes earlier. */
   const heldMove=(bake:Date,done:number[],bulkFactor:number)=>{
@@ -4136,7 +4155,7 @@ export default function Home() {
     // Pizza balls out of the fridge keep their own limit (`ballTimeOut`), read at the first pizza; beyond it they go back in.
     // Sourdough balls have none in the engine: an hour more at most, half an hour in a hot kitchen (the sweep: a sourdough
     // pizza with guests 30 min late had no way to move).
-    if(bakeType==='pizza'&&exit&&(done.includes(+exit)||+exit<=now)){
+    if(ballsOwnRule()&&exit&&(done.includes(+exit)||+exit<=now)){
       const maxH=ballsMaxH(),out=guideClock?.tickedAt?.[String(+exit)]??+exit;
       if(maxH!==undefined?+bake>out+maxH*3600000:+bake-+eatTime>(kitchenTemp>=28?30:60)*60000)return null;
     }
@@ -4146,14 +4165,15 @@ export default function Home() {
     // rise it was weighed for, the fridge takes the difference. One done, or gone by, stays where it is.
     const now0=outMovedBy(base),ahead=exit0&&!done.includes(+exit0)&&+exit0>now;
     const out=ahead?exitMove({exit:+exit0!-now0,by,bake:+bake,now,busy:busyAt}):now0;
-    const limit=Math.max(1,schedule.totalRTHours/2)*3600000;
+    // A dough not shaped yet, and balls, keep the hours of round 131; a shaped one has its share (`overRisen`).
+    const limit=shapedNow()&&!ballsOwnRule()?Infinity:Math.max(1,schedule.totalRTHours/2)*3600000;
     if(by-out<-45*60000||by-out>limit)return null;
     const gone=old.filter(a=>!['preheat','poach','roll','bake'].includes(a.id)&&+a.at<now).map(a=>+a.at),used=mixExecution?.recipe??planExecution?.recipe,mix=new Date(moveMixAt);
     const found=moveBake({old,done:[...done,...gone],now,choices:bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin}).map(c=>({extra:c.extra,shape:{rtScale:1,held:{...from,...(out?{out}:{})}}})),
       build:c=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}},
       fine:plan=>doughVerdict(plan,mix,used)==='ok'&&(yeastType!=='sourdough'||Math.abs(by-out)<=45*60000)});
     // Further than the last rise alone could take: only while the yeast in the bowl still fits.
-    return found.ok&&(by<=limit||found.fine&&yeastType!=='sourdough')?{move:found,base}:null;
+    return found.ok&&!overRisen(found.plan,bake,base,bulkFactor)&&(by<=limit||found.fine&&yeastType!=='sourdough')?{move:found,base}:null;
   };
   const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number,lead?:number)=>{
     if(moveMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
