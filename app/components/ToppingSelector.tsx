@@ -813,6 +813,16 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
 
 /** The toppings' olive oil said on the dough's olive oil row, so the list buys oil once (round 31, item 2: "Olive oil
  *  23 g" for the dough and "Extra virgin olive oil 4.05 drizzles" for the toppings). */
+/** Round 160 (Giulia: "104 g" beside "+ 40 ml for the toppings", the 40 ml missing): the oil row's total holds the toppings' oil
+ *  too, in the row's own unit (olive oil, 0.91 g a millilitre); an amount in spoons or unreadable stays, its note says the rest. */
+const withToppingOil = (amount: string, ml: number, locale: string): string => {
+  const m = /^([\d.,]+)([\s\u00a0\u202f]*)(g|oz)$/.exec(amount.trim());
+  if (!(ml > 0) || !m) return amount;
+  const was = Number(m[1].replace(',', '.')), add = ml * 0.91 / (m[3] === 'oz' ? 28.35 : 1);
+  if (!Number.isFinite(was)) return amount;
+  const total = m[3] === 'oz' ? Math.round((was + add) * 10) / 10 : Math.round(was + add);
+  return `${locale === 'fr' ? String(total).replace('.', ',') : total}${m[2]}${m[3]}`;
+};
 export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S[], dough: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string; extraMl?: number; helpId?: string }> | undefined, locale: string) {
   const oilRow = dough?.find(item => item.kind === 'oil');
   if (!oilRow) return { sections, recipeIngredients: dough };
@@ -827,7 +837,7 @@ export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S
   if (!found) return { sections, recipeIngredients: dough };
   const note = toppingOilNote(ml, drizzles, locale);
   // Round 83: the toppings' millilitres ride on the row (`extraMl`), so a tick knows when more oil is to buy.
-  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, hint: [item.hint, note].filter(Boolean).join(' · '), extraMl: ml } : item) };
+  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, amount: withToppingOil(item.amount, ml, locale), hint: [item.hint, note].filter(Boolean).join(' · '), extraMl: ml } : item) };
 }
 
 /** The cheaper default where the recipe allows it (round 31, item 2): tinned tomatoes, San Marzano as the alternative. */

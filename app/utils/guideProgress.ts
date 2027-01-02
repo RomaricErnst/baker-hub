@@ -110,6 +110,14 @@ export function afterLastTick(s: ClockStep, all: readonly ClockStep[]): boolean 
   return !last || s.at >= last.at || !!s.action && s.step > last.step;
 }
 export function clockMark(all: readonly ClockStep[], now: number): ClockMark | null {
+  const mark = clockMarkAt(all, now), s = mark?.kind === 'now' ? all.find(o => o.step === mark.step) : undefined;
+  // Round 160 (Hannah: the dough out and the oven on both at 7:30pm, Home named only the dough until "Now: Bake the pizzas", the
+  // oven cold): ten minutes after the two come due together, the oven is the one to do.
+  if (!s?.action || s.phase === 'cooking' || s.mix || s.asks || s.started) return mark;
+  const oven = all.find(o => o.phase === 'cooking' && !o.done && Math.abs(o.at - s.at) <= 5 * 60000 && all.some(b => b.phase === 'cooking' && b.at > o.at && b.at > now));
+  return oven && now - Math.max(oven.at, s.at) >= 10 * 60000 ? { step: oven.step, kind: 'now', held: false } : mark;
+}
+function clockMarkAt(all: readonly ClockStep[], now: number): ClockMark | null {
   const steps = all.filter(s => !(s.started && !s.done && s.holdUntil !== undefined && now >= s.holdUntil && all.some(o => o.at > s.at && !o.done)));
   const missed = missedKeyStep(steps, now);
   if (missed) return { step: missed.step, kind: 'now', held: true };
@@ -133,7 +141,9 @@ export function clockMark(all: readonly ClockStep[], now: number): ClockMark | n
   // Steps planned at the same minute (a sourdough mix and its bulk, a take-out at the preheat): the first of
   // them is the one to do, so an unticked mix is never skipped to the rise (18 Nov 2026 retention round 4).
   const latest = due.length ? due[due.length - 1].at : undefined;
-  const s = due.length ? due.find(d => d.at === latest)! : pending[0];
+  // Round 160 (Marco: trays baked straight from the fridge at 9:00pm, their empty rise at the same minute, Home asked how it turned
+  // out): a wait never stands before something to do at its own minute.
+  const s = due.length ? due.find(d => d.at === latest && (d.action || d.phase === 'cooking')) ?? due.find(d => d.at === latest)! : pending[0];
   // Round 148 (Wei, 12 min into a 15-minute mix: Home and the guide went on to the fridge, the recipe gone): the rise after a
   // short mix does not take its place before the mix's own question does (15 minutes, `missedMixStep`).
   if (s.at <= now && !s.action && s.phase !== 'cooking') {

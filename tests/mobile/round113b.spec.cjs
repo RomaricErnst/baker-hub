@@ -189,6 +189,18 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await shot(page,`A5-${lang}`);
  });
 
+ test(`${lang}: round 160: a dough due now comes before the rating of the last bake`,async({page})=>{
+  test.setTimeout(120000);
+  const loaf=bake('r113-loaf.json','loaf',T('2027-01-16T20:15')),steps=JSON.parse(loaf.plan).steps,mix=steps.find(s=>s.mix)??steps.find(s=>/mix|Flour/i.test(s.title));
+  for(const s of steps)if(s.at<mix.at)s.done=true;
+  loaf.plan=JSON.stringify({...JSON.parse(loaf.plan),steps});
+  const at=mix.at+120000,pizza=bake('r73-neapolitan.json','pizza',at-4*3600000);
+  await install(page,store([loaf,pizza],'pizza'),at);
+  await page.goto(url);
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('bh_journal_current_v1')),{timeout:20000}).toBe('loaf');
+  await expect(title(page)).toBeVisible({timeout:20000});
+ });
+
  test(`${lang}: A2 a stone alone in Customize keeps the plan and names one flour everywhere`,async({page})=>{
   test.setTimeout(180000);
   const p=bake('r73-neapolitan.json','p',T('2027-01-16T19:30'));

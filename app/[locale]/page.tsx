@@ -114,7 +114,7 @@ import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { flourShoppingName, recommendedFlourName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
-import { clockMark, startedUntil, mixClosesAt, missedStepQuestion } from '../utils/guideProgress';
+import { startWithRest, clockMark, startedUntil, mixClosesAt, missedStepQuestion } from '../utils/guideProgress';
 import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { guideTickTimes, listJournal, bakeOverAt, breadCoolingNow, ratingClosed, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
@@ -2034,6 +2034,9 @@ export default function Home() {
     const reloadedOn = (history.state as {bakerNavigation?: {home?: boolean; family?: string | null; route?: string; view?: string; simpleStep?: number; customStep?: number; overview?: boolean}} | null)?.bakerNavigation;
     const reloadedMidBake = !bakeOver && !!session.recipeGenerated && !!reloadedOn && !reloadedOn.home && reloadedOn.family === session.bakeType;
     // Round 113: the wordmark goes Home even then (it reopened the rating, and Home's other bakes were out of reach).
+    // Round 160 (Sam: a dough an hour late, hidden twice behind the last bake's rating): a step due now comes before a rating.
+    const lateElsewhere = rateNow && !reloadedOn?.home && !readAuthIntent() ? bakeDueElsewhere(currentJournalId(), now) : null;
+    if (lateElsewhere) { restoreSettledRef.current = true; setAuthTick(t => t + 1); openHomeBake(lateElsewhere); return; }
     if (rateNow && !reloadedOn?.home && !readAuthIntent()) {
       acceptCurrentSessionStorage(); answerWelcomeBack();
       applySession(session);
@@ -3889,7 +3892,7 @@ export default function Home() {
   function mixNowClash():string|null{
     if(!recipe||!eatTime||!schedule)return null;
     try{
-      const fr=locale==='fr',from=planPoint(),p=mixedRule(Date.now(),from,recipe,undefined),hits=(acts:{id:string;at:Date}[])=>findAvailabilityConflicts(acts.filter(a=>!/^(mix|autolyse)/.test(a.id)),blocks);
+      const fr=locale==='fr',from=planPoint(),rest=+(schedule.availabilityActions?.find(a=>a.id==='mix')?.at??0)-+(schedule.availabilityActions?.find(a=>a.id==='autolyse')?.at??NaN),p=mixedRule(startWithRest(Date.now(),rest>0?rest:0),from,recipe,undefined),hits=(acts:{id:string;at:Date}[])=>findAvailabilityConflicts(acts.filter(a=>!/^(mix|autolyse)/.test(a.id)),blocks);
       const now=hits(actionsOf(p.mix,p.bake,p.shape)),had=hits(actionsOf(from.mix,from.bake,from.shape)).length;
       if(now.length<=had)return null;
       const asleep=now.some(c=>c.action.at&&blocks.some(b=>b.label?.endsWith(' night')&&+c.action.at>=+b.from&&+c.action.at<+b.to)),last=formatClock(roundToQuarter(new Date(Math.max(...now.map(c=>+c.action.at)))),locale),n=now.length;
@@ -4620,7 +4623,7 @@ export default function Home() {
     try {
       const rows = mergeSharedJarRows(liveBakeRows(listJournal(), now, locale).filter(row => !row.rate), now, locale);
       const due = (row: LiveJournalBake) => !row.cooling && (!!row.ask || row.current) && row.at <= now;
-      if (rows.length < 2 || rows.some(row => due(row) && (row.entry.id === ownId || !!row.jarWith?.some(entry => entry.id === ownId)))) return null;
+      if (!rows.some(row => row.entry.id !== ownId) || rows.some(row => due(row) && (row.entry.id === ownId || !!row.jarWith?.some(entry => entry.id === ownId)))) return null;
       return homeLayout({ rows: rows.filter(due), over: [], draft: false, now }).primary;
     } catch { return null; }
   }
