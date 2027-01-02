@@ -14,6 +14,7 @@ import { readerText } from '../utils/readerText';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { NEXT_CTA, SECONDARY_CTA, SHEET_CLOSE, SHEET_TITLE, oneLineCta } from '../lib/navButtons';
 import { createClient } from '@/app/lib/supabase/client';
+import { currentJournalId } from '../lib/localJournal';
 import {
   PIZZAS, CATALOGUE_PIZZAS, DESSERT_PIZZAS, getPizzaById, getCustomPizzaList,
   BASE_LABELS, OCCASION_LABELS, SEASON_LABELS,
@@ -1197,7 +1198,12 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
         category: item.category,
         totalAmount: item.totalAmount,
         unit: item.unit,
+        ...(item.qtyNote ? { note: item.qtyNote } : {}),
       })));
+      // Round 158: the ticks as shown here (a line whose amount grew is open again), under the ids the shared list reads.
+      const shown: Record<string, boolean> = {};
+      for (const section of sections) for (const item of section.items) if (ticked[item.id]) shown[item.id] = shownTicked(item.id, itemMeasure(item));
+      (recipeIngredients ?? []).forEach((ing, i) => { const id = ing.tickKey ?? ('dough_' + i); if (ticked[id]) shown[id] = shownTicked(id, doughMeasure(ing)?.value); });
       const doughItems = (recipeIngredients ?? []).map(item => ({ ...item, amount: shoppingAmount(item.amount) }));
       const title = Object.entries(qtys)
         .filter(([, q]) => q > 0)
@@ -1207,16 +1213,17 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
           return p ? (p.name[l] ?? p.name.en) + (q > 1 ? ` ×${q}` : '') : null;
         }).filter(Boolean).join(', ');
 
-      // Keep one editable link per selected menu. A single global id caused a
-      // new party to silently overwrite the previous party's shared list.
-      const shareStorageKey = `bh_shopping_share_id:${title}`;
+      // One link per bake (round 158: it was one per menu, so two bakes with the same pizzas, or none, wrote over each other).
+      const shareStorageKey = `bh_shopping_share_id:${currentJournalId() ?? title}`;
       let shareId: string | null = null;
       try { shareId = localStorage.getItem(shareStorageKey); } catch {}
 
       if (shareId) {
+        // What someone else ticked on the link stays ticked.
+        const { data: there } = await supabase.from('shopping_list_shares').select('checked').eq('id', shareId).maybeSingle();
         const { error } = await supabase
           .from('shopping_list_shares')
-          .update({ title, items, dough_items: doughItems, checked: ticked })
+          .update({ title, items, dough_items: doughItems, checked: { ...((there?.checked as Record<string, boolean> | undefined) ?? {}), ...shown } })
           .eq('id', shareId);
         if (error) shareId = null; // row may have been removed — fall through to create
       }
@@ -1224,7 +1231,7 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
       if (!shareId) {
         const { data, error } = await supabase
           .from('shopping_list_shares')
-          .insert({ title, items, dough_items: doughItems, checked: ticked })
+          .insert({ title, items, dough_items: doughItems, checked: shown })
           .select('id')
           .single();
         if (error || !data) {

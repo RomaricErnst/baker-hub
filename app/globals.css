@@ -1130,7 +1130,7 @@ button[style*="text-decoration: underline"]:not(p button) { text-decoration:none
 .bh-cover[data-cover-kind="recipe"] { min-height:clamp(210px,37svh,320px); }
 .bh-cover[data-cover-kind="ask"] { min-height:clamp(210px,36svh,320px); }
 .bh-cover[data-cover-kind="time"] { min-height:clamp(180px,28svh,250px); }
-.bh-cover-words { width:100%; max-width:712px; margin:0 auto; padding:92px 16px 18px; color:#fdfbf7; }
+.bh-cover-words { width:100%; max-width:712px; margin:0 auto; padding:max(92px,calc(var(--bh-cover-head,0px) + 20px)) 16px 18px; color:#fdfbf7; }
 .bh-cover-words .bh-page-title, .bh-cover-words .bh-page-title button { color:#fdfbf7; text-shadow:0 1px 12px rgba(33,24,17,.45); }
 .bh-cover-words .bh-page-title { margin:0 !important; }
 .bh-cover-words input.bh-page-title { color:var(--char); text-shadow:none; }
@@ -1138,7 +1138,7 @@ button[style*="text-decoration: underline"]:not(p button) { text-decoration:none
 /* No exact photo: the same page top as a plain sand band. */
 .bh-cover.bh-cover[data-cover-plain] { min-height:0; background:var(--cream); }
 .bh-cover[data-cover-plain]::after { display:none; }
-.bh-cover[data-cover-plain] .bh-cover-words { padding:78px 16px 16px; color:var(--char); }
+.bh-cover[data-cover-plain] .bh-cover-words { padding:max(78px,calc(var(--bh-cover-head,0px) + 14px)) 16px 16px; color:var(--char); }
 .bh-cover[data-cover-plain] .bh-page-title { color:var(--char); text-shadow:none; }
 .bh-cover[data-cover-plain] .bh-step-when.bh-step-when { color:var(--ash); }
 html[data-cover="plain"] .bh-header-stack, html[data-cover="plain"] .bh-header { background:var(--cream); transition:none; }

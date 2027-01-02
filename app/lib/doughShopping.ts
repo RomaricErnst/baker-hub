@@ -167,11 +167,10 @@ export function doughShoppingItems(input: {
     // Round 71 (owner): no "or 3.1 g fresh yeast" beside it: the yeast's name opens the yeast sheet (YeastChoice).
     const withFresh = (hint: string | undefined) => hint || undefined;
     const buying = yeastBuyingHint(buyGrams, type, locale, units);
-    const dilutionNote = diluted ? (fr ? `plus ${DILUTION_BASE_YEAST_G} g pour la dilution du préferment` : `plus ${DILUTION_BASE_YEAST_G} g to dilute for the preferment`) : undefined;
     const dilutionIncl = diluted ? (fr ? `dont ${DILUTION_BASE_YEAST_G} g pour la dilution du préferment` : `includes ${DILUTION_BASE_YEAST_G} g to dilute for the preferment`) : undefined;
     const buyDose = diluted ? formatYeastDose(buyGrams, locale).replace(' ', ' ') : dose;
     items.push(sachet
-      ? { tickKey: 'dough_2', kind: 'yeast', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(diluted ? `${fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`} · ${dilutionNote}` : (fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`)) }
+      ? { tickKey: 'dough_2', kind: 'yeast', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(diluted ? (fr ? `${dose} dans la pâte · environ ${buyDose} avec la dilution` : `${dose} in the dough · about ${buyDose} with the dilution`) : (fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`)) }
       : { tickKey: 'dough_2', kind: 'yeast', name: yeastShoppingName(type, locale), amount: buyDose, ...(withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) ? { hint: withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) } : {}) });
     if (measure === 'noScale' && !recipe.preferment) {
       const spoon = yeastSpoonMeasure(yeastGrams, type, locale);

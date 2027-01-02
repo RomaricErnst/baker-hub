@@ -2374,6 +2374,8 @@ export default function Home() {
     // Round 70 (9): pizzas counted hours before the bake time do not end the bake ("All selected pizzas baked" beside
     // "Next: Start Dough"); the baker's own "Finish bake" does.
     if (eatTime && Date.now() < +eatTime - BAKED_COUNTS_FROM_MS) return;
+    // Round 158: one pizza chosen of four is not the whole bake: the other balls are still to come (the clock or the baker ends it).
+    if (Object.values(pizzaPartyQtys).reduce((n, q) => n + Math.max(0, q), 0) < numItems) return;
     if (allPicksBaked(pizzaPartyQtys, bakedPartyQtys)) setBakedDone(true);
   }, [bakedPartyQtys]); // eslint-disable-line react-hooks/exhaustive-deps
   // Past bake: home offers it again rather than resuming a finished night (retention review).
@@ -6032,7 +6034,7 @@ export default function Home() {
     const enough=(p:ReturnType<typeof at>)=>p&&p.coldH>=least?p:null;
     const poolish=prefermentType==='biga'?enough(at('poolish',eatTime)):null,direct=enough(at('none',eatTime));
     const nextDay=new Date(+eatTime+86400000),carried=uncovered(blocksForLaterBake(blocks,new Date(now),nextDay,loadProfile()?.blockers??DEFAULT_BLOCKERS));
-    return {short:true as const,ownColdH:own?.coldH??null,poolish,direct,later:enough(at(prefermentType,nextDay,carried))?nextDay:null};
+    return {short:true as const,ownColdH:own?.coldH??null,leastH:least,poolish,direct,later:enough(at(prefermentType,nextDay,carried))?nextDay:null};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[prefShortKey]);
   function prefermentTooClose(){
@@ -8489,7 +8491,7 @@ export default function Home() {
   const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
   const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
   const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
-    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':levainLowered?'lowered':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
+    fixedYeast:!r.sourdough&&yeastPctOverride===undefined&&fixedYeastDough(styleKey,manualSugar??BREAD_STYLES[styleKey as keyof typeof BREAD_STYLES]?.sugar??0),yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':levainLowered?'lowered':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
     planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
     preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
     temp:c=>displayTemp(c,units,locale)});
@@ -9537,7 +9539,7 @@ export default function Home() {
                       prefShort.later&&((best:boolean)=>row('later',fr?`Garder ${biga?'la biga':'le poolish'} et cuire ${formatBakeDateTime(prefShort.later!,locale)}`:`Keep the ${biga?'biga':'poolish'} and bake ${formatBakeDateTime(prefShort.later!,locale)}`,null,()=>{setEatTime(prefShort.later!);setPlanReplanPending(true);},best)),
                     ].filter(Boolean) as ((best:boolean)=>React.ReactNode)[];
                     return <div data-preferment-too-close data-preferment-short role="status" style={{margin:'0 0 10px',padding:'12px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
-                      <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{fr?`Pas assez de temps pour ${biga?'une bonne biga':'un bon poolish'} avant cette cuisson.`:`Not enough time for a good ${biga?'biga':'poolish'} before this bake.`}</p>
+                      <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{prefShort.ownColdH?(fr?`${biga?'Cette biga':'Ce poolish'} est possible, mais la pâte n’aurait que ${formatDuration(prefShort.ownColdH,locale)} au réfrigérateur. Ce style est meilleur à partir de ${prefShort.leastH} h.`:`This ${biga?'biga':'poolish'} can work, but the dough gets only ${formatDuration(prefShort.ownColdH,locale)} in the fridge. This style is better from ${prefShort.leastH} h.`):fr?`Pas assez de temps pour ${biga?'une bonne biga':'un bon poolish'} avant cette cuisson.`:`Not enough time for a good ${biga?'biga':'poolish'} before this bake.`}</p>
                       {rows.map((r,i)=>r(i===0))}
                     </div>;
                   }

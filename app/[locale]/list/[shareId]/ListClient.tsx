@@ -14,9 +14,12 @@ type SharedItem = {
   totalAmount?: number;
   unit?: string;
   forPizzas?: string[];
+  /** What to buy for it: "250 g before draining". */
+  note?: string;
 };
 
 type DoughItem = {
+  tickKey?: string;
   name: string;
   amount: string;
 };
@@ -42,6 +45,13 @@ const SECTION_LABELS: Record<string, Locale> = {
   spice:   { en: 'Sauce & Pantry',  fr: 'Sauces & Épicerie' },
 };
 
+/** Each line once, under its shelf (round 158: dairy came twice and the pantry three times, as several categories share a label). */
+export function sharedSections(items: SharedItem[], l: 'en' | 'fr'): Array<{ label: string; items: SharedItem[] }> {
+  const labels = [...new Set(SECTION_ORDER.map(cat => SECTION_LABELS[cat][l]))];
+  const sections = labels.map(label => ({ label, items: items.filter(item => SECTION_LABELS[item.category]?.[l] === label) }));
+  const other = items.filter(item => !SECTION_LABELS[item.category]);
+  return [...sections, { label: l === 'fr' ? 'Autres' : 'Other', items: other }].filter(section => section.items.length > 0);
+}
 
 function formatQty(amount: number, unit: string, l: 'en' | 'fr'): string {
   // The same shop amounts as the list it was shared from (round 31, item 2): never a float.
@@ -52,6 +62,7 @@ export default function ListClient({ shareId }: { shareId: string }) {
   const locale = useLocale();
   const l = (locale === 'fr' ? 'fr' : 'en') as 'en' | 'fr';
   const [row, setRow] = useState<ShareRow | null>(null);
+  const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ok' | 'not_found'>('loading');
 
   useEffect(() => {
@@ -85,14 +96,15 @@ export default function ListClient({ shareId }: { shareId: string }) {
     return () => { active = false; supabase.removeChannel(channel); };
   }, [shareId]);
 
-  const toggle = useCallback((itemId: string) => {
-    setRow((prev) => {
-      if (!prev) return prev;
-      const nextChecked = { ...prev.checked, [itemId]: !prev.checked[itemId] };
-      const supabase = createClient();
-      supabase.from('shopping_list_shares').update({ checked: nextChecked }).eq('id', shareId).then();
-      return { ...prev, checked: nextChecked };
-    });
+  // Round 158: one line is saved over what the list holds now, so two people ticking at once keep both ticks; a tick that
+  // could not be saved goes back and says so.
+  const toggle = useCallback(async (itemId: string, on: boolean) => {
+    const set = (value: boolean) => setRow(prev => prev ? { ...prev, checked: { ...prev.checked, [itemId]: value } } : prev);
+    set(on); setFailed(false);
+    const supabase = createClient();
+    const { data, error } = await supabase.from('shopping_list_shares').select('checked').eq('id', shareId).single();
+    const saved = error || !data ? { error: true } : await supabase.from('shopping_list_shares').update({ checked: { ...(data.checked ?? {}), [itemId]: on } }).eq('id', shareId);
+    if (saved.error) { set(!on); setFailed(true); }
   }, [shareId]);
 
   if (status === 'loading') {
@@ -118,28 +130,11 @@ export default function ListClient({ shareId }: { shareId: string }) {
     );
   }
 
-  const sections = SECTION_ORDER
-    .map((cat) => {
-      const label = SECTION_LABELS[cat][l];
-      const seen = new Set<string>();
-      const items = row.items.filter((item) => {
-        const itemLabel = SECTION_LABELS[item.category]?.[l];
-        return itemLabel === label;
-      });
-      return { label, items, key: cat };
-    })
-    .filter((s) => s.items.length > 0)
-    // de-dupe sections that share a label (cheese/base both -> Dairy & Chilled)
-    .reduce<Array<{ label: string; items: SharedItem[] }>>((acc, s) => {
-      const existing = acc.find((a) => a.label === s.label);
-      if (existing) existing.items.push(...s.items);
-      else acc.push({ label: s.label, items: s.items });
-      return acc;
-    }, []);
+  const sections = sharedSections(row.items, l);
 
   const totalItems = row.items.length + row.dough_items.length;
   const checkedCount = row.items.filter((i) => row.checked[i.id]).length
-    + row.dough_items.filter((_, idx) => row.checked['dough_' + idx]).length;
+    + row.dough_items.filter((item, idx) => row.checked[item.tickKey ?? 'dough_' + idx]).length;
 
   return (
     <div style={{ minHeight: '100dvh', background: '#F5F0E8', paddingBottom: '40px' }}>
@@ -163,6 +158,9 @@ export default function ListClient({ shareId }: { shareId: string }) {
             ? 'Synchronisé en direct — visible par tous ceux qui ont ce lien.'
             : 'Synced live — visible to anyone with this link.'}
         </div>
+        <div role="status" style={{ fontSize: '13px', color: 'var(--char)', marginTop: failed ? '6px' : 0, fontFamily: 'var(--font-ui)' }}>
+          {failed ? (l === 'fr' ? 'Pas enregistré. Vérifiez la connexion, puis touchez à nouveau.' : 'Not saved. Check your connection, then tap again.') : ''}
+        </div>
       </div>
 
       <div style={{ padding: '8px 16px' }}>
@@ -178,10 +176,12 @@ export default function ListClient({ shareId }: { shareId: string }) {
               {section.items.map((item, idx) => {
                 const isChecked = !!row.checked[item.id];
                 return (
-                  <div
+                  <button
+                    type="button" role="checkbox" aria-checked={isChecked}
                     key={item.id}
-                    onClick={() => toggle(item.id)}
+                    onClick={() => toggle(item.id, !isChecked)}
                     style={{
+                      width: '100%', minHeight: '48px', border: 0, background: 'transparent', textAlign: 'left', font: 'inherit',
                       display: 'flex', alignItems: 'center', gap: '12px',
                       padding: '12px 16px',
                       borderTop: idx > 0 ? '1px solid #E8E0D5' : 'none',
@@ -205,13 +205,14 @@ export default function ListClient({ shareId }: { shareId: string }) {
                       color: isChecked ? '#B0A89E' : '#2B2420',
                     }}>
                       {item.name[l] ?? item.name.en}
+                      {item.note && <span style={{ display: 'block', fontSize: '13px', color: 'var(--smoke)' }}>{item.note}</span>}
                     </span>
                     {item.totalAmount != null && item.unit && (
                       <span style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
                         {formatQty(item.totalAmount, item.unit, l)}
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -228,13 +229,15 @@ export default function ListClient({ shareId }: { shareId: string }) {
             </div>
             <div style={{ background: '#FDFBF7', borderRadius: '16px', border: '1px solid #E8E0D5', overflow: 'hidden' }}>
               {row.dough_items.map((item, idx) => {
-                const itemId = 'dough_' + idx;
+                const itemId = item.tickKey ?? 'dough_' + idx;
                 const isChecked = !!row.checked[itemId];
                 return (
-                  <div
+                  <button
+                    type="button" role="checkbox" aria-checked={isChecked}
                     key={itemId}
-                    onClick={() => toggle(itemId)}
+                    onClick={() => toggle(itemId, !isChecked)}
                     style={{
+                      width: '100%', minHeight: '48px', border: 0, background: 'transparent', textAlign: 'left', font: 'inherit',
                       display: 'flex', alignItems: 'center', gap: '12px',
                       padding: '12px 16px',
                       borderTop: idx > 0 ? '1px solid #E8E0D5' : 'none',
@@ -262,7 +265,7 @@ export default function ListClient({ shareId }: { shareId: string }) {
                     <span style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
                       {item.amount}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>

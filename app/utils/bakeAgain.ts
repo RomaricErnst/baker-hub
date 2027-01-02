@@ -23,19 +23,21 @@ export const PROOF_TEMP_STEP_C = 2;
 export const STICKY_HYDRATION_STEP = 3;
 
 const WORDS: [BakeOutcome, RegExp][] = [
-  // "not over-proofed" style negations are rare in a note; the first outcome named wins.
   ['under', /under[\s-]?(?:proof|ferment|risen)|not (?:enough )?(?:risen|proofed)|didn[’']?t rise|did not rise|\bdense\b|\btight crumb|pas assez (?:lev|pouss|ferment)|sous[\s-]?(?:ferment|pouss|lev)|manque de (?:pousse|fermentation)|\bdens[e]?s?\b|mie serrée/i],
   ['over', /over[\s-]?(?:proof|ferment)|collapsed|deflated|\bflat\b|spread out|too sour|trop (?:lev|pouss|ferment)|sur[\s-]?(?:ferment|pouss|lev)|retomb|s[’']est affaiss|trop acide|\bplate?s?\b/i],
   ['sticky', /stick|too wet|too slack|hard to (?:shape|handle)|coll(?:e|ait|ant|ante|antes|ants)\b|trop (?:humide|molle|liquide|hydrat)|difficile à (?:façonner|manipuler)/i],
 ];
 
-/** The outcome a note names, if any: the one mentioned first. */
+/** Round 158: "not sticky", "pas trop collante" name what did not happen. */
+const DENIED = /(?:\b(?:not|no|never|less|isn[’']?t|wasn[’']?t|without|pas|plus|moins|jamais|sans)\s+)(?:(?:at all|too|very|so|really|trop|très|du tout|vraiment)\s+)?$/i;
+
+/** The outcome a note names, if any: the one mentioned first and not denied. */
 export function bakeOutcome(note: string | null | undefined): BakeOutcome | null {
   const text = (note ?? '').trim();
   if (!text) return null;
   let best: { outcome: BakeOutcome; at: number } | null = null;
   for (const [outcome, re] of WORDS) {
-    const m = re.exec(text);
+    const m = [...text.matchAll(new RegExp(re.source, 'gi'))].find(x => !DENIED.test(text.slice(0, x.index)));
     if (m && (!best || m.index < best.at)) best = { outcome, at: m.index };
   }
   return best?.outcome ?? null;
