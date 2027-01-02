@@ -103,7 +103,8 @@ test('A4: the rest of the balls is a step with its own tick, in the plan rows to
 });
 
 test('A5: another bake opens only when its step is due and this one has none',()=>{
- assert.match(page,/if \(rows\.length < 2 \|\| rows\.some\(row => due\(row\) && \(row\.entry\.id === ownId/);
+ // Round 160: a finished bake is no row, so one other bake is enough.
+ assert.match(page,/if \(!rows\.some\(row => row\.entry\.id !== ownId\) \|\| rows\.some\(row => due\(row\) && \(row\.entry\.id === ownId/);
  assert.match(page,/const DUE_ELSEWHERE_AWAY_MS = 5 \* 60000;/);
 });
 

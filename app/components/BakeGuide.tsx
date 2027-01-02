@@ -3882,6 +3882,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
                 lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
+            {/* Round 160 (Priyanka: batch 1's page gave only the batches' timing, batch 2's nothing): every fold page says how to fold. */}
+            {!foldCue(f.id) && !readFold.first && <p data-fold-how className="bh-guide-text" style={{margin:'0 0 10px',color:D.char}}>{(v => v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'))(usEnglish((t.raw('bulk.set1') as { note: string }).note.trim(), l))}</p>}
             {foldCue(f.id) && <p data-fold-cue className="bh-guide-text" style={{margin:'0 0 10px',color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = usEnglish(x.trim(), l); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
             {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:17,lineHeight:1.4,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
@@ -3896,11 +3898,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             // Round 82: the set-up (container, level mark) is on the mix's page in the direct guide (`riseSetupItems`).
             ...(riseSetupOnMix ? [] : riseSetupItems),
             // Several batches: the first fold waits until the last batch is mixed.
-            ...(batchFirstFoldShown
+            ...(batchFirstFoldShown && !riseFoldPages
               ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
               : []),
             // With the batch line above, its first fold replaces the generic first set.
-            ...(noFolds ? [{ bold: l === 'fr' ? 'Couvrez bien, sans rabats' : 'Cover tightly, no folds', note: l === 'fr' ? 'cette pâte ferme se détend toute seule' : 'this firm dough relaxes on its own' }] : foldsAsChecklist && !batchFirstFoldShown
+            ...(noFolds ? [{ bold: l === 'fr' ? 'Couvrez bien, sans rabats' : 'Cover tightly, no folds', note: l === 'fr' ? 'cette pâte ferme se détend toute seule' : 'this firm dough relaxes on its own' }] : (foldsAsChecklist && !batchFirstFoldShown) || (riseFoldPages && batchFirstFoldShown)
               // Round 82: on a fold's own page there is no list of times above: "One set of stretch & folds".
               ? [{ bold: riseFoldPages ? (l === 'fr' ? 'Une série de rabats' : 'One set of stretch & folds') : l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
               : scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
