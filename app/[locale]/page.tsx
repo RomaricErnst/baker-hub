@@ -3854,10 +3854,10 @@ export default function Home() {
     const clashesOf=(actions:{id:string;at:Date}[])=>findAvailabilityConflicts(actions.filter(a=>!/^(mix|autolyse)/.test(a.id)),blocks).length;
     const best=(bake:number)=>{
       const kept=bestOf(bake);if(!kept||done.length||effectiveYeastOverride!==undefined)return kept;
-      const now=clashesOf(kept.plan.availabilityActions??[]);
-      if(kept.verdict==='ok'&&now<=clashesOf(actionsOf(from.mix,from.bake,from.shape)))return kept;
+      const now=clashesOf(kept.plan.availabilityActions??[]),had=clashesOf(actionsOf(from.mix,from.bake,from.shape));
+      if(now<=had)return kept;
       const shape=bedShape(from.shape);
-      try{const plan=buildPlan(mix,new Date(bake),shape);if(clashesOf(plan.availabilityActions??[])>=now||!holds(plan))return kept;
+      try{const plan=buildPlan(mix,new Date(bake),shape);if(clashesOf(plan.availabilityActions??[])>had||!holds(plan))return kept;// never a shorter rise for a night step fewer
         const judged=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact);
         return judged==='ok'&&firstRiseKept(rise,plan)?{shape,plan,verdict:judged}:kept;}catch{return kept;}
     };
