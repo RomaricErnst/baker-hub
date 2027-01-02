@@ -54,8 +54,8 @@ for(const lang of ['en','fr']){
   if(!(await page.locator('section[data-guide-title]').first().isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').first().tap();}
   const reserve=page.locator('[data-step-ask-line]');
   await expect(reserve).toHaveCount(2);
-  await expect(reserve.first()).toContainText(fr?'Lisse et elle se tient ?':'Smooth and holds its shape?');
-  await expect(reserve.nth(1)).toHaveText(fr?/^Molle et collante \? N’ajoutez pas la réserve\.$/:/^Slack and sticky\? Leave the reserve out\.$/);
+  await expect(reserve.first()).toContainText(fr?/Elle se tient quand vous la soulevez/:'Holds together when you lift it?'/* round 155: a wet dough's own words */);
+  await expect(reserve.nth(1)).toHaveText(fr?/^Elle s’étale\s\?\s*N’ajoutez pas la réserve\.$/:/^Runs flat\? Leave the reserve out\.$/);
   // Round 85 (owner A): the Recipe's labels in Preparation.
   // Round 115 (A1): a little of the 50 g dissolves the dry yeast; the reserve step is what is left.
   // Round 114: the two answers stand in the same step, under the words.

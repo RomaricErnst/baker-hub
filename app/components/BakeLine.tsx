@@ -310,7 +310,9 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
     const shaped: StripSegment = { key: `${s.key}-shaped`, kind: 'room', place: 'shaped', from: shapeAt, to: s.to, label: `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - shapedFrom, locale)}` };
     // Round 121 (p8: "Bulk 3 h 30" on a loaf mixed at 11:45am and shaped at 4:15pm): a long mix (its rests included) is a
     // stretch of its own, so the strip adds up to the plan and the bulk keeps its card's length.
-    if (bulkFrom - s.from >= 45 * 60000) segs.splice(i, 1, { ...s, key: `${s.key}-mix`, place: 'mix', to: bulkFrom, label: `${fr ? 'Pétrissage' : 'Mixing'} ${durationWords(bulkFrom - s.from, locale)}` }, { ...bulk, from: bulkFrom }, shaped);
+    // Round 155 (Sam, 10 balls in two batches: "Shaped 3 min"): no stretch of its own under a quarter hour.
+    if (s.to - shapedFrom < 15 * 60000) segs.splice(i, 1, { ...bulk, to: s.to });
+    else if (bulkFrom - s.from >= 45 * 60000) segs.splice(i, 1, { ...s, key: `${s.key}-mix`, place: 'mix', to: bulkFrom, label: `${fr ? 'Pétrissage' : 'Mixing'} ${durationWords(bulkFrom - s.from, locale)}` }, { ...bulk, from: bulkFrom }, shaped);
     else segs.splice(i, 1, bulk, shaped);
   }
   // Round 128 (Tom's late bagels, shaped a few minutes after the mix: "Bulk 2 h 15"): a room spell shaped in its first

@@ -55,8 +55,9 @@ test('the French sachet size follows the country',()=>{
 });
 test('beginner: a kneading time, kitchen words for shaping, T45/T55, French labels',()=>{
   const guide=read('app/components/BakeGuide.tsx');
-  a.match(guide,/Knead by hand until smooth and stretchy, about \$\{kneadMinFor\('hand',styleKey\)\} min\./);
-  a.match(guide,/Pétrissez à la main jusqu’à une pâte lisse et souple, environ \$\{kneadMinFor\('hand',styleKey\)\} min\./);
+  a.match(guide,/Knead by hand until \$\{kneadGoal\}, about \$\{kneadMinFor\('hand',styleKey\)\} min\./);
+  a.match(guide,/Pétrissez à la main jusqu’à une pâte \$\{kneadGoal\}, environ \$\{kneadMinFor\('hand',styleKey\)\} min\./);
+  a.match(guide,/'smooth and stretchy'/);a.match(guide,/'lisse et souple'/); // round 155: a wet dough stays sticky
   const fr=JSON.stringify(JSON.parse(read('messages/fr.json')).bakeGuide.divide.pizza);
   a.doesNotMatch(fr,/clé en bas|Préfaçonnage|gluten faible|crée la tension/);a.match(fr,/le pli en dessous/);
   a.match(read('app/lib/flourGuidance.ts'),/neapolitan: \{fr:'Farine à pizza 00 \(ou T45\/T55 du supermarché\)'/);

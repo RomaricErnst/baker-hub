@@ -97,7 +97,7 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
   if (targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
     if (cold >= grams) return { text: fr ? `froide, sortie du réfrigérateur (environ ${temp})` : `cold, from the fridge (about ${temp})`, help: false };
-    const [fridge, room] = displayWeightSplit(grams, cold, units, locale);
+    const [fridge, room] = args.noScale ? [args.noScale.water(cold), args.noScale.water(grams - cold)] /* round 155 (Hannah): cups here too */ : displayWeightSplit(grams, cold, units, locale);
     if (cold > 0) return { text: fr
       ? `environ ${temp} : ${fridge} sortis du réfrigérateur + ${room} à température ambiante`
       : `about ${temp}: ${fridge} from the fridge + ${room} at room temperature`, help: false };

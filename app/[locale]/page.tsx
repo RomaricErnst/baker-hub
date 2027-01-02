@@ -3870,6 +3870,18 @@ export default function Home() {
     const bake=answer?.bake??from.bake;
     return {...(answer??{mix:at,bake,sameBake:true,ok:false}),shape:(bake===from.bake?planned:best(bake))?.shape??from.shape,moves:true};
   };
+  /** Round 155 (Priyanka, 20:45, asleep from 10:00pm: "the times will follow", and the folds ran to 1:15am with nothing offered): what
+   *  a levain dough mixed now puts in the busy times the plan was clear of. Reads plans, changes none. */
+  function mixNowClash():string|null{
+    if(!recipe||!eatTime||!schedule)return null;
+    try{
+      const fr=locale==='fr',from=planPoint(),p=mixedRule(Date.now(),from,recipe,undefined),hits=(acts:{id:string;at:Date}[])=>findAvailabilityConflicts(acts.filter(a=>!/^(mix|autolyse)/.test(a.id)),blocks);
+      const now=hits(actionsOf(p.mix,p.bake,p.shape)),had=hits(actionsOf(from.mix,from.bake,from.shape)).length;
+      if(now.length<=had)return null;
+      const asleep=now.some(c=>c.action.at&&blocks.some(b=>b.label?.endsWith(' night')&&+c.action.at>=+b.from&&+c.action.at<+b.to)),last=formatClock(roundToQuarter(new Date(Math.max(...now.map(c=>+c.action.at)))),locale),n=now.length;
+      return fr?`En commençant maintenant, ${n===1?'une étape tombe':`${n} étapes tombent`} ${asleep?'pendant la nuit':'pendant vos indisponibilités'}, la dernière à ${last}.`:`Starting now puts ${n===1?'one step':`${n} steps`} ${asleep?'in your night':'in your busy times'}, the last at ${last}.`;
+    }catch{return null;}
+  }
   /** Applies a record's plan: the times, what undo gives back, the one line that says what moved. */
   function applyRecord(o:{execution?:BakeExecution;mixExecution?:MixExecution;mix:number;bake:number;prefH:number;ok:boolean;remaining:RemainingPlan;say:boolean}){
     if(o.say&&recipeGenerated){setChangeBase(acceptedSnapRef.current);setPlanMoved({from:+startTime,to:o.mix,...(eatTime&&o.bake!==+eatTime?{bakeFrom:+eatTime}:{})});}
@@ -6903,7 +6915,7 @@ export default function Home() {
           <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Pétrissage':'Kneading'}</legend>
           <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
             {simpleMixerOptions.map(key => <button key={key} type="button" aria-pressed={mixerType === key} data-usual-mixer-option={key}
-              onClick={()=>{ setMixerType(key); setWaterMethod(key === 'spiral' ? 'direct' : 'premelt'); setSpiralIceConfirmed(false); setCustomMixerCapacityG(undefined); confirmSetting('mixer', key); setSimpleOvenChoiceOpen(false); }}
+              onClick={()=>{ setMixerType(key); setWaterMethod(key === 'spiral' ? 'direct' : 'premelt'); setSpiralIceConfirmed(false); setCustomMixerCapacityG(undefined); confirmSetting('mixer', key); /* round 155 (Priyanka, Sam): the panel stays open for the oven under it */ }}
               style={{minHeight:44,padding:'9px 14px',border:`1.5px solid ${mixerType === key?'var(--terra)':'var(--border)'}`,borderRadius:9,background:mixerType === key?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:14,cursor:'pointer'}}>
               {(line=>line[0].toUpperCase()+line.slice(1))(mixerLine(key, fr))}</button>)}
           </div>
@@ -8501,6 +8513,12 @@ export default function Home() {
           // Round 121 (p7): a shaping that moves to another day is said too ("dinner unchanged" hid a Saturday 7:00 job).
           const shapeOf=(k:RescueKind,p:RescuePlan|null)=>{const was=schedule?.divideBallTime,at=p?actionsOf(k==='preferment'?p.mix:rescueStart(k),p.bake,p.shape).find(a=>a.id==='divide')?.at:undefined;
             return at&&was&&at.toDateString()!==was.toDateString()&&at.toDateString()!==new Date(rescueStart(k)).toDateString()?(fr?` Façonnage ${when(+at)}.`:` Shaping moves to ${when(+at)}.`):'';};
+          // Round 155 (Élodie: 40 minutes late, the brioche shaped in the morning instead of the evening, one hour of rise left of four):
+          // the bake time's own line, before the tap that takes the plan, with the bake that gives the rise in full.
+          const cutOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p||!styleKey||!mixerType)return '';
+            const acts=actionsOf(k==='preferment'?p.mix:rescueStart(k),p.bake,p.shape),exit=acts.filter(a=>/^cold-out/.test(a.id)).pop()?.at,cut=softRiseCut({exit:exit??null,start:new Date(p.mix),bake:new Date(p.bake),styleKey,kitchenTemp,preheatMin:planPreheatMin,mixerType,numItems,mixingBatches:selectedMixingBatches,planLadder});
+            if(!cut||!exit)return '';const best=new Date(Math.round((+exit+cut.freeH*3600000)/900000)*900000);
+            return ` ${softRiseWords(Math.round(cut.outH*4)/4,Math.round(cut.freeH*4)/4,fr,bakerHours)}${fr?`, donc une cuisson vers ${formatClock(best,locale)}.`:`, so a bake at about ${formatClock(best,locale)}.`}`;};
           const line=!plan?(fr?'Aucun plan ne part de maintenant pour cette cuisson.':'No plan starts now for this bake.')
             :plan.sameBake?(fr?`${act} : la cuisson reste ${on(plan.bake)}.`:`${act}: the bake stays ${on(plan.bake)}.`)
             :(fr?`${act} : la cuisson sera ${on(plan.bake)} (au lieu de ${when(+eatTime)}).`:`${act}: the bake will be ${on(plan.bake)} (was ${when(+eatTime)}).`);
@@ -8508,7 +8526,7 @@ export default function Home() {
           const meal=hour>=17?(fr?'dîner inchangé':'dinner unchanged'):hour>=11&&hour<15?(fr?'déjeuner inchangé':'lunch unchanged'):(fr?'cuisson inchangée':'bake unchanged');
           const label=!plan?(fr?'Choisir une heure de cuisson':'Choose a bake time'):plan.sameBake?(fr?`Commencer · ${meal}`:`Start now · ${meal}`):(fr?`Commencer · cuisson ${short(plan.bake)}`:`Start now · bake ${short(plan.bake)}`);
           return <section className="bh-start-status" data-rescue={!plan?'none':plan.sameBake?'same':'moved'} aria-label={fr?'Nouveau plan':'Updated plan'}>
-            <p data-rescue-line>{old}{line}{nightOf(kind,plan)}{shapeOf(kind,plan)}</p>
+            <p data-rescue-line>{old}{line}{((n,s)=>n+(n&&n.includes(s.match(/\d+(?::|h)\d\d(?:am|pm)?/)?.[0]??'-')?'':s))(nightOf(kind,plan),shapeOf(kind,plan))/* never the same time twice */}{cutOf(kind,plan)}</p>
             <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?()=>acceptRescue(kind,plan,renew):rescueToBakeTime}>{label}</button></div>
             {other&&<button type="button" className="bh-start-link" data-rescue-other={renew?'keep':'remake'} onClick={()=>acceptRescue(renew?'mix-after':'preferment',other,!renew)}>{renew?(fr?'Pétrir avec celui-ci':'Use this one anyway'):(fr?`Refaire le poolish · cuisson ${short(other.bake)}`:`Make a new one · bake ${short(other.bake)}`)}</button>}
             <button type="button" className="bh-start-link" data-rescue-back onClick={()=>setRescue(null)}>{fr?'Retour':'Back'}</button>
@@ -9250,7 +9268,7 @@ export default function Home() {
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} starterReady={starterReadyLine} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
-                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)} ovenHeatMin={eatTime?preheatMinFor(eatTime,0):undefined} canMoveBake={moveMixAt!==undefined?bake=>!!bakeMoveFor(bake)?.move.ok:undefined} onMoveBake={moveMixAt!==undefined?moveBakeAfterMix:undefined}
+                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)} ovenHeatMin={eatTime?preheatMinFor(eatTime,0):undefined} mixNowClash={yeastType==='sourdough'&&!mixExecution?mixNowClash:undefined} onOtherBake={requestSourdoughMixReplan} canMoveBake={moveMixAt!==undefined?bake=>!!bakeMoveFor(bake)?.move.ok:undefined} onMoveBake={moveMixAt!==undefined?moveBakeAfterMix:undefined}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
@@ -10138,7 +10156,7 @@ export default function Home() {
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} starterReady={starterReadyLine} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
-                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)} ovenHeatMin={eatTime?preheatMinFor(eatTime,0):undefined} canMoveBake={moveMixAt!==undefined?bake=>!!bakeMoveFor(bake)?.move.ok:undefined} onMoveBake={moveMixAt!==undefined?moveBakeAfterMix:undefined}
+                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)} ovenHeatMin={eatTime?preheatMinFor(eatTime,0):undefined} mixNowClash={yeastType==='sourdough'&&!mixExecution?mixNowClash:undefined} onOtherBake={requestSourdoughMixReplan} canMoveBake={moveMixAt!==undefined?bake=>!!bakeMoveFor(bake)?.move.ok:undefined} onMoveBake={moveMixAt!==undefined?moveBakeAfterMix:undefined}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}

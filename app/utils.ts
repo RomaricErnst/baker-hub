@@ -595,7 +595,7 @@ export interface ScheduleResult {
   shortColdSpell?: boolean;
   scheduleNote: string | null;
   /** Round 118: when the balls were really shaped and chilled, off the plan (lateShaping.ts); the planned fields stay. */
-  recorded?: { shapedAt: Date; chilledAt: Date; plannedOut: Date };
+  recorded?: { shapedAt: Date; chilledAt: Date; plannedOut: Date; /** Round 155: left out to rise before its shaping, from this time. */ bulkOut?: Date };
 }
 
 function maxRTHours(kitchenTemp: number): number {
@@ -2413,8 +2413,8 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
   const pieceTau = thermalTauH(weight, hydration);
   const start = +schedule.bulkFermStart, end = +schedule.bakeStart;
   // Recorded off the plan (lateShaping.ts): the balls' own times. A bulk shaped as it comes out stayed cold until then.
-  const real = schedule.recorded, bulkOut = real && schedule.coldRetard1End && +schedule.divideBallTime - +schedule.coldRetard1End <= 300000 ? real.shapedAt : schedule.coldRetard1End;
-  const divideAt = bulkOut ? +bulkOut : +(real?.shapedAt ?? schedule.divideBallTime);
+  const real = schedule.recorded, bulkOut = real && schedule.coldRetard1End && +schedule.divideBallTime - +schedule.coldRetard1End <= 300000 ? real.bulkOut ?? real.shapedAt : schedule.coldRetard1End;
+  const divideAt = bulkOut && !real?.bulkOut ? +bulkOut : +(real?.shapedAt ?? schedule.divideBallTime);
   const cold = [[schedule.coldRetard1Start, bulkOut], [real?.chilledAt ?? schedule.coldRetard2Start, schedule.coldRetard2End]]
     .filter(([from, to]) => from && to && +to > +from).map(([from, to]) => [+from!, +to!] as const).concat(schedule.chill ? [[schedule.chill.from, schedule.chill.to] as const] : []);
   const cuts = new Set<number>([start, end]);
