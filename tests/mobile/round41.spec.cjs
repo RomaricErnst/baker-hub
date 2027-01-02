@@ -77,7 +77,7 @@ for(const lang of ['en','fr']){
    const cupLines=await page.locator('[data-cups]:visible').allTextContents();
    expect(cupLines.length).toBe(2);
    for(const c of cupLines)expect(c).toMatch(L(/^≈ .*cups?/,/^≈ .*tasses?/));
-   await expect(page.locator('[data-cups-note]:visible')).toHaveText(L('Cups are approximate, about 127 g of flour each.','Tasses approximatives, environ 127 g de farine chacune.'));
+   await expect(page.locator('[data-cups-note]:visible')).toHaveText(L('Spoon the flour into the cup and level it: about 127 g each.','Versez la farine à la cuillère, puis arasez\u00a0: environ 127\u00a0g par tasse.'));
    await expect(page.locator('[data-adjust-pct]:visible')).toHaveText(L('Adjust %','Ajuster les %'));
    await noOverflow(page);
    await page.locator('.bh-recipe-output:visible').first().screenshot({path:test.info().outputPath(`r41-chips-${lang}.png`)});

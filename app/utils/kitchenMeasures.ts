@@ -280,8 +280,9 @@ export function cupsNote(units: UnitSystem, locale: string): string {
   const g = flourGramsPerCup(units);
   // Round 50 (11, owner copy): a plain fact, never discouraging.
   return fr(locale)
-    ? `Tasses approximatives, environ ${g} g de farine chacune.`
-    : `Cups are approximate, about ${g} g of flour each.`;
+    // Round 150 (Ken: a scooped cup holds about 140 g, and his dough would be far too stiff): how to fill it.
+    ? `Versez la farine à la cuillère, puis arasez\u00a0: environ ${g}\u00a0g par tasse.`
+    : `Spoon the flour into the cup and level it: about ${g} g each.`;
 }
 
 /** What the Recipe's ingredient list adds to the weights: the baker's % column and the cups line. Weight is always

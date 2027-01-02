@@ -265,6 +265,8 @@ const US_SPELLING: [RegExp, string][] = [
   // Round 107 (Megan, Columbus): the Fillings tab and the cards said "tinned", "coriander", "sweetcorn" after the list's
   // "canned", "cilantro", "corn".
   [/\btinned\b/g, 'canned'], [/\bTinned\b/g, 'Canned'], [/\bfresh coriander\b/g, 'fresh cilantro'], [/\bFresh coriander\b/g, 'Fresh cilantro'],
+  // Round 150 (Ken, Denver).
+  [/\bcling film\b/g, 'plastic wrap'], [/\bwholemeal\b/g, 'whole wheat'], [/\bWholemeal\b/g, 'Whole wheat'], [/\bRye \/ T130\b/g, 'Rye flour'], [/\bstatic \/ ([\d–]+\s?°F) fan\b/g, 'conventional / $1 convection'],
   [/\bsweetcorn\b/g, 'corn'], [/\bSweetcorn\b/g, 'Corn'], [/\bcornicione\b/g, 'rim'], [/\bpalette knife or spatula\b/g, 'spatula'], [/\bpalette knife\b/g, 'spatula'],
   // Round 113 (p5): the menu's stories and the sandwiches (the shopping list already says arugula).
   [/\brocket\b/g, 'arugula'], [/\bRocket\b/g, 'Arugula'],

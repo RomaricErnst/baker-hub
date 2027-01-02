@@ -87,6 +87,8 @@ export function leftOutLine(o: { /** Round 146: not even divided and shaped yet:
     const first = fr ? (air ? 'Elle a trop levé\u00a0: chassez l’air, divisez et façonnez maintenant' : 'Divisez et façonnez maintenant') : air ? 'It has risen too far: press the air out, divide and shape now' : 'Divide and shape it now';
     if (o.untilChill !== null) return fr ? `${first}, puis au frigo jusqu’à ${clock(o.untilChill)}.` : `${first}, then chill until ${clock(o.untilChill)}.`;
     return fr ? `${first}, puis laissez lever ${hours(o.restH)} avant d’enfourner.` : `${first}, then let rise ${hours(o.restH)} before baking.`; }
+  // Round 150 (Oliver: a brioche four hours on the counter at 25 °C, "Chill it now"): the air of a first rise goes out first.
+  if (o.share <= RECORDED_YEAST_BAND.max && o.spell === 1 && !o.sourdough) return fr ? 'Chassez l’air et mettez-la au frigo maintenant\u00a0: le planning tient toujours.' : 'Press the air out and chill it now: the plan still holds.';
   if (o.share <= RECORDED_YEAST_BAND.max) return fr ? 'Au frigo maintenant\u00a0: le planning tient toujours.' : 'Chill it now: the plan still holds.';
   if (o.sourdough) return fr ? 'Restée dehors, elle a trop fermenté\u00a0: une pâte au levain ne se rattrape qu’en quelques heures. Mieux vaut en refaire une.' : 'Left out, it has fermented too far: a sourdough recovers only within a few hours. Better to start a new one.';
   if (o.spell === 1) return fr ? 'Elle a trop levé\u00a0: chassez bien l’air avant de façonner, puis suivez le planning.' : 'It has risen too far: press all the air out before you shape, then follow the plan.';

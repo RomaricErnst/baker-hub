@@ -11,7 +11,7 @@
 // or a full quota must never block planning a bake.
 import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
-import { roundToQuarter } from '../utils/units';
+import { formatPlanClock, roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
 import { afterLastTick, rowStep, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, starterWaiting, startedUntil, openHandStep, openHandLine, isShapingTitle, type ClockStep } from '../utils/guideProgress';
 import { onTimeMs } from '../utils/remainingPlan';
@@ -466,12 +466,19 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   // Round 130 (Linh twice, Somchai: dinner moved, the balls to put back, Home said only "Next: Take the dough out").
   const out = [...steps].filter(s => s.phase !== 'cooking' && /^(?:Take the dough out|Sortir)/.test(s.title)).pop();
   const ballsBack = (entry.session?.remaining as { backLead?: unknown } | null | undefined)?.backLead !== undefined && !!out && !out.done && out.at > now;
-  const beside = open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
+  // Round 150 (Oliver, three times: the dough four hours on the bench and Home said only "Next: Shape"): the fridge step a
+  // ticking baker never ticked, two hours after it, is asked about here too; its question waits on the page the card opens.
+  const leftOut = open || handTitle || !steps.some(s => s.done || s.started) ? undefined : steps.find(s => !s.done && s.phase !== 'cooking' && /(?:into the fridge|in the fridge|au réfrigérateur|au frigo)/i.test(s.title) && !/^(?:Take|Sortir)/.test(s.title) && !/starter|levain/i.test(s.title)
+    && now - s.at >= 2 * 3600000 && !steps.some(o => o.done && o.at > s.at) && !steps.some(o => o.at > s.at + 60000 && o.at <= now && (o.action || o.phase === 'cooking')) && !(`nofridge:${s.at}` in (guideTickTimes(entry.id) ?? {})));
+  const beside = leftOut ? { open: locale.startsWith('fr') ? `Au frigo à ${formatPlanClock(new Date(leftOut.at), 'fr')}\u00a0?` : `In the fridge at ${formatPlanClock(new Date(leftOut.at), 'en')}?` } : open?.aside ? { aside: open.ask } : handTitle ? { open: openHandLine(handTitle, locale.startsWith('fr')) } : ballsBack ? { open: locale.startsWith('fr') ? 'En attendant, les pâtons au frigo.' : 'Until then, the balls stay in the fridge.' } : {};
   const openStep = open && !open.aside ? steps.find(s => s.step === open.step.step) : undefined;
   if (open && openStep) return { ...(open.ask === 'mix' && !waiting && mixSecondHalf(entry, openStep.at, now, locale) || { at: openStep.at, label: name(openStep) }), current: true, ...(open.due ? { ask: open.ask } : {}) };
   // Round 148 (Maya): after "In the fridge at 10:45pm? No", Home still sent her to tomorrow's take-out. The dough left out comes
   // first: its shaping when that was not done either, else the fridge.
-  const refused = Object.keys(guideTickTimes(entry.id) ?? {}).filter(k => k.startsWith('nofridge:')).map(k => +k.slice(9)).map(at => steps.find(s => s.at === at && !s.done && !steps.some(o => o.done && o.at > at))).find(s => s && now < (entry.eatTime ?? 0));
+  const ticks = guideTickTimes(entry.id) ?? {}, nextAfter = (at: number) => Math.min(...steps.filter(s => s.at > at + 60000 && (s.action || s.phase === 'cooking')).map(s => s.at));
+  // Round 150 (Oliver: dough chilled as told at 8:05pm, and at 6am Home said "Now: Dough into the fridge"): the answer is believed
+  // once the next step's time has come.
+  const refused = Object.keys(ticks).filter(k => k.startsWith('nofridge:')).map(k => +k.slice(9)).filter(at => !(ticks[`nofridge:${at}`] < nextAfter(at) && now >= nextAfter(at))).map(at => steps.find(s => s.at === at && !s.done && !steps.some(o => o.done && o.at > at))).find(s => s && now < (entry.eatTime ?? 0));
   if (refused) {
     const shape = steps.find(s => !s.done && s.at <= refused.at && refused.at - s.at <= 60 * 60000 && isShapingTitle(s.title)) ?? refused;
     return { at: shape.at, label: name(shape), current: true };

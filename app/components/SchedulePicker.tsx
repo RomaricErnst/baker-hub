@@ -2840,7 +2840,10 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
   const [lastFeedRatio, setLastFeedRatio]         = useState<1 | 2 | 4 | 5 | 10>(lastFeedRatioProp ?? 1);
   // Round 55 (Bangkok: "Move the refresh or adjust its ratio" offered nothing to tap): plain words; the times that fit
   // are listed under it.
-  const starterPeakGuidance=isFr
+  // Round 150 (Camille: her starter at its peak, an evening out added, and "Your starter won't be at its best"): with a
+  // starter just fed, it is the busy times that leave no plan.
+  const starterPeakGuidance=keptStarterPlan&&blocks.length>0?(isFr?`Aucun planning ne tient à ${fmtCardHM(pendingEatTime,true)} avec votre levain et vos horaires.`:`No plan fits ${fmtCardHM(pendingEatTime,false)} with your starter and your busy times.`)
+    :isFr
     ?`Votre levain ne sera pas à point pour ${fmtCardHM(pendingEatTime,true)}.`
     :`Your starter won’t be at its best by ${fmtCardHM(pendingEatTime,false)}.`;
   const simpleKnownPeakConflict = mode === 'simple' && isSourdough && planningMode === 'know_peak'
@@ -11296,7 +11299,7 @@ function FermentedSchedulePicker({ cover, secondFeedPeakAt, askBake = null, onBa
             {isFr ? 'Pas assez de temps pour ce créneau' : 'Not enough time for this bake'}
           </div>
           <div style={{ fontSize: '13px', color: 'var(--smoke)', lineHeight: 1.55 }}>
-            {solverResult?.windowTooShort ? (isFr?'Le levain doit reprendre son activité avant le pétrissage et la pâte doit ensuite lever.':'Your starter needs time to recover before mixing, followed by the dough rise.') : isFr
+            {keptStarterPlan && blocks.length > 0 ? (isFr ? 'Votre levain est rafraîchi\u00a0; ce sont les moments occupés qui bloquent.' : 'Your starter is fed; it is the busy times that leave no room.') : solverResult?.windowTooShort ? (isFr?'Le levain doit reprendre son activité avant le pétrissage et la pâte doit ensuite lever.':'Your starter needs time to recover before mixing, followed by the dough rise.') : isFr
               ? `Il faut au moins ${Math.ceil(minTotalRTRef.current)}h entre maintenant et la cuisson.`
               : `You need at least ${Math.ceil(minTotalRTRef.current)}h between now and your bake.`}
           </div>

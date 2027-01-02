@@ -26,8 +26,8 @@ test('1: the Cups line: "≈ 5 cups", round 37’s within-5 % cups, none under 1
     const v = (+m[1] || 0) + ({ '¼': .25, '½': .5, '¾': .75, '⅛': .125, '⅜': .375, '⅝': .625, '⅞': .875 }[m[2]] || 0);
     assert.ok(Math.abs(v - g / 120) / (g / 120) <= 0.05, `${g} g → ${v} cups`);
   }
-  assert.equal(k.cupsNote('imperial', 'en'), 'Cups are approximate, about 120 g of flour each.');
-  assert.equal(k.cupsNote('metric', 'fr'), 'Tasses approximatives, environ 127 g de farine chacune.' /* round 50 (11) */);
+  assert.equal(k.cupsNote('imperial', 'en'), 'Spoon the flour into the cup and level it: about 120 g each.' /* round 150 */);
+  assert.equal(k.cupsNote('metric', 'fr'), 'Versez la farine à la cuillère, puis arasez\u00a0: environ 127\u00a0g par tasse.' /* round 50 (11) */);
 });
 
 test('1: the view is off by default in every locale, remembered, and migrates Baker’s % and the no-scale setting', () => {

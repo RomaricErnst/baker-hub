@@ -319,6 +319,14 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
     const s = segs.find(s => s.kind === 'room' && s.place !== 'pref' && shapeAt >= s.from && shapeAt - s.from < 15 * 60000 && s.to - shapeAt >= 15 * 60000);
     if (s) { const from = model.shapeEnd && model.shapeEnd > shapeAt && model.shapeEnd < s.to ? model.shapeEnd : shapeAt; s.place = 'shaped'; s.label = `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - from, locale)}`; }
   }
+  // Round 150 (Camille, « Pointage 4 h 45 » from the flour and water, the starter half an hour later; Amélie, « Pointage 2 h » over
+  // "21h45–23h15"): a bulk that goes into the fridge before the shaping counts from the end of mixing too.
+  const first = segs.findIndex(s => s.kind === 'room' && s.place === 'room'), b = segs[first];
+  if (i < 0 && b && model.mixEnd && model.mixEnd - b.from >= 15 * 60000 && b.to - model.mixEnd >= 15 * 60000 && b.label.startsWith(fr ? 'Pointage' : 'Bulk')) {
+    const mixed = model.mixEnd, bulk = { ...b, label: `${fr ? 'Pointage' : 'Bulk'} ${durationWords(b.to - mixed, locale)}` };
+    if (mixed - b.from >= 45 * 60000) segs.splice(first, 1, { ...b, key: `${b.key}-mix`, place: 'mix', to: mixed, label: `${fr ? 'Pétrissage' : 'Mixing'} ${durationWords(mixed - b.from, locale)}` }, { ...bulk, from: mixed });
+    else segs[first] = bulk;
+  }
   // The oven has its word too ("Oven" / « Four »), the first to give way when the strip is narrow.
   for (const s of segs) if (s.kind === 'oven' && !s.label) s.label = fr ? 'Four' : 'Oven';
   return segs.filter(s => s.to > s.from);
